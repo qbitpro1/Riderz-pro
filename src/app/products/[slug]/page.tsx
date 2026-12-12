@@ -11,7 +11,8 @@ import { ldJson } from "@/lib/data/seo";
 import { SITE } from "@/lib/data/site";
 import { DEPARTMENT_BY_SLUG, departmentHref, groupHref } from "@/lib/data/taxonomy";
 import { MEDIA } from "@/lib/media";
-import { getProductDetail, relatedProducts } from "@/lib/server/catalog";
+import { familyOf, getProductDetail, relatedProducts } from "@/lib/server/catalog";
+import { VariantPicker } from "@/components/product/VariantPicker";
 import { productReviews } from "@/lib/server/reviews";
 import { ReviewCard } from "@/components/community/Cards";
 import { productHref, type ProductDetail, type ProductImage } from "@/lib/store/types";
@@ -92,7 +93,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const detail = await getProductDetail(slug);
   if (!detail) notFound();
 
-  const [related, reviews] = await Promise.all([relatedProducts(slug, 8), productReviews(slug, 6)]);
+  const [related, reviews, members] = await Promise.all([relatedProducts(slug, 8), productReviews(slug, 6), familyOf(slug)]);
   const department = DEPARTMENT_BY_SLUG[detail.department];
 
   // A held-back or coming-soon product cannot be bought, so it advertises no price or availability.
@@ -144,7 +145,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <ProductGallery images={detail.images} brandName={detail.brandName} />
             </div>
             <div className="min-w-0">
-              <BuyBox detail={detail} />
+              <BuyBox detail={detail} picker={<VariantPicker detail={detail} members={members} />} />
               <div className="mt-6">
                 <FitsYourCar fitment={detail.fitment} title={detail.title} code={detail.code} />
               </div>

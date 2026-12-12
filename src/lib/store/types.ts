@@ -46,6 +46,23 @@ export type ProductOptionValue = {
   available: boolean;
 };
 
+/**
+ * A product that is one member of a family sold under one listing, the way a marketplace groups
+ * "Car Body Cover" for every car model and colour. Every member is its own product (own SKU, price,
+ * stock and photos); the product page shows the family's car and colour pickers and the shop lists
+ * one card per family and colour.
+ */
+export type ProductVariant = {
+  /** Family key, shared by every member: e.g. "riderzpro-car-body-cover". */
+  family: string;
+  /** The family's name on the shop card: e.g. "Riderzpro Car Body Cover". */
+  familyName: string;
+  /** The vehicle this member fits, as the shopper reads it: "Hyundai Creta". Null when not per vehicle. */
+  car: string | null;
+  /** The colour or style: "Jungle Camo". Null when the family has one look. */
+  colour: string | null;
+};
+
 export type ProductAvailability = "in-stock" | "made-to-order" | "coming-soon" | "out-of-stock";
 
 export type ProductDetail = {
@@ -94,6 +111,8 @@ export type ProductDetail = {
   source: string | null;
   /** False keeps a held-back product's page out of search engines. */
   indexable: boolean;
+  /** Set when the product is one member of a listing family (see `ProductVariant`). */
+  variant?: ProductVariant | null;
 };
 
 /* ------------------------------------------------------------------- cart */

@@ -76,6 +76,7 @@ export const BRANDS: Brand[] = [
       },
       { slug: "bolero", name: "Bolero", body: "SUV", years: yr(2018), variants: ["B4", "B6", "B6 Opt"] },
       { slug: "xuv3xo", name: "XUV 3XO", body: "SUV", years: yr(2024), variants: ["MX1", "MX3", "AX5L", "AX7L"] },
+      { slug: "scorpio", name: "Scorpio", body: "SUV", years: yr(2022), variants: ["S", "S11"] },
     ],
   },
   {
@@ -98,6 +99,17 @@ export const BRANDS: Brand[] = [
       { slug: "baleno", name: "Baleno", body: "Hatchback", years: yr(2015), variants: ["Sigma", "Delta", "Zeta", "Alpha"] },
       { slug: "ertiga", name: "Ertiga", body: "MUV", years: yr(2018), variants: ["LXi", "VXi", "ZXi", "ZXi+"] },
       { slug: "fronx", name: "Fronx", body: "SUV", years: yr(2023), variants: ["Sigma", "Delta", "Delta+", "Alpha"] },
+      { slug: "alto-k10", name: "Alto K10", body: "Hatchback", years: yr(2022), variants: ["Std", "LXi", "VXi", "VXi+"] },
+      { slug: "s-presso", name: "S-Presso", body: "Hatchback", years: yr(2019), variants: ["Std", "LXi", "VXi", "VXi+"] },
+      { slug: "celerio", name: "Celerio", body: "Hatchback", years: yr(2021), variants: ["LXi", "VXi", "ZXi", "ZXi+"] },
+      { slug: "wagon-r", name: "Wagon R", body: "Hatchback", years: yr(2019), variants: ["LXi", "VXi", "ZXi", "ZXi+"] },
+      { slug: "eeco", name: "Eeco", body: "MUV", years: yr(2010), variants: ["5 Seater", "7 Seater", "Cargo"] },
+      { slug: "dzire", name: "Dzire", body: "Sedan", years: yr(2017), variants: ["LXi", "VXi", "ZXi", "ZXi+"] },
+      { slug: "victoris", name: "Victoris", body: "SUV", years: yr(2025), variants: ["LXi", "VXi", "ZXi", "ZXi+"] },
+      { slug: "xl6", name: "XL6", body: "MUV", years: yr(2019), variants: ["Zeta", "Alpha", "Alpha+"] },
+      { slug: "invicto", name: "Invicto", body: "MUV", years: yr(2023), variants: ["Zeta+", "Alpha+"] },
+      { slug: "ignis", name: "Ignis", body: "Hatchback", years: yr(2017), variants: ["Sigma", "Delta", "Zeta", "Alpha"] },
+      { slug: "e-vitara", name: "e Vitara", body: "SUV", years: yr(2025), variants: ["Delta", "Zeta", "Alpha"] },
     ],
   },
   {
@@ -121,6 +133,8 @@ export const BRANDS: Brand[] = [
       { slug: "innova-hycross", name: "Innova Hycross", body: "MUV", years: yr(2023), variants: ["GX", "VX", "ZX", "ZX(O)"] },
       { slug: "urban-cruiser-hyryder", name: "Urban Cruiser Hyryder", body: "SUV", years: yr(2022), variants: ["E", "S", "G", "V"] },
       { slug: "land-cruiser", name: "Land Cruiser", body: "SUV", years: yr(2018), variants: ["LC300 ZX", "LC Prado"], offroad: true },
+      { slug: "glanza", name: "Glanza", body: "Hatchback", years: yr(2019), variants: ["E", "S", "G", "V"] },
+      { slug: "legender", name: "Legender", body: "SUV", years: yr(2021), variants: ["4x2 AT", "4x4 AT"] },
     ],
   },
   {
@@ -143,6 +157,10 @@ export const BRANDS: Brand[] = [
       { slug: "i20", name: "i20", body: "Hatchback", years: yr(2020), variants: ["Era", "Magna", "Sportz", "Asta(O)", "N Line N8"] },
       { slug: "alcazar", name: "Alcazar", body: "SUV", years: yr(2021), variants: ["Prestige", "Platinum", "Signature"] },
       { slug: "tucson", name: "Tucson", body: "SUV", years: yr(2022), variants: ["Platinum", "Signature AWD"] },
+      { slug: "exter", name: "Exter", body: "SUV", years: yr(2023), variants: ["EX", "S", "SX", "SX(O)", "SX(O) Connect"] },
+      { slug: "grand-i10-nios", name: "Grand i10 Nios", body: "Hatchback", years: yr(2019), variants: ["Era", "Magna", "Sportz", "Asta"] },
+      { slug: "aura", name: "Aura", body: "Sedan", years: yr(2020), variants: ["E", "S", "SX", "SX(O)"] },
+      { slug: "creta-electric", name: "Creta Electric", body: "SUV", years: yr(2025), variants: ["Executive", "Smart", "Premium", "Excellence"] },
     ],
   },
   {
@@ -155,6 +173,10 @@ export const BRANDS: Brand[] = [
       { slug: "nexon", name: "Nexon", body: "SUV", years: yr(2017), variants: ["Smart", "Pure", "Creative", "Fearless+"], landing: true },
       { slug: "punch", name: "Punch", body: "SUV", years: yr(2021), variants: ["Pure", "Adventure", "Accomplished"] },
       { slug: "curvv", name: "Curvv", body: "SUV", years: yr(2024), variants: ["Smart", "Pure", "Creative", "Accomplished"] },
+      { slug: "tiago", name: "Tiago", body: "Hatchback", years: yr(2016), variants: ["XE", "XM", "XT", "XZ+"] },
+      { slug: "tigor", name: "Tigor", body: "Sedan", years: yr(2017), variants: ["XE", "XM", "XZ", "XZ+"] },
+      { slug: "altroz", name: "Altroz", body: "Hatchback", years: yr(2020), variants: ["Smart", "Pure", "Creative", "Accomplished"] },
+      { slug: "sierra", name: "Sierra", body: "SUV", years: yr(2025), variants: ["Smart", "Pure", "Adventure", "Accomplished"] },
     ],
   },
   {
@@ -197,6 +219,7 @@ export const BRANDS: Brand[] = [
   { slug: "renault", name: "Renault", segment: "mass", models: [
     { slug: "kiger", name: "Kiger", body: "SUV", years: yr(2021), variants: ["RXE", "RXL", "RXT", "RXZ"] },
     { slug: "triber", name: "Triber", body: "MUV", years: yr(2019), variants: ["RXE", "RXL", "RXT", "RXZ"] },
+    { slug: "kwid", name: "Kwid", body: "Hatchback", years: yr(2015), variants: ["RXE", "RXL", "RXT", "Climber"] },
   ] },
   { slug: "nissan", name: "Nissan", segment: "mass", models: [
     { slug: "magnite", name: "Magnite", body: "SUV", years: yr(2020), variants: ["XE", "XL", "XV", "XV Premium"] },

@@ -1237,4 +1237,23 @@ CREATE INDEX leads_status_idx ON leads (status, created_at DESC);
 CREATE INDEX leads_kind_idx ON leads (kind, created_at DESC);
 `,
   },
+  {
+    // Photos the team uploads for Riderzpro's own catalogue (Admin → Products → Add product and
+    // Bulk import), and an index to find a product by its SKU when an import updates it.
+    id: "024_catalog_photos",
+    sql: `
+DO $$
+DECLARE c text;
+BEGIN
+  FOR c IN SELECT conname FROM pg_constraint
+            WHERE conrelid = 'files'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%kind%'
+  LOOP
+    EXECUTE 'ALTER TABLE files DROP CONSTRAINT ' || quote_ident(c);
+  END LOOP;
+END $$;
+ALTER TABLE files ADD CONSTRAINT files_kind_check
+  CHECK (kind IN ('doc_pan','doc_gst','doc_cheque','doc_trade_license','doc_brand_auth','doc_hold_reply','logo','banner','product_image','car_photo','build_photo','catalog_photo'));
+CREATE INDEX catalog_products_code_idx ON catalog_products (brand, lower(detail->>'code'));
+`,
+  },
 ];

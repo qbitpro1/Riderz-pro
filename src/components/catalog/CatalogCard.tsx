@@ -60,7 +60,7 @@ export function CatalogCard({
         <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em]">
           {showBrand && <span className="text-accent">{item.brandName}</span>}
           {showBrand && <span className="text-dim">·</span>}
-          <span className="truncate text-dim">{item.code ?? item.sub}</span>
+          <span className="truncate text-dim">{item.family ? item.sub : (item.code ?? item.sub)}</span>
         </p>
 
         <h3 className="mt-1 line-clamp-2 text-sm font-semibold leading-snug">
@@ -84,7 +84,7 @@ export function CatalogCard({
             <span className="text-[11px] text-dim tnum">({item.reviews ?? 0})</span>
           </div>
         ) : (
-          <p className="mt-2 truncate text-[11px] text-dim">{item.sub}</p>
+          <p className="mt-2 truncate text-[11px] text-dim">{item.family ? familyLine(item.family) : item.sub}</p>
         )}
 
         <div className="mt-auto pt-3">
@@ -171,4 +171,10 @@ export function CardImage({ item, sizes }: { item: ShopItem; sizes: string }) {
       <span className="text-[10px] uppercase tracking-[0.14em] text-dim">Image verification required</span>
     </div>
   );
+}
+
+/** "Fits 54 car models · 4 colours" on a listing family's card. */
+export function familyLine(f: { cars: number; colours: number }): string {
+  const parts = [f.cars > 1 ? `Fits ${f.cars} car models` : null, f.colours > 1 ? `${f.colours} colours` : null].filter(Boolean);
+  return parts.join(" · ");
 }

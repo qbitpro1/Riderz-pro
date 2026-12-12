@@ -104,7 +104,7 @@ the company's garages.
 | Sellers | Sign-up, KYC onboarding, products, stock, pricing, orders, invoices, payouts, notifications; listings go on the website after admin approval, and on their Offline Store straight away | `/vendor` |
 | Offline Store | Shop-floor screen per seller: shop categories, Bestseller tags, suggestions, Salesman AI with seller-limited bargaining, pay on the screen or at the counter, receipts by SMS | `/store/[slug]`, set up in `/vendor/dashboard/store-screen` |
 | Riders (Delhi NCR) | Apply, accept deliveries, share location, delivery codes, earnings | `/rider` |
-| Admin | Team logins with roles; sellers, products, orders, refunds, payouts, dispatch, riders, coupons, customers, reports, audit log | `/admin` |
+| Admin | Team logins with roles; add products one by one or in bulk from a listing sheet; sellers, products, orders, refunds, payouts, dispatch, riders, coupons, customers, reports, audit log | `/admin` |
 | Other | Services (PPF, audio, body kits…), offers | menus |
 
 ### Offline Store in short
@@ -160,6 +160,24 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
 - [ ] nginx: real visitor IP (`X-Real-IP`) and a 5 MB upload limit; hourly cleanup cron; uptime
   check on `/api/health` (runbook sections 7, 8, 10).
 - [ ] After a week of report-only with no reports, set `CSP_MODE=enforce` and rebuild.
+
+### Adding products (Admin → Products)
+
+- **Add product** (`/admin/products/new`): one product with price, MRP, stock, the cars it fits,
+  description, specifications and photos. Live as soon as it is saved.
+- **Bulk import** (`/admin/products/import`): the listing sheet kept for Amazon/Flipkart (.xlsx or
+  .csv, one row per SKU) plus, optionally, the photos folder downloaded from Google Drive. A preview
+  shows every row as new or an update before anything is saved. Photos are matched by a folder named
+  after the SKU or the car, inside its colour folder (`Black Cover/Hyundai Creta/1.png`); photos
+  directly in a colour folder go on every car of that colour. Photo links in the sheet (any public
+  image or a Drive file shared as "Anyone with the link") work too.
+- A SKU already in the catalogue is updated, so uploading the sheet again changes prices and stock
+  in bulk.
+- **Listing families**: rows of one product type (e.g. every "Car Body Cover") show on the site as one
+  listing with a car-model grid and colour buttons, like a marketplace variation family. Each row is
+  still its own product with its own SKU, price, stock and photos. The shop lists one card per
+  family and colour.
+- Photos are shrunk to WebP (at most 1600 px) on upload and kept in the database.
 
 ### Database and catalogue (Muni Shankar, Vamsi)
 

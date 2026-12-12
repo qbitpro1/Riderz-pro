@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/cart/CartContext";
 import { Icon } from "@/components/ui/Icon";
@@ -14,7 +14,7 @@ import { cartLineId, productHref, type ProductDetail } from "@/lib/store/types";
 /** Stock is only called out when the source's own number is this low. */
 const LOW_STOCK = 5;
 
-export function BuyBox({ detail }: { detail: ProductDetail }) {
+export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: ReactNode }) {
   const { add } = useCart();
   const router = useRouter();
 
@@ -157,6 +157,9 @@ export function BuyBox({ detail }: { detail: ProductDetail }) {
           </>
         )}
       </div>
+
+      {/* Car model and colour of a listing family (server-rendered links) */}
+      {picker}
 
       {/* Options */}
       {selected.map(({ option, value }) => (

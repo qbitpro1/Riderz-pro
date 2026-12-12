@@ -51,6 +51,8 @@ export type CatalogSnapshot = {
   totals: { products: number; brands: number; categories: number; subcategories: number };
   /** Shelf groups that hold at least one product, by department (the menus hide empty groups). */
   liveGroups: Record<string, string[]>;
+  /** Listing families (`ProductDetail.variant`): every live member, in catalogue order. */
+  families: Map<string, ProductDetail[]>;
 };
 
 /** How often (at most) the snapshot asks the database whether anything changed. */
@@ -182,13 +184,20 @@ async function load(): Promise<CatalogSnapshot> {
     ),
   ]);
   const byRating = new Map(ratings.map((r) => [r.slug, { rating: Number(r.rating), count: r.n }]));
-  const items: CatalogItem[] = [];
+  const listed: CatalogItem[] = [];
   const details = new Map<string, ProductDetail>();
+  const families = new Map<string, ProductDetail[]>();
   for (const r of rows) {
     const p = present(r, byRating.get(r.slug));
     details.set(r.slug, p.detail);
-    if (p.item) items.push(p.item);
+    if (p.detail.variant) {
+      const f = families.get(p.detail.variant.family) ?? [];
+      f.push(p.detail);
+      families.set(p.detail.variant.family, f);
+    }
+    if (p.item) listed.push(p.item);
   }
+  const items = collapseFamilies(listed, details);
   const byBrand = Object.fromEntries(BRANDS.map((b) => [b.slug, items.filter((i) => i.brand === b.slug)])) as Record<BrandSlug, CatalogItem[]>;
   const groups = new Map<string, Set<string>>();
   for (const i of items) {
@@ -201,7 +210,60 @@ async function load(): Promise<CatalogSnapshot> {
     details,
     totals: { products: items.length, brands: LIVE_BRANDS.length, categories: CATEGORIES.length, subcategories: new Set(items.map((i) => i.sub)).size },
     liveGroups: Object.fromEntries([...groups].map(([d, g]) => [d, [...g]])),
+    families,
   };
+}
+
+/**
+ * One shop card per listing family and colour, like a marketplace listing: the first member (in
+ * catalogue order) stands for the rest. The card fits every car its members fit, shows the lowest
+ * price as "From" when the members' prices differ, and is in stock while any member is. The other
+ * members keep their own product pages, reached through the pickers on the page.
+ */
+function collapseFamilies(items: CatalogItem[], details: Map<string, ProductDetail>): CatalogItem[] {
+  const groups = new Map<string, CatalogItem[]>();
+  const coloursOf = new Map<string, Set<string>>();
+  for (const i of items) {
+    const v = details.get(i.slug)?.variant;
+    if (!v) continue;
+    const key = `${v.family}\u0000${v.colour ?? ""}`;
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+    coloursOf.set(v.family, (coloursOf.get(v.family) ?? new Set()).add(v.colour ?? ""));
+  }
+  const out: CatalogItem[] = [];
+  const done = new Set<string>();
+  for (const i of items) {
+    const v = details.get(i.slug)?.variant;
+    if (!v) {
+      out.push(i);
+      continue;
+    }
+    const key = `${v.family}\u0000${v.colour ?? ""}`;
+    if (done.has(key)) continue;
+    done.add(key);
+    const members = groups.get(key) ?? [i];
+    const prices = members.map((m) => m.price).filter((p): p is number => p !== null);
+    const low = prices.length ? Math.min(...prices) : null;
+    const lowItem = members.find((m) => m.price === low) ?? i;
+    const live = members.filter((m) => m.buyable);
+    const cars = new Set(members.map((m) => details.get(m.slug)?.variant?.car).filter(Boolean));
+    out.push({
+      ...i,
+      title: v.colour ? `${v.familyName} — ${v.colour}` : v.familyName,
+      price: low,
+      mrp: lowItem.mrp,
+      priceFrom: new Set(prices).size > 1,
+      tier: tierFor(low),
+      hasOptions: members.length > 1,
+      buyable: live.length > 0,
+      availability: live.length > 0 ? "in-stock" : i.availability,
+      fitment: [...new Set(members.flatMap((m) => m.fitment))],
+      keywords: [...new Set(members.map((m) => m.keywords))].join(" "),
+      badges: live.length > 0 ? i.badges.filter((b) => b !== "Out of stock") : i.badges,
+      family: { cars: cars.size, colours: coloursOf.get(v.family)?.size ?? 1, colour: v.colour },
+    });
+  }
+  return out;
 }
 
 export async function catalogSnapshot(): Promise<CatalogSnapshot> {
@@ -228,6 +290,18 @@ export const liveGroups = async () => (await catalogSnapshot()).liveGroups;
 export const itemsForModel = async (modelSlug: string) => (await getCatalog()).filter((i) => itemFits(i, modelSlug));
 export const getProductDetail = async (slug: string) => (await catalogSnapshot()).details.get(slug);
 export const productDetails = async () => [...(await catalogSnapshot()).details.values()];
+/** The listing families in the catalogue, for the Add product form's suggestions. */
+export async function listFamilies(): Promise<{ family: string; familyName: string; members: number }[]> {
+  const snap = await catalogSnapshot();
+  return [...snap.families.entries()].map(([family, m]) => ({ family, familyName: m[0]?.variant?.familyName ?? family, members: m.length }));
+}
+
+/** Every live member of a product's listing family (itself included), or [] when it has none. */
+export async function familyOf(slug: string): Promise<ProductDetail[]> {
+  const snap = await catalogSnapshot();
+  const family = snap.details.get(slug)?.variant?.family;
+  return family ? (snap.families.get(family) ?? []) : [];
+}
 
 /** Same department+group first, then the rest of the department; never itself, never coming-soon. */
 export async function relatedProducts(slug: string, limit = 8): Promise<CatalogItem[]> {

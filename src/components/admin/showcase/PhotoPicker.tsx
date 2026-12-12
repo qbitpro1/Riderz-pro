@@ -5,8 +5,8 @@ import { ApiFailure } from "@/lib/vendor/client";
 
 export type PickedPhoto = { id: string; url: string };
 
-/** Upload and order photos for a car or a build. The first photo is the cover. */
-export function PhotoPicker({ kind, photos, onChange, error }: { kind: "car_photo" | "build_photo"; photos: PickedPhoto[]; onChange: (p: PickedPhoto[]) => void; error?: string }) {
+/** Upload and order photos for a car, a build or a catalogue product. The first photo is the cover. */
+export function PhotoPicker({ kind, photos, onChange, error, max = 20 }: { kind: "car_photo" | "build_photo" | "catalog_photo"; photos: PickedPhoto[]; onChange: (p: PickedPhoto[]) => void; error?: string; max?: number }) {
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState<string | null>(null);
 
@@ -16,7 +16,7 @@ export function PhotoPicker({ kind, photos, onChange, error }: { kind: "car_phot
     setFail(null);
     const added: PickedPhoto[] = [];
     try {
-      for (const f of Array.from(files).slice(0, 20 - photos.length)) {
+      for (const f of Array.from(files).slice(0, max - photos.length)) {
         const form = new FormData();
         form.append("kind", kind);
         form.append("file", f);
@@ -63,7 +63,11 @@ export function PhotoPicker({ kind, photos, onChange, error }: { kind: "car_phot
         </li>
       </ul>
       {(fail || error) && <p role="alert" className="mt-1 text-xs text-danger">{fail ?? error}</p>}
-      <p className="mt-1 text-xs text-dim">JPG, PNG or WebP, up to 3 MB each. Photos are public only once this is live.</p>
+      <p className="mt-1 text-xs text-dim">
+        {kind === "catalog_photo"
+          ? `JPG, PNG or WebP, up to 25 MB each (shrunk for the web on upload), at most ${max}.`
+          : "JPG, PNG or WebP, up to 3 MB each. Photos are public only once this is live."}
+      </p>
     </div>
   );
 }

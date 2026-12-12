@@ -42,6 +42,11 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           reviewed under <Link href="/admin/vendor-products" className="text-accent underline underline-offset-4">Seller products</Link>.
         </p>
 
+        <p className="mt-6 flex flex-wrap gap-3">
+          <Link href="/admin/products/new" className="btn btn-primary btn-sm">Add product</Link>
+          <Link href="/admin/products/import" className="btn btn-outline btn-sm">Bulk import (sheet + photos)</Link>
+        </p>
+
         <form method="get" className="mt-6 flex flex-wrap items-end gap-3">
           <div>
             <label className="label" htmlFor="p-q">Search</label>

@@ -30,7 +30,9 @@ export type FileKind =
   | "product_image"
   /** Riderzpro's own car listings and build showcase, uploaded by the team (no vendor). */
   | "car_photo"
-  | "build_photo";
+  | "build_photo"
+  /** A photo of a product in Riderzpro's own catalogue, uploaded by the team (no vendor). Always public. */
+  | "catalog_photo";
 
 export const FILE_KINDS: FileKind[] = [
   "doc_pan",
@@ -44,6 +46,7 @@ export const FILE_KINDS: FileKind[] = [
   "product_image",
   "car_photo",
   "build_photo",
+  "catalog_photo",
 ];
 
 export const isDocument = (kind: FileKind) => kind.startsWith("doc_");
@@ -73,6 +76,29 @@ function sniff(b: Uint8Array): string | null {
 /** A photo the team uploads for a car listing or a build (no vendor). Public once its car or build is live. */
 export async function saveAdminPhoto(kind: "car_photo" | "build_photo", file: File): Promise<{ id: string; mime: string; size: number }> {
   return saveFile(null, kind, file);
+}
+
+/**
+ * A product photo for Riderzpro's own catalogue. Marketplace photos are large (an Amazon-ready PNG
+ * is often 1-3 MB), so it is shrunk to at most 1600 px on the long side and stored as WebP (about
+ * 100-250 KB): 200 listings with six photos each stay well under half a gigabyte.
+ */
+export async function saveCatalogPhoto(file: File | Uint8Array): Promise<{ id: string; mime: string; size: number }> {
+  const input = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
+  if (input.length === 0) throw new ApiError(400, "empty_file", "That file is empty.");
+  if (input.length > 25 * MB) throw new ApiError(413, "file_too_large", "Photos must be under 25 MB.");
+  const kind = sniff(input);
+  if (!kind || !LIMITS.image.types.includes(kind)) throw new ApiError(415, "file_type", "Upload a JPG, PNG or WebP image.");
+  const sharp = (await import("sharp")).default;
+  let out: Buffer;
+  try {
+    out = await sharp(input).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+  } catch {
+    throw new ApiError(415, "file_type", "That image could not be read. Upload a JPG, PNG or WebP image.");
+  }
+  const id = newId("fil");
+  await sql("INSERT INTO files (id, vendor_id, kind, mime, size_bytes, data) VALUES ($1, NULL, 'catalog_photo', 'image/webp', $2, $3)", [id, out.length, out]);
+  return { id, mime: "image/webp", size: out.length };
 }
 
 export async function saveFile(vendorId: string | null, kind: FileKind, file: File): Promise<{ id: string; mime: string; size: number }> {

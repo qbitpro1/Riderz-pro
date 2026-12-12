@@ -85,6 +85,8 @@ export type CatalogItem = {
   keywords: string;
   /** Set only on marketplace items sold by an approved vendor. House items never carry it. */
   seller?: CatalogSeller;
+  /** Set on the one card that stands for a listing family's colour: how many car models it covers. */
+  family?: { cars: number; colours: number; colour: string | null };
 };
 
 /**

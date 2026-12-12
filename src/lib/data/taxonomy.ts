@@ -125,7 +125,7 @@ export const DEPARTMENTS: Department[] = [
       {
         slug: "exterior",
         name: "Exterior Covers & Guards",
-        subs: ["Car covers", "Body covers", "Door guards", "Mud flaps"],
+        subs: ["Car covers", "Body covers", "Bike covers", "Door guards", "Mud flaps"],
       },
       { slug: "dashboard", name: "Dashboard Covers", subs: ["Dashboard covers", "Dashboard accessories"] },
     ],

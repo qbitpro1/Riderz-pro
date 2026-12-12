@@ -17,6 +17,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const f = await loadFile((await params).id);
     if (!f) return new Response("Not found", { status: 404 });
     if (!isDocument(f.kind) && f.vendor_status === "approved") return fileResponse(f, "public");
+    // Riderzpro's own catalogue photos, uploaded by the team: public.
+    if (f.kind === "catalog_photo") return fileResponse(f, "public");
     // The team's car and build photos: public once the car (live or sold) or the build is live.
     if (f.kind === "car_photo" || f.kind === "build_photo") {
       const live = await sqlOne(

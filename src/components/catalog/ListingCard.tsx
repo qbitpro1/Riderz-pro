@@ -1,3 +1,4 @@
+import { familyLine } from "@/components/catalog/CatalogCard";
 import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
@@ -31,7 +32,7 @@ export function ListingCard({
   const off =
     item.buyable && item.price && item.mrp && item.mrp > item.price ? Math.round(((item.mrp - item.price) / item.mrp) * 100) : 0;
   const size = itemSpeakerSize(item);
-  const tags = [size ? SPEAKER_SIZE_LABELS[size] : null, item.sub].filter((t): t is string => Boolean(t));
+  const tags = [size ? SPEAKER_SIZE_LABELS[size] : null, item.family ? familyLine(item.family) || item.sub : item.sub].filter((t): t is string => Boolean(t));
   const priced = !(item.price === null || (!item.buyable && !item.seller));
 
   return (
