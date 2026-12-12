@@ -215,15 +215,16 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
 
 ### Code still to do
 
-- [ ] End-to-end test: switch its orders from WhatsApp to online payment and run it with Razorpay
-  test keys (checkout, coupons, invoices, rider delivery and reviews are not covered until then).
-- [ ] Privacy policy: add a line about Google Translate (approved by the owner).
-- [ ] Invoices keep a placeholder address until the registered office address is shared.
-- [ ] Demo content still to go: the `/garage` page and "Motorbotz" in the footer. Done on 19 Nov: car
+- [x] End-to-end test pays orders online through a mock Razorpay (12 Dec): 45/45.
+- [x] Privacy policy: Google Translate line added (12 Dec).
+- [ ] Invoices print placeholder seller details until `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN` and
+  `INVOICE_ADDRESS` are set on the server; HSN codes are placeholders until the accountant's list.
+- [ ] Demo content: "Motorbotz" is gone and `/garage` is now an installation page. Still to decide: the
+  PPF, audio and interiors pages describe a studio and physical inspections. Done on 19 Nov: car
   buying and selling removed (`/cars`, `/sell`, `/used-cars`, `/partners` now redirect), real phone
   and email, social media links and the GST number taken off the website (invoices keep the GSTIN).
-- [ ] **Only car covers are on sale** (owner, 19 Nov): every other product, Riderzpro's and sellers',
-  shows "Coming soon" and can't be bought. When more stock arrives, set `ONLY_CAR_COVERS_ON_SALE` to
+- [ ] **Only car and bike covers are on sale** (owner, 19 Nov; bike covers 12 Dec): every other
+  product, Riderzpro's and sellers', shows "Coming soon" and can't be bought. When more stock arrives, set `ONLY_CAR_COVERS_ON_SALE` to
   `false` in `src/lib/catalog/on-sale.ts`. Sellers' Offline Store screens are not affected.
 - [ ] Customer requests (quotes, bookings, fitment questions) now arrive in admin -> Customer support;
   the admin Requests page (`/admin/leads`) only shows requests saved before 19 Nov.

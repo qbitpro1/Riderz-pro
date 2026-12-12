@@ -261,8 +261,13 @@ use shows no unexpected reports, switch it to enforcing.
 What it allows: the site itself; Razorpay Checkout (`checkout.razorpay.com` script, `api.razorpay.com`
 and `*.razorpay.com` for its frame, API calls, images and form posts); the map tile server from
 `NEXT_PUBLIC_MAP_TILES_URL` (default `tile.openstreetmap.org`); product photos from Unsplash, RECOIL
-and Shopify's CDN; the Google Maps embed on `/locations`. It also sets `frame-ancestors 'self'`,
-`base-uri 'self'`, `object-src 'none'` and `form-action 'self'` + Razorpay.
+and Shopify's CDN; the Google Maps embed on `/locations`; Google's website translator (only loaded
+when a shopper picks a language other than English: `translate.google.com`,
+`translate.googleapis.com`, `translate-pa.googleapis.com`, `www.gstatic.com`). It also sets
+`frame-ancestors 'self'`, `base-uri 'self'`, `object-src 'none'` and `form-action 'self'` + Razorpay.
+Checked on 12 Dec 2026 with `CSP_MODE=enforce` on a production build: no violations on the home and
+product pages, and Hindi translation works; the only thing blocked is Google's own usage ping, which it
+sends over plain http (harmless). zod runs `jitless`, so nothing needs `'unsafe-eval'`.
 
 It has no nonces, so it works with Next's statically rendered pages; the cost is
 `script-src 'unsafe-inline'` (Next's own inline scripts, the theme script, JSON-LD). It still stops

@@ -25,21 +25,25 @@ function tileSource(): string {
 }
 
 const RAZORPAY = "https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com";
+// Google's website translator (src/components/i18n/SiteTranslate.tsx), loaded only when a shopper picks a
+// language other than English: its script, the page-translation calls, its stylesheet and its icons.
+const TRANSLATE_SCRIPTS = "https://translate.google.com https://translate.googleapis.com https://translate-pa.googleapis.com";
+const TRANSLATE_ASSETS = "https://www.gstatic.com https://www.google.com https://translate.google.com https://translate.googleapis.com";
 
 const CSP_DIRECTIVES: Record<string, string> = {
   "default-src": "'self'",
   // Razorpay checkout.js is injected on demand (src/lib/payments/checkout.ts). Dev needs eval for React's
   // debugging and the HMR client.
-  "script-src": `'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${RAZORPAY}`,
+  "script-src": `'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${RAZORPAY} ${TRANSLATE_SCRIPTS}`,
   // Tailwind/next-font CSS is same-origin; inline <style> (store screen) and style="" (Leaflet markers).
-  "style-src": "'self' 'unsafe-inline'",
+  "style-src": "'self' 'unsafe-inline' https://www.gstatic.com",
   // next/image serves remotePatterns hosts through /_next/image; the hosts are listed for any direct
   // <img>. Leaflet tiles are plain <img>. data:/blob: for inline SVG icons and local previews.
-  "img-src": `'self' data: blob: https://images.unsplash.com https://recoilaudio.com https://cdn.shopify.com ${tileSource()} https://*.razorpay.com`,
+  "img-src": `'self' data: blob: https://images.unsplash.com https://recoilaudio.com https://cdn.shopify.com ${tileSource()} https://*.razorpay.com ${TRANSLATE_ASSETS}`,
   // next/font self-hosts the Google fonts.
   "font-src": "'self' data:",
   // Razorpay's API and its checkout telemetry (lumberjack.razorpay.com). Every other call goes through /api.
-  "connect-src": `'self' ${RAZORPAY}`,
+  "connect-src": `'self' ${RAZORPAY} https://translate.googleapis.com https://translate-pa.googleapis.com`,
   // Razorpay Checkout opens in an iframe; /locations embeds Google Maps (maps.google.com redirects to
   // www.google.com/maps/embed); admin review previews uploaded PDFs from /api/admin/files.
   "frame-src": `'self' ${RAZORPAY} https://maps.google.com https://www.google.com`,

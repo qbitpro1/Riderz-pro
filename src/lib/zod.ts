@@ -91,6 +91,9 @@ function discriminatorValues(issue: Issue): unknown[] {
   return options.flatMap((o) => [...(o._zod.propValues?.[issue.discriminator!] ?? [])]);
 }
 
-z.config({ customError: v3Message });
+// jitless: zod 4 otherwise tests `new Function` to speed up object parsing; on the website that test is a
+// Content Security Policy violation on every page (reported in report-only mode, and it would need
+// 'unsafe-eval' once the policy is enforced). Our schemas are small, so the plain parser costs nothing.
+z.config({ customError: v3Message, jitless: true });
 
 export { z };
