@@ -157,7 +157,8 @@ function toPublicProduct(r: VendorProductRow): PublicVendorProduct {
     mrp: r.mrp,
     price: r.price,
     stock: r.stock,
-    comingSoon: !onSaleNow({ department: r.department, group: r.group_slug, title: r.title }),
+    // 0 stock shows "Out of stock", not Coming soon.
+    comingSoon: r.stock > 0 && !onSaleNow({ department: r.department, group: r.group_slug, title: r.title }),
     warrantyMonths: r.warranty_months,
     summary: r.summary,
     highlights: r.highlights ?? [],
@@ -172,8 +173,9 @@ function toPublicProduct(r: VendorProductRow): PublicVendorProduct {
 /** The shop item for one live product. `buyable` means "has stock"; out-of-stock items stay listed. */
 function toShopItem(r: JoinedRow): ShopItem | null {
   if (!r.v_slug || !r.v_store_name) return null;
-  const held = !onSaleNow({ department: r.department, group: r.group_slug, title: r.title });
   const inStock = r.stock > 0;
+  // 0 stock shows "Out of stock", not Coming soon.
+  const held = inStock && !onSaleNow({ department: r.department, group: r.group_slug, title: r.title });
   const href = vendorProductHref(r.v_slug, r.slug);
   const sub = groupName(r.department, r.group_slug);
   const first = r.images?.[0];

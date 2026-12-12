@@ -90,7 +90,7 @@ export function CatalogCard({
         <div className="mt-auto pt-3">
           {item.price === null || (!item.buyable && !item.seller) ? (
             <p className="font-display text-sm font-bold uppercase tracking-[0.1em] text-gold">
-              {item.availability === "coming-soon" ? "Launching soon" : "Price on request"}
+              {item.availability === "coming-soon" ? "Launching soon" : item.availability === "out-of-stock" ? "Out of stock" : "Price on request"}
             </p>
           ) : (
             <p className="flex items-baseline gap-2">

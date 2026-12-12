@@ -137,7 +137,7 @@ export function BuyBox({ detail }: { detail: ProductDetail }) {
       <div className="mt-5">
         {unitPrice === null || !forSale ? (
           <p className="font-display text-2xl font-extrabold uppercase tracking-[-0.02em] text-gold">
-            {detail.availability === "coming-soon" ? "Launching soon" : "Price on request"}
+            {detail.availability === "coming-soon" ? "Launching soon" : detail.availability === "out-of-stock" ? "Out of stock" : "Price on request"}
           </p>
         ) : (
           <>
@@ -289,7 +289,7 @@ export function BuyBox({ detail }: { detail: ProductDetail }) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold">{detail.title}</p>
             <p className="text-sm font-bold tnum">
-              {unitPrice === null || !forSale ? "Price on request" : `${showFrom ? "From " : ""}${rupees(unitPrice)}`}
+              {unitPrice === null || !forSale ? (detail.availability === "out-of-stock" ? "Out of stock" : "Price on request") : `${showFrom ? "From " : ""}${rupees(unitPrice)}`}
             </p>
           </div>
           {canBuy ? (

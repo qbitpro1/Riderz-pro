@@ -127,9 +127,10 @@ export function importCatalogFromFiles(): Promise<number> {
 
 /** The database row with the admin's price, MRP and stock and the real review ratings laid over the imported record. */
 function present(r: Row, rating: { rating: number; count: number } | undefined): { item: CatalogItem | null; detail: ProductDetail } {
+  // A stock count of 0 always shows "Out of stock", even on a product the Coming soon rule holds back.
+  const soldOut = r.stock === 0;
   // Held back by the "only car covers for now" rule (src/lib/catalog/on-sale.ts): shown as Coming soon.
-  const held = !onSaleNow({ department: r.detail.department, group: r.detail.group, sub: r.item?.sub, title: r.detail.title });
-  const soldOut = !held && r.stock === 0;
+  const held = !soldOut && !onSaleNow({ department: r.detail.department, group: r.detail.group, sub: r.item?.sub, title: r.detail.title });
   const comingSoon = held || r.detail.availability === "coming-soon";
   const availability = held
     ? "coming-soon"
