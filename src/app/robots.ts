@@ -10,7 +10,8 @@ export default function robots(): MetadataRoute.Robots {
         // Filtered / sorted catalogue views duplicate the clean pages (which carry canonicals).
         // /store is a seller's Offline Store screen and /account a customer's own pages (signed-in only).
         // /sellers (public storefronts and product pages) stays allowed.
-        disallow: ["/admin", "/api", "/account", "/cart", "/store", "/*?*sort=", "/*?*max=", "/*?*q="],
+        // Seller and rider dashboards are signed-in only, like /account.
+        disallow: ["/admin", "/api", "/account", "/cart", "/store", "/vendor/dashboard", "/vendor/onboarding", "/vendor/pending", "/rider/dashboard", "/*?*sort=", "/*?*max=", "/*?*q="],
       },
     ],
     sitemap: `${SITE.url}/sitemap.xml`,

@@ -20,7 +20,7 @@ export function AssistantFab() {
   const panel = useRef<HTMLDivElement>(null);
 
   // Product pages pin an add-to-cart bar (BuyBox, which does not publish its own height) above the
-  // bottom nav on phones. The PPF and BE 6 bars publish theirs through useStickyBarOffset; the
+  // bottom nav on phones. The PPF bar publishes its own through useStickyBarOffset; the
   // button and the footer clear whichever is there.
   const onProduct = pathname.startsWith("/products/");
   useEffect(() => {

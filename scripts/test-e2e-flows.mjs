@@ -1,29 +1,120 @@
 #!/usr/bin/env node
 /**
- * End-to-end check that every main flow reaches the database, against a RUNNING dev server.
+ * End-to-end check that every main flow reaches the database. It starts its own dev server
+ * (port 3103) with FAKE Razorpay test keys pointing at a mock Razorpay on this machine, so orders
+ * are paid online the way customers pay; no real keys, no money, nothing leaves this machine.
  *
- *   npm run dev                                  (in one terminal; ADMIN_USER unset → /admin open locally)
- *   node scripts/test-e2e-flows.mjs [baseUrl] [devLogFile]
+ *   node scripts/test-e2e-flows.mjs        (stop any dev server using this folder first: one database)
  *
- * Sign-in codes are read from the dev server's console output (development prints them), so pass
- * the file the server's output is written to (default .data/dev.log).
+ * Sign-in codes are read from the server's console output (development prints them).
  *
- * Flows: customer sign-in by code → profile → car → addresses → saved cart → wishlist → order
- * (WhatsApp) → order in account; seller sign-up → email/mobile codes → onboarding steps →
- * document uploads → submit → admin queue → approve → product → admin approves product → customer
- * orders it → seller moves it → seller stats; admin reports for all sellers and for one; admin
- * freezes the seller with a message → seller locked, sees it → replies with a document → admin
- * reads the reply and the document → admin lifts the freeze; help tickets (customer and seller),
- * coupon, admin cancel with stock back, notifications, bank change, seller payout, rider delivery
- * with the customer's code and rider payout, GST invoice.
+ * Flows: customer sign-in by code → profile → car → addresses → saved cart → wishlist → online order
+ * paid → order in account; seller sign-up → email/mobile codes → onboarding steps → document
+ * uploads → submit → admin queue → approve → product → admin approves product → customer orders and
+ * pays → seller moves it → seller stats; admin reports for all sellers and for one; admin freezes the
+ * seller with a message → seller locked, sees it → replies with a document → admin reads the reply
+ * and the document → admin lifts the freeze; help tickets (customer and seller), coupon, admin cancel
+ * with stock back and the payment refunded, notifications, bank change, seller payout, rider delivery
+ * with the customer's code and rider payout, GST invoice, catalogue stock, reviews, builds, requests.
  */
-import { readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
+import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
-const BASE = process.argv[2] ?? "http://localhost:3000";
-const LOG = process.argv[3] ?? ".data/dev.log";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = 3103;
+const MOCK_PORT = 4601;
+const BASE = `http://localhost:${PORT}`;
+const LOG = path.join(ROOT, ".data", "e2e-dev.log");
 const RUN = Date.now().toString().slice(-6);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const KEY_ID = "rzp_test_E2EFAKE00000001";
+const KEY_SECRET = "e2e_fake_key_secret_not_real";
+const alnum = (n) => randomBytes(n).toString("base64").replace(/[^A-Za-z0-9]/g, "").slice(0, n).padEnd(n, "X");
+
+/* ------------------------------------------------- mock Razorpay + own dev server */
+
+const mock = { orders: [], payments: {}, orderPayments: {}, refunds: [] };
+const mockServer = http.createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const send = (status, data) => {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+  };
+  if (req.headers.authorization !== "Basic " + Buffer.from(`${KEY_ID}:${KEY_SECRET}`).toString("base64")) {
+    return send(401, { error: { code: "BAD_REQUEST_ERROR", description: "Authentication failed" } });
+  }
+  const url = new URL(req.url, "http://mock");
+  let m;
+  if (req.method === "POST" && url.pathname === "/v1/orders") {
+    const b = JSON.parse(body);
+    const o = { id: `order_${alnum(14)}`, entity: "order", amount: b.amount, currency: b.currency, receipt: b.receipt, notes: b.notes, status: "created" };
+    mock.orders.push(o);
+    return send(200, o);
+  }
+  if (req.method === "GET" && (m = url.pathname.match(/^\/v1\/payments\/([^/]+)$/))) {
+    const p = mock.payments[m[1]];
+    return p ? send(200, p) : send(400, { error: { code: "BAD_REQUEST_ERROR", description: "The id provided does not exist" } });
+  }
+  if (req.method === "GET" && (m = url.pathname.match(/^\/v1\/orders\/([^/]+)\/payments$/))) {
+    return send(200, { entity: "collection", items: mock.orderPayments[m[1]] ?? [] });
+  }
+  if (req.method === "POST" && (m = url.pathname.match(/^\/v1\/payments\/([^/]+)\/refund$/))) {
+    const b = JSON.parse(body);
+    const r = { id: `rfnd_${alnum(14)}`, entity: "refund", payment_id: m[1], amount: b.amount, status: "processed", notes: b.notes, receipt: b.receipt };
+    mock.refunds.push(r);
+    return send(200, r);
+  }
+  send(404, { error: { code: "NOT_FOUND", description: "no such mock route" } });
+});
+await new Promise((r) => mockServer.listen(MOCK_PORT, "127.0.0.1", r));
+
+mkdirSync(path.dirname(LOG), { recursive: true });
+writeFileSync(LOG, "");
+const env = {
+  ...process.env,
+  NODE_ENV: "development",
+  PORT: String(PORT),
+  ADMIN_USER: "",
+  ADMIN_PASSWORD: "",
+  OTP_SEND_IN_DEV: "",
+  RAZORPAY_KEY_ID: KEY_ID,
+  RAZORPAY_KEY_SECRET: KEY_SECRET,
+  RAZORPAY_WEBHOOK_SECRET: "",
+  RAZORPAY_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
+};
+const server = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "dev", "-p", String(PORT)], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+const logFile = createWriteStream(LOG, { flags: "a" });
+server.stdout.pipe(logFile);
+server.stderr.pipe(logFile);
+async function shutdown(code) {
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(server.pid), "/t", "/f"]);
+  else server.kill("SIGTERM");
+  mockServer.close();
+  await new Promise((r) => {
+    server.once("exit", r);
+    setTimeout(r, 8000);
+  });
+  process.exit(code);
+}
+let up = false;
+for (let i = 0; i < 150 && !up; i++) {
+  await sleep(1000);
+  try {
+    up = (await fetch(`${BASE}/api/health`)).ok;
+  } catch {
+    /* not up yet */
+  }
+}
+if (!up) {
+  console.log("dev server did not start:\n" + readFileSync(LOG, "utf8").slice(-2000));
+  await shutdown(1);
+}
 
 let passed = 0;
 const failures = [];
@@ -74,6 +165,24 @@ function client(label) {
     return r.json ?? r.text;
   };
   return { call, expect, jar };
+}
+
+/**
+ * Places an order paid online, the way the checkout does: the order (server-priced, stock reserved),
+ * then the customer pays at Razorpay (the mock records a captured payment) and the browser posts the
+ * signed result to /api/payments/razorpay/verify. Returns the order response.
+ */
+async function placePaid(who, body) {
+  const r = await who.expect(201, "POST", "/api/orders", { ...body, paymentMethod: "online" });
+  const rp = r.payment.razorpayOrderId;
+  const pid = `pay_${alnum(14)}`;
+  const payment = { id: pid, entity: "payment", order_id: rp, amount: r.payment.amountPaise, currency: "INR", status: "captured", method: "upi", captured: true };
+  mock.payments[pid] = payment;
+  mock.orderPayments[rp] = [payment];
+  const signature = createHmac("sha256", KEY_SECRET).update(`${rp}|${pid}`).digest("hex");
+  const v = await who.expect(200, "POST", "/api/payments/razorpay/verify", { razorpay_order_id: rp, razorpay_payment_id: pid, razorpay_signature: signature });
+  assert.equal(v.order.paymentStatus, "paid", JSON.stringify(v).slice(0, 300));
+  return r;
 }
 
 /** The newest dev code printed for this target after `since` lines. */
@@ -310,7 +419,7 @@ await step("seller: product created, submitted, approved by admin, live", async 
   const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "p.png", "image/png") });
   const p = await seller.expect(201, "POST", "/api/vendor/products", {
     content: {
-      title: `E2E Seat Cover ${RUN}`, brand: "E2E Brand", department: "interior", groupSlug: "seat-covers", partType: "aftermarket",
+      title: `E2E Car Cover ${RUN}`, brand: "E2E Brand", department: "covers-guards", groupSlug: "exterior", partType: "aftermarket",
       hsn: "8708", gstRate: 18, warrantyMonths: 6, summary: "Test product", highlights: [], specs: [], fitment: ["universal"], images: [photo.file.id],
     },
     commercial: { sku: `E2E-${RUN}`, mrp: 2000, price: 1500, stock: 10, lowStockAt: 2 },
@@ -324,7 +433,7 @@ await step("seller: product created, submitted, approved by admin, live", async 
 
 await step("seller: bulk JSON catalogue goes to review; admin approves one, declines one; customers see only the approved", async () => {
   const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "bulk.png", "image/png") });
-  const row = (n) => ({ title: `E2E Bulk ${n} ${RUN}`, sku: `E2EB${n}-${RUN}`, price: 799, mrp: 999, stock: 4, department: "interior", group: "seat-covers", hsn: "8708", gstRate: 18, summary: "Bulk test product", images: [photo.file.id] });
+  const row = (n) => ({ title: `E2E Bulk Car Cover ${n} ${RUN}`, sku: `E2EB${n}-${RUN}`, price: 799, mrp: 999, stock: 4, department: "covers-guards", group: "exterior", hsn: "8708", gstRate: 18, summary: "Bulk test product", images: [photo.file.id] });
   const r = await seller.expect(201, "POST", "/api/vendor/products/import", { products: [row(1), row(2), { title: "No SKU or price" }] });
   assert.deepEqual(r.summary, { submitted: 2, draft: 0, failed: 1 }, JSON.stringify(r.results));
   const [a, b] = r.results.filter((x) => x.outcome === "submitted");
@@ -345,12 +454,12 @@ await step("seller: bulk JSON catalogue goes to review; admin approves one, decl
 await step("seller products: hidden until approved; edits to a live product wait for review", async () => {
   const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "p2.png", "image/png") });
   const content = {
-    title: `E2E Floor Mat ${RUN}`, brand: "E2E Brand", department: "interior", groupSlug: "floor-mats", partType: "aftermarket",
+    title: `E2E Car Cover Plus ${RUN}`, brand: "E2E Brand", department: "covers-guards", groupSlug: "exterior", partType: "aftermarket",
     hsn: "8708", gstRate: 18, warrantyMonths: 6, summary: "Test mat", highlights: [], specs: [], fitment: ["universal"], images: [photo.file.id],
   };
   const p = (await seller.expect(201, "POST", "/api/vendor/products", { content, commercial: { sku: `E2EM-${RUN}`, mrp: 1200, price: 999, stock: 5, lowStockAt: 1 }, submit: false })).product;
   const url = `/sellers/e2e-store-${RUN}/${p.slug}`;
-  const order = (lines) => cust.call("POST", "/api/orders", { customer: { name: "Test Customer", mobile: mobile(30), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" }, lines, paymentMethod: "whatsapp" });
+  const order = (lines) => cust.call("POST", "/api/orders", { customer: { name: "Test Customer", mobile: mobile(30), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" }, lines, paymentMethod: "online" });
   assert.equal((await cust.call("GET", url)).status, 404, "draft not public");
   await seller.expect(200, "PATCH", `/api/vendor/products/${p.id}`, { submit: true });
   assert.equal((await cust.call("GET", url)).status, 404, "waiting for review: not public");
@@ -361,19 +470,18 @@ await step("seller products: hidden until approved; edits to a live product wait
   await admin.expect(200, "POST", `/api/admin/vendor-products/${p.id}/decision`, { action: "approve" });
   const live = await cust.call("GET", url);
   assert.equal(live.status, 200, "public once approved");
-  await seller.expect(200, "PATCH", `/api/vendor/products/${p.id}`, { content: { title: `E2E Floor Mat ${RUN} PRO MAX` } });
+  await seller.expect(200, "PATCH", `/api/vendor/products/${p.id}`, { content: { title: `E2E Car Cover Plus ${RUN} PRO MAX` } });
   const still = await cust.call("GET", url);
   assert.ok(!still.text.includes("PRO MAX"), "edited title waits for review");
   await admin.expect(200, "POST", `/api/admin/vendor-products/${p.id}/decision`, { action: "approve" });
   assert.ok((await cust.call("GET", url)).text.includes("PRO MAX"), "approved edit is live");
 });
 
-await step("customer: order for the seller's product (WhatsApp) saved to the account", async () => {
+await step("customer: order for the seller's product paid online and saved to the account", async () => {
   const addr = (await cust.expect(200, "GET", "/api/account/addresses")).addresses[0];
-  const r = await cust.expect(201, "POST", "/api/orders", {
+  const r = await placePaid(cust, {
     customer: { name: "Test Customer", mobile: custMobile, address: addr.address, city: addr.city, state: addr.state, pincode: addr.pincode },
     lines: [{ id: `vendor:${ctx.product.slug}`, qty: 2, install: false }],
-    paymentMethod: "whatsapp",
   });
   ctx.orderNumber = r.order.number;
   assert.ok(r.order.total >= 3000, "server priced the order");
@@ -489,15 +597,15 @@ await step("coupon: admin creates it, checkout applies it, redemption recorded",
   const code = `E2E${RUN}`;
   await admin.expect(201, "POST", "/api/admin/coupons", { code, title: "E2E flat 200 off", kind: "flat", value: 200, minOrder: 1000, perCustomer: 1, public: false });
   // Coupons apply to Riderzpro's own products; the seller's item rides along so the cancel below can check its stock.
-  const lines = [{ id: "7d-luxury-floor-mats", qty: 1, install: false }, { id: `vendor:${ctx.product.slug}`, qty: 1, install: false }];
+  const lines = [{ id: "all-weather-body-cover", qty: 1, install: false }, { id: `vendor:${ctx.product.slug}`, qty: 1, install: false }];
   const q = await cust.expect(200, "POST", "/api/coupons/check", { code, lines });
   assert.equal(q.quote.discount, 200, JSON.stringify(q.quote));
   const sellerOnly = await cust.call("POST", "/api/coupons/check", { code, lines: lines.slice(1) });
   assert.equal(sellerOnly.status, 409, "not on marketplace items alone");
   const addr = (await cust.expect(200, "GET", "/api/account/addresses")).addresses[0];
-  const r = await cust.expect(201, "POST", "/api/orders", {
+  const r = await placePaid(cust, {
     customer: { name: "Test Customer", mobile: custMobile, address: addr.address, city: addr.city, state: addr.state, pincode: addr.pincode },
-    lines, paymentMethod: "whatsapp", couponCode: code,
+    lines, couponCode: code,
   });
   ctx.couponOrder = r.order.number;
   const list = await admin.expect(200, "GET", "/api/admin/coupons");
@@ -574,9 +682,9 @@ await step("rider: signs in by code, applies; admin approves", async () => {
 });
 
 await step("rider: delivery job offered, accepted, picked up, delivered with the customer's code; rider paid", async () => {
-  const r = await cust.expect(201, "POST", "/api/orders", {
+  const r = await placePaid(cust, {
     customer: { name: "Test Customer", mobile: custMobile, address: "22 Connaught Place, Block B", city: "Delhi", state: "Delhi", pincode: "110001" },
-    lines: [{ id: `vendor:${ctx.product.slug}`, qty: 1, install: false }], paymentMethod: "whatsapp",
+    lines: [{ id: `vendor:${ctx.product.slug}`, qty: 1, install: false }],
   });
   const vo = (await seller.expect(200, "GET", "/api/vendor/orders")).orders.find((x) => JSON.stringify(x).includes(r.order.number));
   await seller.expect(200, "POST", `/api/vendor/orders/${vo.id}/status`, { to: "accepted" });
@@ -614,7 +722,7 @@ const HOUSE = "all-weather-body-cover";
 let houseSeq = 10;
 const houseOrder = (qty) => cust.call("POST", "/api/orders", {
   customer: { name: "Test Customer", mobile: mobile(houseSeq++), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" },
-  lines: [{ id: HOUSE, qty, install: false }], paymentMethod: "whatsapp",
+  lines: [{ id: HOUSE, qty, install: false }], paymentMethod: "online",
 });
 
 await step("catalogue: products come from the database; admin price change shows on the site", async () => {
@@ -680,14 +788,15 @@ await step("reviews: only delivered orders can be reviewed, once; nothing shows 
 });
 
 await step("reviews: a Riderzpro product review after the order is completed; ratings follow approvals", async () => {
-  const r = await houseOrder(1);
-  assert.equal(r.status, 201, r.text.slice(0, 200));
-  const number = r.json.order.number;
-  // The order was placed on another mobile; it still joins the signed-in account.
+  const r = await placePaid(cust, {
+    customer: { name: "Test Customer", mobile: mobile(houseSeq++), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" },
+    lines: [{ id: HOUSE, qty: 1, install: false }],
+  });
+  const number = r.order.number;
+  // The order was placed on another mobile; it still joins the signed-in account. Paid, so it is confirmed already.
   const early = await cust.call("POST", "/api/account/reviews", { orderNumber: number, productSlug: HOUSE, rating: 4, body: "Good leather, stitching is neat.", name: "Test Customer" });
   assert.equal(early.status, 409, "not before the order is completed");
   const o = (await admin.expect(200, "GET", `/api/admin/orders?q=${number}`)).orders.find((x) => x.number === number);
-  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "confirmed" });
   await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "completed" });
   await cust.expect(201, "POST", "/api/account/reviews", { orderNumber: number, productSlug: HOUSE, rating: 4, title: "Neat stitching", body: `Good leather, stitching is neat. ${RUN}`, name: "Test Customer" });
 
@@ -745,7 +854,5 @@ await step("requests: a WhatsApp form is saved for the admin and can be marked c
 });
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
-if (failures.length) {
-  console.log(failures.map((f) => `  - ${f}`).join("\n"));
-  process.exit(1);
-}
+if (failures.length) console.log(failures.map((f) => `  - ${f}`).join("\n"));
+await shutdown(failures.length ? 1 : 0);

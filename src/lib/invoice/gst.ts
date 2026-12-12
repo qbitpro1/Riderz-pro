@@ -32,7 +32,10 @@ const INVOICE_ADDRESS = "No. 14, Hosur Main Road, Kudlu Gate, Bengaluru, Karnata
  * Who issues the invoice. The address is INVOICE_ADDRESS until the registered office address is
  * confirmed (docs/team/Sathwik_work.md §5). The state comes from the GSTIN.
  */
-export const SUPPLIER = {
+export type InvoiceSupplier = { legalName: string; tradeName: string; gstin: string; address: string; stateCode: string; state: string; email: string; phone: string };
+
+/** Placeholders until INVOICE_LEGAL_NAME / INVOICE_GSTIN / INVOICE_ADDRESS are set (src/lib/server/customer-invoice.ts). */
+export const SUPPLIER: InvoiceSupplier = {
   legalName: SITE.legalName,
   tradeName: SITE.name,
   gstin: SITE.gstin,
@@ -129,7 +132,7 @@ export type CustomerInvoiceSnapshot = {
   number: string;
   issuedAt: string;
   order: { number: string; placedAt: string; total: number };
-  supplier: typeof SUPPLIER;
+  supplier: InvoiceSupplier;
   buyer: { name: string; phone: string; email: string | null; address: string; city: string; state: string; pincode: string };
   placeOfSupply: { state: string; code: string | null };
   intraState: boolean;

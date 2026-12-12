@@ -85,8 +85,23 @@ export type CatalogItem = {
   keywords: string;
   /** Set only on marketplace items sold by an approved vendor. House items never carry it. */
   seller?: CatalogSeller;
-  /** Set on the one card that stands for a listing family's colour: how many car models it covers. */
-  family?: { cars: number; colours: number; colour: string | null };
+  /**
+   * Set on the one card that stands for a listing family's colour: how many car models it covers,
+   * and each car's own member product (by vehicle model slug), so a card shown for a chosen car
+   * opens and prices that car's product (`forCar` in ./family.ts).
+   */
+  family?: { cars: number; colours: number; colour: string | null; byCar?: Record<string, FamilyMember> };
+};
+
+/** One member of a listing family, as a family card needs it for one car. */
+export type FamilyMember = {
+  slug: string;
+  href: string;
+  price: number | null;
+  mrp: number | null;
+  image: CatalogImage;
+  buyable: boolean;
+  availability: Availability;
 };
 
 /**

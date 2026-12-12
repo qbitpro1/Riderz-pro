@@ -4,6 +4,8 @@ import { onSaleNow } from "@/lib/catalog/on-sale";
 import { z } from "@/lib/zod";
 import { sql, type Query } from "@/lib/db/client";
 import { BRANDS, LIVE_BRANDS, itemFits, tierFor, type BrandSlug, type CatalogItem } from "@/lib/catalog";
+import { forCar } from "@/lib/catalog/family";
+import type { FamilyMember } from "@/lib/catalog/types";
 import { CATEGORIES } from "@/lib/data/products";
 import type { ProductDetail } from "@/lib/store/types";
 import { ApiError } from "./http";
@@ -247,6 +249,14 @@ function collapseFamilies(items: CatalogItem[], details: Map<string, ProductDeta
     const lowItem = members.find((m) => m.price === low) ?? i;
     const live = members.filter((m) => m.buyable);
     const cars = new Set(members.map((m) => details.get(m.slug)?.variant?.car).filter(Boolean));
+    // Each car's own member, so a card shown for a chosen car opens that car's product.
+    const byCar: Record<string, FamilyMember> = {};
+    for (const m of members) {
+      for (const slug of m.fitment) {
+        if (slug === "universal" || byCar[slug]) continue;
+        byCar[slug] = { slug: m.slug, href: m.href, price: m.price, mrp: m.mrp, image: m.image, buyable: m.buyable, availability: m.availability };
+      }
+    }
     out.push({
       ...i,
       title: v.colour ? `${v.familyName} — ${v.colour}` : v.familyName,
@@ -260,7 +270,7 @@ function collapseFamilies(items: CatalogItem[], details: Map<string, ProductDeta
       fitment: [...new Set(members.flatMap((m) => m.fitment))],
       keywords: [...new Set(members.map((m) => m.keywords))].join(" "),
       badges: live.length > 0 ? i.badges.filter((b) => b !== "Out of stock") : i.badges,
-      family: { cars: cars.size, colours: coloursOf.get(v.family)?.size ?? 1, colour: v.colour },
+      family: { cars: cars.size, colours: coloursOf.get(v.family)?.size ?? 1, colour: v.colour, byCar },
     });
   }
   return out;
@@ -287,7 +297,8 @@ export const getCatalog = async () => (await catalogSnapshot()).items;
 export const catalogFor = async (brand: BrandSlug) => (await catalogSnapshot()).byBrand[brand] ?? [];
 export const catalogTotals = async () => (await catalogSnapshot()).totals;
 export const liveGroups = async () => (await catalogSnapshot()).liveGroups;
-export const itemsForModel = async (modelSlug: string) => (await getCatalog()).filter((i) => itemFits(i, modelSlug));
+/** Products that fit a car; a listing family's card opens and prices that car's own product. */
+export const itemsForModel = async (modelSlug: string) => (await getCatalog()).filter((i) => itemFits(i, modelSlug)).map((i) => forCar(i, modelSlug));
 export const getProductDetail = async (slug: string) => (await catalogSnapshot()).details.get(slug);
 export const productDetails = async () => [...(await catalogSnapshot()).details.values()];
 /** The listing families in the catalogue, for the Add product form's suggestions. */

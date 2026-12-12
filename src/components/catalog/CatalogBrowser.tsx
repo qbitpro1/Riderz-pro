@@ -1,5 +1,6 @@
 "use client";
 
+import { forCar } from "@/lib/catalog/family";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ListingCard } from "./ListingCard";
@@ -267,7 +268,7 @@ export function CatalogBrowser({
               <ul className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] md:gap-5">
                 {results.slice(0, visible).map((item) => (
                   <li key={item.id}>
-                    <ListingCard item={item} showBrand={showBrandOnCards} fitsModel={garage && fitsModel && itemFits(item, garage.modelSlug) ? fitsModel : null} />
+                    <ListingCard item={forCar(item, effective.fits ?? garage?.modelSlug)} showBrand={showBrandOnCards} fitsModel={garage && fitsModel && itemFits(item, garage.modelSlug) ? fitsModel : null} />
                   </li>
                 ))}
               </ul>

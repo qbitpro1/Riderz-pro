@@ -1,0 +1,39 @@
+# Checks every push and pull request to the two working branches: types, lint, unit tests and a
+# production build. Nothing is deployed from here (the server pulls `stage`; docs/DEPLOY.md).
+name: Checks
+
+on:
+  push:
+    branches: [stage, DB-new]
+  pull_request:
+    branches: [stage, DB-new]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      # The build writes next-env.d.ts (not in git), which the typecheck needs.
+      - name: Production build
+        run: npm run build
+      - name: Typecheck
+        run: npm run typecheck

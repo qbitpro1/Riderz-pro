@@ -42,7 +42,28 @@ function productEntry(i: CatalogItem): SearchEntry {
 
 /** The whole search index, built from the database (products) and the site's own pages. */
 export async function buildSearchIndex(): Promise<SearchIndex> {
-  const [{ items: CATALOG, byBrand: CATALOG_BY_BRAND }, BUILDS, SELLER_ITEMS] = await Promise.all([catalogSnapshot(), liveBuilds(), liveVendorItems()]);
+  const [{ items: CATALOG, byBrand: CATALOG_BY_BRAND, families: FAMILIES }, BUILDS, SELLER_ITEMS] = await Promise.all([catalogSnapshot(), liveBuilds(), liveVendorItems()]);
+  // A listing family (e.g. one car cover in 54 cars and 4 colours) has one shop card per colour; search
+  // also gets one entry per car, so "swift car cover" opens the Swift cover. One colour per car is
+  // enough: the product page switches colour.
+  const FAMILY_CARS: SearchEntry[] = [];
+  for (const members of FAMILIES.values()) {
+    const seen = new Set<string>();
+    for (const d of members) {
+      const car = d.variant?.car;
+      if (!car || seen.has(car)) continue;
+      seen.add(car);
+      const price = d.availability === "coming-soon" ? "Coming soon" : d.price !== null ? rupees(d.price) : "Price on request";
+      FAMILY_CARS.push({
+        id: `family-${d.slug}`,
+        kind: "Product",
+        title: d.variant?.colour ? d.title.replace(new RegExp(`\\s*[—-]\\s*${d.variant.colour.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "") : d.title,
+        meta: `${price} · ${d.variant?.familyName ?? d.brandName}`,
+        href: productHref(d.slug),
+        keywords: norm(`${d.title} ${car} ${d.variant?.familyName ?? ""} ${d.code ?? ""} ${d.groupName} cover covers`),
+      });
+    }
+  }
   const SEARCH_INDEX: SearchEntry[] = [
   // Brands come first in construction order so an exact brand name — "recoil",
   // "autoform", "blaupunkt" — always has a destination, whether or not that
@@ -59,6 +80,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     };
   }),
   ...CATALOG.map(productEntry),
+  ...FAMILY_CARS,
   // Admin-approved products of approved sellers only (liveVendorItems applies the same gate as the shop).
   ...SELLER_ITEMS.map((i) => ({
     id: `seller-${i.id}`,

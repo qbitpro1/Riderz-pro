@@ -6,6 +6,7 @@ import { parseLineId } from "@/lib/shopify/variants";
 import {
   GST_STATE_CODES,
   SUPPLIER,
+  stateForCode,
   TAX_CODES,
   computeInvoice,
   financialYear,
@@ -97,6 +98,25 @@ function spreadDiscount(input: InvoiceInputLine[], discount: number) {
   });
 }
 
+/**
+ * The business that issues customer invoices. The registered company name, its GSTIN and its
+ * registered office come from the server settings INVOICE_LEGAL_NAME, INVOICE_GSTIN and
+ * INVOICE_ADDRESS (docs/DEPLOY.md), so they can be set without a code change; anything not set falls
+ * back to the placeholders in src/lib/invoice/gst.ts, and the server warns about it at start-up.
+ */
+export function invoiceSupplier(): CustomerInvoiceSnapshot["supplier"] {
+  const gstin = (process.env.INVOICE_GSTIN ?? "").trim().toUpperCase() || SUPPLIER.gstin;
+  const code = gstin.slice(0, 2);
+  return {
+    ...SUPPLIER,
+    legalName: (process.env.INVOICE_LEGAL_NAME ?? "").trim() || SUPPLIER.legalName,
+    gstin,
+    address: (process.env.INVOICE_ADDRESS ?? "").trim() || SUPPLIER.address,
+    stateCode: code,
+    state: stateForCode(code) ?? SUPPLIER.state,
+  };
+}
+
 function buildSnapshot(o: OrderRow, items: ItemRow[], number: string, issuedAt: Date, departments: Map<string, string>): CustomerInvoiceSnapshot | null {
   const input: InvoiceInputLine[] = [];
   for (const i of items.filter((i) => i.product_kind === "house" && !i.vendor_order_id)) {
@@ -112,13 +132,14 @@ function buildSnapshot(o: OrderRow, items: ItemRow[], number: string, issuedAt: 
   if (input.length === 0) return null;
   spreadDiscount(input, o.discount);
 
-  const { intraState, lines, totals } = computeInvoice(input, { supplierState: SUPPLIER.state, buyerState: o.state });
+  const supplier = invoiceSupplier();
+  const { intraState, lines, totals } = computeInvoice(input, { supplierState: supplier.state, buyerState: o.state });
   return {
     version: 1,
     number,
     issuedAt: issuedAt.toISOString(),
     order: { number: o.number, placedAt: new Date(o.created_at).toISOString(), total: o.total },
-    supplier: { ...SUPPLIER },
+    supplier,
     buyer: {
       name: o.customer_name,
       phone: o.customer_phone,

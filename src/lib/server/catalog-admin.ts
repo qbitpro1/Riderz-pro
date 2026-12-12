@@ -8,6 +8,7 @@ import { directImageUrl, slugify, HOUSE_BRAND_NAME, MAX_PHOTOS, type ListingInpu
 import { productHref, type ProductDetail } from "@/lib/store/types";
 import { invalidateCatalog } from "./catalog";
 import { saveCatalogPhoto } from "./files";
+import { readXlsx, XlsxError } from "./xlsx";
 import { ApiError } from "./http";
 import { audit } from "./vendors";
 
@@ -194,39 +195,18 @@ export async function readSheet(file: File): Promise<{ headers: string[]; rows: 
   const buf = Buffer.from(await file.arrayBuffer());
   if (name.endsWith(".csv") || name.endsWith(".tsv") || name.endsWith(".txt")) return fromTable(parseDelimited(buf.toString("utf8").replace(/^﻿/, "")));
   if (!name.endsWith(".xlsx")) throw new ApiError(415, "file_type", "Upload the sheet as .xlsx or .csv (in Google Sheets: File → Download).");
-  const ExcelJS = (await import("exceljs")).default;
-  const wb = new ExcelJS.Workbook();
+  let sheets: { name: string; rows: string[][] }[];
   try {
-    await wb.xlsx.load(buf as unknown as ArrayBuffer);
-  } catch {
-    throw new ApiError(400, "bad_sheet", "That .xlsx file could not be read.");
+    sheets = readXlsx(buf);
+  } catch (e) {
+    throw new ApiError(400, "bad_sheet", e instanceof XlsxError ? `That .xlsx file could not be read: ${e.message}` : "That .xlsx file could not be read.");
   }
   // The first sheet that has a header row with at least two filled cells (templates often start with an instructions tab).
-  for (const ws of wb.worksheets) {
-    const table: string[][] = [];
-    ws.eachRow({ includeEmpty: true }, (row) => {
-      const cells: string[] = [];
-      for (let c = 1; c <= ws.columnCount; c++) cells.push(cellText(row.getCell(c).value));
-      table.push(cells);
-    });
-    const start = table.findIndex((r) => r.filter((c) => c.trim()).length >= 2);
-    if (start >= 0) return fromTable(table.slice(start));
+  for (const ws of sheets) {
+    const start = ws.rows.findIndex((r) => r.filter((c) => c.trim()).length >= 2);
+    if (start >= 0) return fromTable(ws.rows.slice(start));
   }
   throw new ApiError(400, "empty_sheet", "The sheet has no header row.");
-}
-
-function cellText(v: unknown): string {
-  if (v === null || v === undefined) return "";
-  if (typeof v === "object") {
-    const o = v as { text?: unknown; result?: unknown; richText?: { text: string }[]; hyperlink?: string };
-    if (o.richText) return o.richText.map((t) => t.text).join("");
-    if (o.hyperlink && typeof o.text === "string") return o.hyperlink.startsWith("http") ? o.hyperlink : o.text;
-    if (o.text !== undefined) return cellText(o.text);
-    if (o.result !== undefined) return cellText(o.result);
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
-    return "";
-  }
-  return String(v);
 }
 
 function fromTable(table: string[][]): { headers: string[]; rows: Record<string, string>[] } {
@@ -272,38 +252,67 @@ function parseDelimited(src: string): string[][] {
 
 /* ------------------------------------------------------------- photo links */
 
+/** True for addresses that are not on the public internet (this server, its network, cloud metadata). */
+function privateAddress(ip: string): boolean {
+  const v = ip.toLowerCase().replace(/^::ffff:/, "");
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(v)) {
+    const [a, b] = v.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  }
+  return v === "::" || v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+}
+
+/** Refuses a link to anything but a public web address (checked again after every redirect). */
+async function assertPublicUrl(u: URL, original: string): Promise<void> {
+  if (u.protocol !== "https:" && u.protocol !== "http:") throw new ApiError(400, "bad_url", `Not a web link: ${original}`);
+  if (u.username || u.password || /(^|\.)(localhost|internal|local)$/i.test(u.hostname)) throw new ApiError(400, "bad_url", `That link is not public: ${original}`);
+  const { lookup } = await import("node:dns/promises");
+  let addrs: { address: string }[];
+  try {
+    addrs = await lookup(u.hostname.replace(/^\[|\]$/g, ""), { all: true });
+  } catch {
+    throw new ApiError(400, "bad_url", `Couldn't find the site in ${original}`);
+  }
+  if (addrs.length === 0 || addrs.some((a) => privateAddress(a.address))) throw new ApiError(400, "bad_url", `That link is not public: ${original}`);
+}
+
 /**
  * Downloads a photo named by URL in the sheet (any public image link, or a Google Drive file shared
- * as "Anyone with the link") and stores it like an uploaded one. Only http(s) to public hosts.
+ * as "Anyone with the link") and stores it like an uploaded one. Only http(s) to public addresses:
+ * the host is resolved and checked before the request and again at every redirect, so a link can't
+ * reach this server's own network or the cloud metadata service.
  */
 export async function savePhotoFromUrl(url: string): Promise<string> {
-  const target = directImageUrl(url);
   let u: URL;
   try {
-    u = new URL(target);
+    u = new URL(directImageUrl(url));
   } catch {
     throw new ApiError(400, "bad_url", `Not a link: ${url}`);
   }
-  if (u.protocol !== "https:" && u.protocol !== "http:") throw new ApiError(400, "bad_url", `Not a web link: ${url}`);
-  // No requests to this server's own network.
-  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?$|metadata\.google\.internal)/i.test(u.hostname)) {
-    throw new ApiError(400, "bad_url", `That link is not public: ${url}`);
+  let res: Response | null = null;
+  for (let hop = 0; hop <= 5; hop++) {
+    await assertPublicUrl(u, url);
+    try {
+      res = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "user-agent": "RiderzproCatalogImport/1.0" } });
+    } catch {
+      throw new ApiError(502, "photo_fetch", `Couldn't download ${url}`);
+    }
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) break;
+    u = new URL(next, u);
+    res = null;
   }
-  let res: Response;
-  try {
-    res = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(20_000), headers: { "user-agent": "RiderzproCatalogImport/1.0" } });
-  } catch {
-    throw new ApiError(502, "photo_fetch", `Couldn't download ${url}`);
-  }
+  if (!res) throw new ApiError(502, "photo_fetch", `Too many redirects: ${url}`);
   if (!res.ok) throw new ApiError(502, "photo_fetch", `Couldn't download ${url} (${res.status}).`);
   const len = Number(res.headers.get("content-length") ?? 0);
   if (len > 25 * 1024 * 1024) throw new ApiError(413, "file_too_large", `Photo over 25 MB: ${url}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length > 25 * 1024 * 1024) throw new ApiError(413, "file_too_large", `Photo over 25 MB: ${url}`);
   try {
     return (await saveCatalogPhoto(bytes)).id;
   } catch (e) {
     if (e instanceof ApiError && e.code === "file_type") {
-      throw new ApiError(415, "file_type", u.hostname.endsWith("google.com") ? `Drive photo isn't shared as "Anyone with the link": ${url}` : `Not an image: ${url}`);
+      throw new ApiError(415, "file_type", u.hostname.endsWith("google.com") || u.hostname.endsWith("googleusercontent.com") ? `Drive photo isn't shared as "Anyone with the link": ${url}` : `Not an image: ${url}`);
     }
     throw e;
   }

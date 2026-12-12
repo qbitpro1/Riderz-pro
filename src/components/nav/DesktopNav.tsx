@@ -88,6 +88,10 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
       <ul className="flex h-full items-center">
         {DEPARTMENT_MENUS.map((d) => {
           const active = pathname === d.href || pathname.startsWith(`${d.href}/`);
+          // A closed panel is only `invisible`, so its links still count as on screen and Next.js would
+          // prefetch all of them (about 90 server requests on every page). Prefetch a panel's links
+          // only while it is open.
+          const prefetch = open === d.slug ? null : false;
           return (
             <Dropdown
               key={d.slug}
@@ -104,7 +108,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
               <ul className="py-1">
                 {liveMenuGroups(d, liveGroups).map((g) => (
                   <li key={g.href}>
-                    <Link href={g.href} className={itemCls}>
+                    <Link href={g.href} prefetch={prefetch} className={itemCls}>
                       {g.label}
                     </Link>
                   </li>
@@ -113,6 +117,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
               <div className="mt-1 border-t border-tint/10 pt-2">
                 <Link
                   href={d.oe.href}
+                  prefetch={prefetch}
                   className="flex items-center justify-between gap-2 bg-accent/10 px-3 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-accent transition-colors hover:bg-accent/20 focus-visible:bg-accent/20"
                 >
                   {d.oe.label}
@@ -120,6 +125,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
                 </Link>
                 <Link
                   href={d.all.href}
+                  prefetch={prefetch}
                   className="mt-1 block px-3 py-2 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-chalk transition-colors hover:text-accent focus-visible:text-accent"
                 >
                   {d.all.label}
@@ -140,7 +146,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
         >
           <div className="grid grid-cols-4 gap-6 p-2">
             {MORE_SECTIONS.map((s) => (
-              <MoreColumn key={s.id} section={s} />
+              <MoreColumn key={s.id} section={s} prefetch={open === "more" ? null : false} />
             ))}
           </div>
         </Dropdown>
@@ -149,14 +155,14 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
   );
 }
 
-function MoreColumn({ section }: { section: NavSection }) {
+function MoreColumn({ section, prefetch }: { section: NavSection; prefetch: null | false }) {
   return (
     <div>
       <p className="eyebrow mb-2 px-3">{section.title}</p>
       <ul>
         {section.links.map((l: NavLink) => (
           <li key={l.href}>
-            <Link href={l.href} className={itemCls}>
+            <Link href={l.href} prefetch={prefetch} className={itemCls}>
               {l.label}
             </Link>
           </li>
@@ -165,6 +171,7 @@ function MoreColumn({ section }: { section: NavSection }) {
       {section.all && (
         <Link
           href={section.all.href}
+          prefetch={prefetch}
           className="mt-1 flex items-center gap-1.5 px-3 py-2 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-accent"
         >
           {section.all.label}

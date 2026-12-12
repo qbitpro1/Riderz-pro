@@ -104,15 +104,18 @@ export async function readJson<S extends z.ZodTypeAny>(req: Request, schema: S, 
 }
 
 /**
- * The visitor's IP for rate limits. Headers the host sets come first (Vercel: x-vercel-forwarded-for;
- * nginx and most proxies: x-real-ip). Failing those, the LAST x-forwarded-for entry: the one the
- * nearest proxy added. The first entry is whatever the visitor sent, so it can't be trusted.
+ * The visitor's IP for rate limits. Only headers the host itself sets are trusted: on Vercel
+ * x-vercel-forwarded-for (read only when the VERCEL setting says the site runs there, because any
+ * visitor can send that header to a server that is not on Vercel and so dodge every rate limit);
+ * behind nginx, x-real-ip, which nginx overwrites. Failing those, the LAST x-forwarded-for entry:
+ * the one the nearest proxy added. The first entry is whatever the visitor sent, so it can't be trusted.
  */
 export function clientIp(req: Request): string {
   const h = req.headers;
   const first = (v: string | null) => (v ?? "").split(",")[0].trim();
   const last = (v: string | null) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean).pop() ?? "";
-  return first(h.get("x-vercel-forwarded-for")) || first(h.get("x-real-ip")) || last(h.get("x-forwarded-for")) || "unknown";
+  const vercel = process.env.VERCEL ? first(h.get("x-vercel-forwarded-for")) : "";
+  return vercel || first(h.get("x-real-ip")) || last(h.get("x-forwarded-for")) || "unknown";
 }
 
 /**

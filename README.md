@@ -16,7 +16,7 @@ the company's garages.
   It is an add-on that makes in-shop sales easier; Riderzpro will charge sellers a **monthly fee** for
   it in future (billing not built yet).
 
-## Current status (19 Nov 2026)
+## Current status (12 Dec 2026)
 
 - **Two branches:** `stage` (what riderzpro.com runs; was `old-deploy`) and `DB-new`
   (development). Every other branch was merged in or kept as an `archive/...` tag on 19 Nov.
@@ -29,15 +29,35 @@ the company's garages.
   are optional). Checked before merging into `stage`:
   - typecheck, lint and production build pass; `npm ci` installs from the lock file;
   - unit tests 27/27, payments 29/29, invoices 22/22, payment signatures 18/18, SMS/OTP 18/18;
-  - end-to-end flows 33/46: all 13 failures are order steps that still place WhatsApp orders, which
-    checkout now refuses. Update `scripts/test-e2e-flows.mjs` to online orders and run it with
-    Razorpay test keys.
+  - end-to-end flows 33/46 then (13 steps still placed WhatsApp orders); fixed on 12 Dec: the test
+    pays online through a mock Razorpay, 45/45.
+- **Down since late November:** billing is off on the Google Cloud project that runs the server, so
+  Google stopped the VM (`riderzpro`, us-central1-a). Only the project owner can turn billing back
+  on; after that, redeploy `stage` and move the VM to asia-south1 (Mumbai), closer to customers.
 - **Live:** riderzpro.com on the team's Ubuntu server behind nginx (runbook: `docs/DEPLOY.md`). The
   server must now pull `stage` (the old branch name `old-deploy` no longer exists). Data on the live
   site is real: the first sellers, starting with Indus Enterprises, keep what they enter there. Never
   reset that database. New tables (migrations 019-023) are added on start-up; the shop catalogue is
   copied from the price lists into the database on the first start.
 - This repo replaces the old riderzpro.com (old repo `Viswanath5177/Riderzpro`, no real customers).
+
+### What's new in December 2026
+
+- **12 Dec, products and go-live check.**
+  - **Admin → Products → Add product** (one product, live on save) and **Bulk import** (the
+    Amazon/Flipkart listing sheet plus the Drive photos folder; see "Adding products" below).
+  - **Car and bike covers as listing families:** one page per car and colour with a car-model grid
+    and colour buttons, one shop card per colour; on a car's page or with "Fits my car", the card
+    opens that car's cover. Bike covers are on sale too, and lead the home page carousel. 23 more
+    car models in the car list.
+  - **Security:** rate limits can no longer be dodged with a fake `x-vercel-forwarded-for` header
+    off Vercel; photo links in an import can't reach the server's own network or cloud metadata;
+    no known vulnerable package runs on the server (`npm audit --omit=dev`: 0).
+  - **Invoices:** the issuing company comes from `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`,
+    `INVOICE_ADDRESS`; the server warns at start-up until they are set, and when Razorpay is off.
+  - **Speed:** the desktop menus no longer prefetch ~90 pages on every page view (98 → 15 requests).
+  - **Tests:** end-to-end flows now pay online through a mock Razorpay (45/45); GitHub checks lint,
+    unit tests, build and types on every push.
 
 ### What's new in November 2026
 
@@ -227,7 +247,7 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
   `src/app/globals.css`), zod, lucide-react, Leaflet.
 - PostgreSQL through `DATABASE_URL` (`pg`). In development without it, an embedded PGlite database in
   `.data/pglite`.
-  - Tables are created and upgraded on start (`src/lib/db/migrations.ts`, 001–019).
+  - Tables are created and upgraded on start (`src/lib/db/migrations.ts`, 001–024).
   - Migrations are append-only.
 - External services, each switched on by its settings:
   - Razorpay;
@@ -247,7 +267,14 @@ npm run dev        # http://localhost:3000
 npm run lint       # keep at 0 problems
 npm run typecheck
 npm run build && npm start
+npm test                              # unit tests (vitest)
+node scripts/test-e2e-flows.mjs       # every main flow, orders paid through a mock Razorpay
+node scripts/test-payments.mjs        # payments, refunds, webhooks against a mock Razorpay
 ```
+
+The two scripts start their own dev server on the same local database, so stop `npm run dev`
+first. GitHub runs lint, unit tests, the build and the typecheck on every push to `stage` and
+`DB-new` (`.github/workflows/ci.yml`).
 
 No settings are needed in development:
 - the embedded database is used;

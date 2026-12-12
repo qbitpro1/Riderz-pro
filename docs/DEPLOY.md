@@ -24,7 +24,8 @@ other team files. Do it on **staging first**, then production.
 | `CRON_SECRET` (long random text) | strongly | Hema |
 | `NEXT_PUBLIC_SITE_URL` (`https://riderzpro.com`; staging its own address) | yes | Hema |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | **yes**: online payment is the only way to order | Sathwik |
-| `RESEND_API_KEY`, `OTP_EMAIL_FROM`, `ORDERS_EMAIL_FROM` | for email codes and order emails | Amrutha |
+| `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS` (the registered company, its GSTIN and registered office, exactly as on the GST certificate) | **yes** before taking orders: GST invoices print placeholders until they are set | Owner, Sathwik |
+| `RESEND_API_KEY`, `OTP_EMAIL_FROM`, `ORDERS_EMAIL_FROM` (the sending domain verified in Resend, with its DKIM/SPF records added at GoDaddy) | for email codes and order emails | Amrutha |
 | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `MSG91_TEMPLATE_*` incl. `MSG91_TEMPLATE_STORE_RECEIPT` (or `TWILIO_*`) | for SMS | Amrutha |
 | `ANTHROPIC_API_KEY` | optional: Salesman AI Full mode; Ask AI and Basic mode need no key | Owner (`Owner_work.md`) |
 | `SALESMAN_FULL_AI_SHOPS` | optional: shop slugs that get Full mode (pilot: `indus-enterprises`); empty = all | Owner |
@@ -42,8 +43,9 @@ start-up log warns). Set at least one before launch.
 
 Never set on a server: `OTP_SEND_IN_DEV`, `RAZORPAY_API_BASE`, `ANTHROPIC_API_BASE` (local tests only).
 
-Rate limits read the visitor's address from `x-vercel-forwarded-for` / `x-real-ip`, else the last
-`x-forwarded-for` entry. On a host that is not Vercel, make sure its proxy sets `x-real-ip` (section 7).
+Rate limits read the visitor's address from `x-real-ip` (and, only on Vercel, `x-vercel-forwarded-for`),
+else the last `x-forwarded-for` entry. On a host that is not Vercel, make sure its proxy sets
+`x-real-ip` (section 7), and keep port 3000 closed to the internet so nobody can skip nginx.
 
 ## 3. First deploy
 

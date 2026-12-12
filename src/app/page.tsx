@@ -45,6 +45,15 @@ const SLIDES: {
   href: string;
   image: MediaKey;
 }[] = [
+  // Car and bike covers are what is on sale today (src/lib/catalog/on-sale.ts), so they lead.
+  {
+    eyebrow: "Car & Bike Covers",
+    title: "A cover made for your car",
+    copy: "All-weather body covers made for your car model, and bike covers. In stock, delivered across India.",
+    cta: "Shop covers",
+    href: groupHref("covers-guards", "exterior"),
+    image: "cityNightRain",
+  },
   {
     eyebrow: "Interior",
     title: "Seat covers, cut to your car",
