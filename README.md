@@ -16,7 +16,7 @@ the company's garages.
   It is an add-on that makes in-shop sales easier; Riderzpro will charge sellers a **monthly fee** for
   it in future (billing not built yet).
 
-## Current status (12 Dec 2026)
+## Current status (15 Dec 2026)
 
 - **Two branches:** `stage` (what riderzpro.com runs; was `old-deploy`) and `DB-new`
   (development). Every other branch was merged in or kept as an `archive/...` tag on 19 Nov.
@@ -31,6 +31,13 @@ the company's garages.
   - unit tests 27/27, payments 29/29, invoices 22/22, payment signatures 18/18, SMS/OTP 18/18;
   - end-to-end flows 33/46 then (13 steps still placed WhatsApp orders); fixed on 12 Dec: the test
     pays online through a mock Razorpay, 45/45.
+- **Go-live audit (12 Dec), on `stage` and `DB-new`:** security fixes (rate-limit IP spoofing, photo
+  links reaching the server's own network, no vulnerable package at runtime), invoice settings,
+  lighter desktop menus, a security policy that can be enforced, and the tests below. Checked:
+  typecheck, lint and build; unit tests 46/46; end-to-end 45/45; payments 29/29; invoices 22/22;
+  payment signatures 18/18; SMS/OTP 18/18; a production build on a fresh PostgreSQL (all 26
+  migrations, catalogue import); 358 pages crawled in a browser, every admin page included, with no
+  page errors. What is left is in "Before customers can order" below.
 - **Down since late November:** billing is off on the Google Cloud project that runs the server, so
   Google stopped the VM (`riderzpro`, us-central1-a). Only the project owner can turn billing back
   on; after that, redeploy `stage` and move the VM to asia-south1 (Mumbai), closer to customers.
@@ -147,7 +154,16 @@ the company's garages.
 ## Before customers can order on riderzpro.com
 
 The task list per person is kept with the team (latest: task update of 9 Nov 2026). Deploy steps:
-[`docs/DEPLOY.md`](docs/DEPLOY.md).
+[`docs/DEPLOY.md`](docs/DEPLOY.md). The server prints a `[config]` warning at start-up for every
+missing or test setting below; none should be left before launch.
+
+### First: the server back up (client, Sathwik)
+
+- [ ] Google Cloud billing back on for the project that runs the VM (only the project owner can), then
+  start the VM `riderzpro`.
+- [ ] Move the VM to asia-south1 (Mumbai), close to customers: disk snapshot, new VM from it, a
+  static IP, then the `riderzpro.com` A record at GoDaddy. Check where the database lives first
+  (`grep -o '@[^/:]*' .env` on the server): if it is a hosted service, it moves to India too.
 
 ### Sign-in codes (OTP), SMS and email (Amrutha)
 
@@ -156,7 +172,9 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
 - [ ] MSG91 account and `MSG91_AUTH_KEY`.
 - [ ] DLT registration (TRAI): company, sender ID, one template each for OTP, order confirmed, rider
   offer, rider arriving, rider arrived and shop receipt. Waiting for approval.
-- [ ] Resend: verify riderzpro.com (SPF/DKIM), set `OTP_EMAIL_FROM` and `ORDERS_EMAIL_FROM`.
+- [ ] Resend: verify riderzpro.com and add its DKIM and SPF records at GoDaddy, then set
+  `OTP_EMAIL_FROM` and `ORDERS_EMAIL_FROM`. Today the domain's SPF allows only GoDaddy's mail servers
+  and DMARC says quarantine, so sign-in and order emails sent through Resend would land in spam.
 - [ ] Keys and template IDs to Sathwik for the server (password manager only).
 - [x] Support contact on the site, emails and invoices: admin@riderzpro.com, +91 98118 86661 (19 Nov).
 
@@ -165,7 +183,10 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
 - [x] Online-only checkout and zero commission on shop-screen sales (on `stage`).
 - [ ] Razorpay: test keys and webhook on the server, account activation (KYC), live keys at go-live.
 - [ ] Real payment test: card and UPI, order turns Paid, invoice opens, refund ₹1.
-- [ ] GST invoice details (GSTIN, HSN rates) checked with the accountant.
+- [ ] **Invoice seller details** on the server: `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS`,
+  exactly as on the GST certificate. Until they are set, invoices print placeholders (the GSTIN in
+  the code is Motorbotz's, not Riderzpro's).
+- [ ] HSN codes and GST rates checked with the accountant (placeholders in `src/lib/invoice/gst.ts`).
 - [ ] **Registered office address** for GST invoices and the Contact page: to be shared by the owner.
 
 ### Server (Sathwik)
@@ -173,13 +194,17 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
 - [ ] Switch the server from `old-deploy` to `stage` (`git fetch origin && git checkout -B stage origin/stage`),
   redeploy, and run the smoke test (after Razorpay test keys work).
 - [ ] Settings: keep the current `VENDOR_DATA_KEY` (a new key would make saved bank details unreadable),
-  `ADMIN_USER`, `ADMIN_PASSWORD`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL`, the keys above; optionally
+  `ADMIN_USER`, `ADMIN_PASSWORD`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL`, `INVOICE_*`, the Razorpay
+  keys and webhook secret (without them nobody can order), the keys above; optionally
   `ANTHROPIC_API_KEY`, `SALESMAN_FULL_AI_SHOPS`, `SPEECH_TO_TEXT_PROVIDER` + `SARVAM_API_KEY`.
 - [ ] The server must run in production mode (`npm run build` then `npm start`): in development the
   sign-in code is shown in the browser.
-- [ ] nginx: real visitor IP (`X-Real-IP`) and a 5 MB upload limit; hourly cleanup cron; uptime
-  check on `/api/health` (runbook sections 7, 8, 10).
-- [ ] After a week of report-only with no reports, set `CSP_MODE=enforce` and rebuild.
+- [ ] nginx: real visitor IP (`X-Real-IP`) and `client_max_body_size 26m` (Admin → Products takes
+  photos up to 25 MB); hourly cleanup cron; uptime check on
+  `/api/health` (runbook sections 7, 8, 10). Keep port 3000 closed to the internet, so only nginx
+  reaches the app.
+- [ ] After a week of report-only with no reports, set `CSP_MODE=enforce` and rebuild (enforce mode
+  was checked locally on 12 Dec, Google Translate included).
 
 ### Adding products (Admin → Products)
 
@@ -210,7 +235,8 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
   lists on the first start; edit them in admin).
 - [ ] Check prices, photos and stock of the house catalogue (Riderzpro, RECOIL, Autoform, Blaupunkt);
   some RECOIL photos no longer exist on recoilaudio.com.
-- [ ] Home page photos stored in our own files table instead of loading from Unsplash.
+- [ ] Home page photos stored in our own files table instead of loading from Unsplash (the first load
+  of a photo can time out while the server fetches it).
 - [ ] Cancel or mark test orders before the public launch.
 
 ### Code still to do
@@ -228,6 +254,8 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
   `false` in `src/lib/catalog/on-sale.ts`. Sellers' Offline Store screens are not affected.
 - [ ] Customer requests (quotes, bookings, fitment questions) now arrive in admin -> Customer support;
   the admin Requests page (`/admin/leads`) only shows requests saved before 19 Nov.
+- [ ] `npm audit` still lists `tar` (high) through Tailwind's build tool. It runs only while building,
+  never on the live server; update Tailwind once a fixed version is out.
 - [ ] Later: monthly Offline Store subscription for sellers (plans, billing, what happens when unpaid).
 - [ ] Not built yet: header "Deliver to" picker, warranty claims, installation bookings, mobile app.
 - Not merged on purpose (kept as tags): Vamsi's "marketplace-only" shop, which removes Riderzpro's
@@ -238,6 +266,8 @@ The task list per person is kept with the team (latest: task update of 9 Nov 202
 
 - [x] Google Translate on the customer site: **yes**.
 - [ ] Registered office address: to be shared.
+- [ ] The PPF, audio and interiors pages describe a studio and physical inspections; keep, reword (as
+  was done for the garage) or hide them until there is a place to do the work.
 - [x] Website = Riderzpro's own catalogue plus seller listings approved by Riderzpro's admin; the
   seller's Offline Store shows their products straight away; the Offline Store becomes a paid monthly
   add-on later.

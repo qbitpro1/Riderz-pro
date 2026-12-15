@@ -151,8 +151,9 @@ migrations before rolling back past it. Never reset the live database.
 In the site's `server` block (`/etc/nginx/sites-available/riderzpro.com`, or see `sudo nginx -T`):
 
 ```nginx
-# Seller uploads go up to 5 MB; nginx's default of 1 MB would refuse them.
-client_max_body_size 10m;
+# Seller uploads go up to 5 MB and Admin → Products takes photos up to 25 MB (shrunk on upload);
+# nginx's default of 1 MB would refuse them.
+client_max_body_size 26m;
 
 location / {
     proxy_pass http://127.0.0.1:3000;
