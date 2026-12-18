@@ -740,6 +740,19 @@ await step("catalogue: products come from the database; admin price change shows
   ctx.housePrice = price;
 });
 
+/** What the cart says about one line of the house product (POST /api/cart/check). */
+const cartCheck = async (qty, id = HOUSE) => (await cust.expect(200, "POST", "/api/cart/check", { lines: [{ id, qty }] })).lines[0];
+
+await step("cart: marks fewer left, sold out, coming soon and no longer sold before payment", async () => {
+  assert.deepEqual(await cartCheck(2), { id: HOUSE, state: "ok" }, "2 in stock, 2 wanted");
+  assert.deepEqual(await cartCheck(3), { id: HOUSE, state: "short", left: 2 }, "2 in stock, 3 wanted");
+  assert.equal((await cartCheck(1, "no-such-product-e2e")).state, "gone");
+  assert.equal((await cartCheck(1, `${HOUSE}?no-such-option=x`)).state, "gone");
+  assert.equal((await cartCheck(1, "vendor:no-such-product-e2e")).state, "gone");
+  const comingSoon = (await admin.expect(200, "GET", "/api/admin/products?q=floor")).rows.find((p) => p.status === "live" && !/cover/i.test(p.title));
+  if (comingSoon) assert.equal((await cartCheck(1, comingSoon.slug)).state, "coming_soon", `${comingSoon.slug} is held back (covers only)`);
+});
+
 await step("catalogue: orders take counted stock; sold out is refused; a cancel puts it back", async () => {
   const r = await houseOrder(2);
   assert.equal(r.status, 201, r.text.slice(0, 200));
@@ -750,6 +763,7 @@ await step("catalogue: orders take counted stock; sold out is refused; a cancel 
   assert.ok(page.text.includes("Out of stock"), "product page says out of stock");
   const more = await houseOrder(1);
   assert.equal(more.status, 400, "can't order a sold-out product");
+  assert.equal((await cartCheck(1)).state, "sold_out", "the cart marks it sold out");
   const orders = await admin.expect(200, "GET", `/api/admin/orders?q=${r.json.order.number}`);
   const o = (orders.orders ?? orders.items).find((x) => x.number === r.json.order.number);
   await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "cancelled" });
@@ -764,6 +778,7 @@ await step("catalogue: hidden products leave the shop and their page; restored a
   const search = await cust.expect(200, "GET", "/search-index.json");
   assert.ok(!JSON.stringify(search).includes(`/products/${HOUSE}"`), "not in search");
   assert.equal((await houseOrder(1)).status, 400, "can't be ordered");
+  assert.equal((await cartCheck(1)).state, "gone", "the cart marks it no longer sold");
   await admin.expect(200, "PUT", `/api/admin/products/${HOUSE}`, { price: ctx.house.price, mrp: ctx.house.mrp, stock: ctx.house.stock, status: "live" });
   await sleep(1100);
   assert.equal((await cust.call("GET", `/products/${HOUSE}`)).status, 200);

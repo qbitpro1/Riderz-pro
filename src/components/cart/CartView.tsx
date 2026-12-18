@@ -13,9 +13,19 @@ import { CheckoutButton } from "./CheckoutButton";
 import { CheckoutForm, type PlacedOrder } from "./CheckoutForm";
 import { CouponBox, fetchQuote } from "./CouponBox";
 import type { CouponQuote } from "@/lib/coupons/types";
+import { LineAvailability, unavailableSummary, useCartAvailability } from "./CartAvailability";
 
 export function CartView() {
   const { lines, subtotal, installTotal, setQty, remove, clear, ready, count } = useCart();
+  const availability = useCartAvailability(lines);
+  const { problems } = availability;
+  /** Every marked line fixed at once: unavailable ones removed, short ones lowered to what is left. */
+  const fixAll = () => {
+    for (const p of problems) {
+      if (p.state === "short" && p.left) setQty(p.id, p.left);
+      else remove(p.id);
+    }
+  };
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const { customer } = useAccount();
   const [coupon, setCoupon] = useState<CouponQuote | null>(null);
@@ -126,6 +136,15 @@ export function CartView() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr] lg:items-start">
+      <div>
+      {problems.length > 0 && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-sm border border-danger/40 bg-danger/10 px-4 py-3 text-sm">
+          <span className="text-chalk">{unavailableSummary(problems.length)} Remove {problems.length === 1 ? "it" : "them"} to pay.</span>
+          <button type="button" onClick={fixAll} className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4">
+            {problems.every((p) => p.state === "short") ? "Lower the quantities" : "Remove unavailable items"}
+          </button>
+        </div>
+      )}
       <ul className="divide-y divide-tint/8 border-y border-tint/8">
         {lines.map((l) => (
           // Phones: picture and name on the first row, quantity · price · remove on the second, so the
@@ -142,6 +161,7 @@ export function CartView() {
                 {rupees(l.price)} each
                 {l.install ? ` · installation ${rupees(l.install)}` : ""}
               </p>
+              <LineAvailability check={availability.problem(l.id)} name={l.name} onRemove={() => remove(l.id)} onReduce={(n) => setQty(l.id, n)} />
             </div>
 
             <div className="col-span-2 flex items-center gap-3 sm:contents">
@@ -181,6 +201,7 @@ export function CartView() {
           </li>
         ))}
       </ul>
+      </div>
 
       <aside className="card p-5 lg:sticky lg:top-24">
         <p className="eyebrow mb-4">Order summary</p>
@@ -214,7 +235,7 @@ export function CartView() {
 
         <CheckoutButton lines={lines} className="mt-5" />
         <div className="mt-5 border-t border-tint/8 pt-5">
-          <CheckoutForm lines={lines} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={setPlaced} />
+          <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={setPlaced} />
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-dim">
           Pay securely online by UPI, card, netbanking or wallet. See the{" "}

@@ -63,7 +63,10 @@ export function canonicalLineId(id: string): string | null {
 
 export type Buyable =
   | { ok: true; detail: ProductDetail; wanted: Map<string, string> }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; code: BuyableFailure };
+
+/** Why a line can't be bought: gone (unknown or not valid), coming soon (no price, held back, unlisted) or sold out. */
+export type BuyableFailure = "gone" | "coming_soon" | "sold_out";
 
 /**
  * Whether a cart line can be bought at all, judged from the catalogue alone
@@ -72,27 +75,29 @@ export type Buyable =
  * `wanted` maps option name -> value label, which is how Shopify names variants.
  */
 export async function checkBuyable(id: string): Promise<Buyable> {
+  const no = (code: BuyableFailure, reason: string): Buyable => ({ ok: false, reason, code });
   // Marketplace items are not in Shopify; they are paid for through /api/orders (Razorpay).
-  if (isVendorLineSlug(id)) return { ok: false, reason: "Marketplace items check out on this site" };
+  if (isVendorLineSlug(id)) return no("gone", "Marketplace items check out on this site");
   const parsed = parseLineId(id);
-  if (!parsed) return { ok: false, reason: "Invalid cart line" };
+  if (!parsed) return no("gone", "Invalid cart line");
   const detail = await getProductDetail(parsed.slug);
-  if (!detail) return { ok: false, reason: "Unknown product" };
-  if (detail.price === null) return { ok: false, reason: "Price on request" };
-  if (detail.availability === "coming-soon") return { ok: false, reason: "Not available to order yet" };
-  if (detail.availability === "out-of-stock") return { ok: false, reason: `${detail.title} is out of stock` };
-  if (!detail.indexable) return { ok: false, reason: "Not available to order yet" };
+  if (!detail) return no("gone", "Unknown product");
+  if (detail.price === null) return no("coming_soon", "Price on request");
+  if (detail.availability === "coming-soon") return no("coming_soon", "Not available to order yet");
+  if (detail.availability === "out-of-stock") return no("sold_out", `${detail.title} is out of stock`);
+  if (!detail.indexable) return no("coming_soon", "Not available to order yet");
 
   const wanted = new Map<string, string>();
   for (const opt of detail.options) {
     const valueId = parsed.choices[opt.id];
-    if (!valueId) return { ok: false, reason: `Missing choice for ${opt.name}` };
+    if (!valueId) return no("gone", `Missing choice for ${opt.name}`);
     const value = opt.values.find((v) => v.id === valueId);
-    if (!value || !value.available) return { ok: false, reason: `${opt.name} choice is not available` };
+    if (!value) return no("gone", `${opt.name} choice is not available`);
+    if (!value.available) return no("sold_out", `${opt.name} choice is not available`);
     wanted.set(opt.name, value.label);
   }
   for (const k of Object.keys(parsed.choices)) {
-    if (!detail.options.some((o) => o.id === k)) return { ok: false, reason: "Unknown option on cart line" };
+    if (!detail.options.some((o) => o.id === k)) return no("gone", "Unknown option on cart line");
   }
   return { ok: true, detail, wanted };
 }

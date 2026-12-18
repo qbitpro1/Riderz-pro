@@ -58,10 +58,13 @@ export function CheckoutForm({
   lines,
   totals,
   onPlaced,
+  unavailable = 0,
 }: {
   lines: CartLine[];
   totals: Totals;
   onPlaced: (order: PlacedOrder) => void;
+  /** Lines the cart marked as not orderable right now (CartAvailability); paying waits until they are fixed. */
+  unavailable?: number;
 }) {
   const { clear } = useCart();
   const { customer } = useAccount();
@@ -249,10 +252,13 @@ export function CheckoutForm({
   };
 
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
+  // An order already placed (payment retry) holds its own stock, which the cart check counts as
+  // taken, so a retry is never blocked by it.
+  const blocked = unavailable > 0 && !pending;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (payBusy) return;
+    if (payBusy || blocked) return;
     setFormError(null);
 
     const parsed = customerSchema.safeParse(values);
@@ -421,7 +427,12 @@ export function CheckoutForm({
           Payment received by Razorpay. Confirming your order…
         </p>
       )}
-      <button type="submit" disabled={payBusy || onlineEnabled !== true} aria-busy={payBusy} className="btn btn-primary btn-block">
+      {blocked && (
+        <p role="status" className="text-xs text-danger">
+          Remove the {unavailable === 1 ? "item" : `${unavailable} items`} marked in your cart to pay.
+        </p>
+      )}
+      <button type="submit" disabled={payBusy || blocked || onlineEnabled !== true} aria-busy={payBusy} className="btn btn-primary btn-block">
         <Icon name="shield" size={16} />
         {phase === "creating"
           ? "Starting secure payment…"

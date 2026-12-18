@@ -141,6 +141,21 @@ export type CartLine = {
   seller?: { id: string; name: string; slug: string };
 };
 
+/**
+ * Whether one cart line can be ordered right now (POST /api/cart/check), by the same rules the
+ * order itself applies (priceCart in src/lib/server/orders.ts):
+ *   ok           can be ordered as it is
+ *   short        only `left` are in stock (fewer than the line asks for)
+ *   sold_out     none in stock
+ *   coming_soon  shown on the site but can't be ordered yet
+ *   gone         no longer sold (removed, unlisted, or an option that no longer exists)
+ */
+export type CartLineCheck = {
+  id: string;
+  state: "ok" | "short" | "sold_out" | "coming_soon" | "gone";
+  left?: number;
+};
+
 /** The cart-line id for a product with the given option choices (option id → value id). */
 export function cartLineId(slug: string, choices: Record<string, string> = {}): string {
   const picked = Object.keys(choices)

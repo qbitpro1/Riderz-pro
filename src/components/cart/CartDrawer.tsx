@@ -8,6 +8,7 @@ import { rupees } from "@/lib/format";
 import { FREE_SHIPPING_OVER, shippingFor } from "@/lib/store/shipping";
 import { useCart } from "./CartContext";
 import { CartThumb } from "./CartThumb";
+import { LineAvailability, unavailableSummary, useCartAvailability } from "./CartAvailability";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -18,6 +19,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  */
 export function CartDrawer() {
   const { lines, count, subtotal, installTotal, setQty, remove, closeCart } = useCart();
+  const availability = useCartAvailability(lines);
   const [shown, setShown] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -161,6 +163,7 @@ export function CartDrawer() {
                       {rupees(l.price)} each
                       {l.install ? ` · installation ${rupees(l.install)}` : ""}
                     </p>
+                    <LineAvailability check={availability.problem(l.id)} name={l.name} onRemove={() => remove(l.id)} onReduce={(n) => setQty(l.id, n)} />
                     <div className="mt-2 flex items-center justify-between">
                       <div className="flex items-center border border-tint/12">
                         <button
@@ -210,6 +213,11 @@ export function CartDrawer() {
                 </div>
               </dl>
               <p className="mt-1 text-[11px] text-dim">Prices inclusive of GST.</p>
+              {availability.problems.length > 0 && (
+                <p role="status" className="mt-2 text-xs text-danger">
+                  {unavailableSummary(availability.problems.length)}
+                </p>
+              )}
               <Link href="/cart" onClick={closeCart} className="btn btn-primary btn-block mt-4">
                 Checkout
               </Link>

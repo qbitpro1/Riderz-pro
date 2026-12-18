@@ -6,6 +6,7 @@ import { checkBuyable, parseLineId } from "@/lib/shopify/variants";
 import { shippingFor } from "@/lib/store/shipping";
 import { VENDOR_LINE_PREFIX, VENDOR_ORDER_MOVES, DEFAULT_COMMISSION_RATE, isVendorLineSlug, type VendorOrderStatus } from "@/lib/vendor/types";
 import type { PlaceOrderInput } from "@/components/cart/orderSchema";
+import type { CartLineCheck } from "@/lib/store/types";
 import type { OrderItemView, VendorOrderDetail, VendorOrderListItem } from "@/components/vendor/orders/types";
 import type { AdminOrder, AdminOrderPart, OrderStatus } from "@/components/admin/orders/types";
 import { ApiError } from "./http";
@@ -155,6 +156,39 @@ export async function priceCart(lines: PlaceOrderInput["lines"]) {
   return { items, commissions, subtotal: merchandise + installTotal, shipping: shippingFor(merchandise), houseItems };
 }
 
+/**
+ * Line by line, whether a cart can be ordered right now: the checks priceCart makes, but reported
+ * per line instead of refusing the first bad one, so the cart can mark each item before payment.
+ * Read only: nothing is reserved, and the order checks everything again.
+ */
+export async function checkCartLines(lines: { id: string; qty: number }[]): Promise<CartLineCheck[]> {
+  const vendorSlugs = lines.filter((l) => isVendorLineSlug(l.id)).map((l) => l.id.slice(VENDOR_LINE_PREFIX.length));
+  const vendorRows = vendorSlugs.length
+    ? await sql<Pick<VendorProductLookup, "slug" | "title" | "stock" | "department" | "group_slug">>(
+        `SELECT p.slug, p.title, p.stock, p.department, p.group_slug
+           FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id
+          WHERE p.slug = ANY($1) AND ${LIVE_PRODUCT_WHERE}`,
+        [vendorSlugs],
+      )
+    : [];
+
+  const byStock = (id: string, stock: number | null, qty: number): CartLineCheck =>
+    stock === null || stock >= qty ? { id, state: "ok" } : stock <= 0 ? { id, state: "sold_out" } : { id, state: "short", left: stock };
+
+  return Promise.all(
+    lines.map(async ({ id, qty }): Promise<CartLineCheck> => {
+      if (isVendorLineSlug(id)) {
+        const p = vendorRows.find((r) => r.slug === id.slice(VENDOR_LINE_PREFIX.length));
+        if (!p) return { id, state: "gone" };
+        if (!onSaleNow({ department: p.department, group: p.group_slug, title: p.title })) return { id, state: "coming_soon" };
+        return byStock(id, p.stock, qty);
+      }
+      const buyable = await checkBuyable(id);
+      if (!buyable.ok) return { id, state: buyable.code };
+      return byStock(id, buyable.detail.stock, qty);
+    }),
+  );
+}
 
 /**
  * `customerId` comes from the session (never the request body); null for guest checkout.
