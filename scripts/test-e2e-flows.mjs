@@ -354,6 +354,11 @@ await step("offline shop: registers, adds a product and sees it on its screen wi
   assert.ok(!/verified seller/i.test(screen.text), "not called a verified seller before KYC");
   const live = await tablet.expect(200, "GET", "/api/vendor/store-screen/products");
   assert.equal(live.products.length, 2, "both products are on the screen");
+  ctx.shopPhoto = photo.file.id;
+  // The screen's pictures go through the image optimizer, which asks without the seller's cookies.
+  assert.equal((await client("optimizer").call("GET", `/api/files/${photo.file.id}`)).status, 200, "the product's photo loads on the screen");
+  const categories = await shop.call("GET", "/vendor/dashboard/store-screen/categories");
+  assert.ok(categories.text.includes("New main category"), "the seller can set up the screen's categories");
   assert.notEqual((await cust.call("GET", `/store/${SHOP_SLUG}`)).status, 200, "only the shop's owner can open it");
 });
 
@@ -442,6 +447,7 @@ await step("admin: lists offline-only shops; a freeze closes the screen and lift
   await admin.expect(200, "POST", `/api/admin/vendors/${ctx.shopId}/decision`, { action: "suspend", reason: "Checking a complaint about this shop." });
   assert.equal((await tablet.call("GET", "/api/vendor/store-screen/products")).status, 401, "the locked screen is signed out");
   assert.notEqual((await shop.call("GET", `/store/${SHOP_SLUG}`)).status, 200, "the screen is closed");
+  assert.equal((await client("optimizer-frozen").call("GET", `/api/files/${ctx.shopPhoto}`)).status, 404, "its photos are no longer public");
   assert.equal((await shop.call("POST", "/api/vendor/store-screen/checkout", buy("counter"))).status, 403, "no sales");
   assert.equal((await shop.call("PATCH", `/api/vendor/products/${ctx.shopProduct.id}`, { submit: false })).status, 403, "no product changes");
   const without = await admin.expect(200, "GET", `/api/admin/vendors?status=offline&q=${shopEmail}`);

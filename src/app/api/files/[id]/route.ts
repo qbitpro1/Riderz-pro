@@ -1,22 +1,24 @@
 import { currentVendor } from "@/lib/server/session";
 import { fileResponse, isDocument, loadFile } from "@/lib/server/files";
 import { fail } from "@/lib/server/http";
+import { isShopOpen, type VendorStatus } from "@/lib/vendor/types";
 
 import { sqlOne } from "@/lib/db/client";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Public file download. Logos, banners and product photos of approved
- * vendors are public; anything else is visible only to the vendor who
- * uploaded it. Documents are never public — admins read them through
+ * Public file download. Logos, banners and product photos of open shops are
+ * public, approved or not: the image optimizer asks for them without the
+ * seller's cookies, so an unapproved shop's own screen needs this too. Anything
+ * else is visible only to the vendor who uploaded it. Documents are never public — admins read them through
  * /api/admin/files/[id].
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const f = await loadFile((await params).id);
     if (!f) return new Response("Not found", { status: 404 });
-    if (!isDocument(f.kind) && f.vendor_status === "approved") return fileResponse(f, "public");
+    if (!isDocument(f.kind) && f.vendor_status !== null && isShopOpen(f.vendor_status as VendorStatus)) return fileResponse(f, "public");
     // Riderzpro's own catalogue photos, uploaded by the team: public.
     if (f.kind === "catalog_photo") return fileResponse(f, "public");
     // The team's car and build photos: public once the car (live or sold) or the build is live.
