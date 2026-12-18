@@ -245,6 +245,34 @@ export function requiredDocuments(gstExempt: boolean): (typeof DOCUMENT_KINDS)[n
 
 /* --------------------------------------------------------------- product */
 
+/**
+ * One option of a listing (VendorVariant), as the form sends it: the listing's name and at least one
+ * of colour, size or car model. `family` is always made here from the name, never taken from input.
+ */
+const optionText = z
+  .string()
+  .trim()
+  .max(40, "Use 40 characters or fewer")
+  .nullable()
+  .optional()
+  .transform((v) => (v ? v : null));
+export const variantSchema = z
+  .object({
+    listing: trimmed(2, 80, "Listing name"),
+    colour: optionText,
+    size: optionText,
+    car: z
+      .string()
+      .trim()
+      .max(40)
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+  })
+  .transform((v) => ({ listing: v.listing, family: slugify(v.listing), colour: v.colour, size: v.size, car: v.car }))
+  .refine((v) => v.family.length > 0, { path: ["listing"], message: "Use letters or numbers in the listing name" })
+  .refine((v) => v.colour || v.size || v.car, { path: ["colour"], message: "Give this option a colour, size or car model" });
+
 export const productContentSchema = z
   .object({
     title: trimmed(5, 120, "Title"),
@@ -266,6 +294,7 @@ export const productContentSchema = z
     specs: z.array(z.object({ label: trimmed(1, 40, "Spec name"), value: trimmed(1, 120, "Spec value") })).max(20),
     fitment: z.array(z.string().min(1).max(40)).min(1, "Say which vehicles it fits, or choose universal").max(60),
     images: z.array(z.string().min(1)).min(1, "Add at least one photo").max(8),
+    variant: variantSchema.nullable().default(null),
   })
   .superRefine((v, ctx) => {
     if (!groupExists(v.department, v.groupSlug)) {
@@ -273,6 +302,9 @@ export const productContentSchema = z
     }
     if (v.fitment.includes("universal") && v.fitment.length > 1) {
       ctx.addIssue({ code: "custom", path: ["fitment"], message: "Universal products should not list models too" });
+    }
+    if (v.variant?.car && !v.fitment.includes(v.variant.car)) {
+      ctx.addIssue({ code: "custom", path: ["fitment"], message: "An option for one car model should fit that car: add it under Fits" });
     }
   });
 

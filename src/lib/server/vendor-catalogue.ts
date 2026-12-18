@@ -21,6 +21,7 @@ import {
   productContentSchema,
   productDraftSchema,
   slugify,
+  variantSchema,
 } from "@/lib/vendor/validators";
 import {
   GST_RATES,
@@ -31,6 +32,7 @@ import {
   type VendorProductCommercial,
   type VendorProductContent,
   type VendorProductStatus,
+  type VendorVariant,
 } from "@/lib/vendor/types";
 
 /**
@@ -68,6 +70,8 @@ export const contentPatchSchema = z
       .max(60)
       .transform((a) => [...new Set(a)]),
     images: z.array(z.string().min(1).max(60)).max(8),
+    /** One option of a listing (colour, size, car model), or null for a product on its own. */
+    variant: variantSchema.nullable(),
   })
   .partial()
   .strict();
@@ -132,6 +136,7 @@ const DEFAULT_CONTENT: VendorProductContent = {
   specs: [],
   fitment: [],
   images: [],
+  variant: null,
 };
 
 function contentOf(r: VendorProductRow): VendorProductContent {
@@ -149,6 +154,7 @@ function contentOf(r: VendorProductRow): VendorProductContent {
     specs: r.specs ?? [],
     fitment: r.fitment ?? [],
     images: r.images ?? [],
+    variant: r.variant ?? null,
   };
 }
 
@@ -171,6 +177,32 @@ function checkFitment(fitment: string[] | undefined) {
   if (!fitment) return;
   const bad = fitment.filter((f) => f !== "universal" && !MODEL_SLUGS.has(f));
   if (bad.length) throw new ApiError(400, "invalid", "Some details need fixing.", { fitment: "Choose vehicles from the list, or universal." });
+}
+
+function checkVariantCar(variant: VendorVariant | null | undefined) {
+  if (variant?.car && !MODEL_SLUGS.has(variant.car)) {
+    throw new ApiError(400, "invalid", "Some details need fixing.", { variant: "Choose the car model from the list." });
+  }
+}
+
+/**
+ * Each option of a listing is one colour / size / car combination: refuse a second product with the
+ * same one (it would be unreachable from the pickers). Checked when a product goes to review.
+ */
+async function assertOptionFree(q: Query, vendorId: string, variant: VendorVariant | null, exceptId: string | null) {
+  if (!variant) return;
+  const rows = await q<{ sku: string }>(
+    `SELECT sku FROM vendor_products
+      WHERE vendor_id = $1 AND status <> 'archived' AND ($2::text IS NULL OR id <> $2)
+        AND variant->>'family' = $3
+        AND coalesce(variant->>'colour', '') = $4 AND coalesce(variant->>'size', '') = $5 AND coalesce(variant->>'car', '') = $6
+      LIMIT 1`,
+    [vendorId, exceptId, variant.family, variant.colour ?? "", variant.size ?? "", variant.car ?? ""],
+  );
+  if (rows[0]) {
+    const msg = `Your product ${rows[0].sku} is already this option of “${variant.listing}”. Change the colour, size or car model.`;
+    throw new ApiError(409, "option_taken", msg, { variant: msg });
+  }
 }
 
 function uniqueViolation(err: unknown): boolean {
@@ -230,6 +262,7 @@ const COLUMN: Record<string, { col: string; json?: boolean }> = {
   specs: { col: "specs", json: true },
   fitment: { col: "fitment", json: true },
   images: { col: "images", json: true },
+  variant: { col: "variant", json: true },
   sku: { col: "sku" },
   mrp: { col: "mrp" },
   price: { col: "price" },
@@ -305,6 +338,7 @@ export async function createProduct(
   const draft = productDraftSchema.safeParse({ title: input.content.title ?? "", sku: input.commercial.sku });
   if (!draft.success) invalid(draft.error);
   checkFitment(input.content.fitment);
+  checkVariantCar(input.content.variant);
   if (input.content.images?.length) await assertOwnFiles(vendorId, input.content.images, ["product_image"]);
   await assertOwnStoreCategory(vendorId, input.storeCategoryId);
 
@@ -313,6 +347,7 @@ export async function createProduct(
 
   try {
     return await transaction(async (q) => {
+      if (input.submit) await assertOptionFree(q, vendorId, finalContent.variant, null);
       const sku = input.commercial.sku || (await newSku(q, vendorId, finalContent.title));
       await assertSkuFree(q, vendorId, sku);
       const id = newId("prd");
@@ -322,9 +357,9 @@ export async function createProduct(
         `INSERT INTO vendor_products
            (id, vendor_id, slug, status, title, brand, department, group_slug, sku, hsn, gst_rate, mrp, price, stock,
             low_stock_at, part_type, warranty_months, summary, highlights, specs, fitment, images, submitted_at, store_category_id,
-            min_price)
+            min_price, variant)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20::jsonb,$21::jsonb,$22::jsonb,
-                 CASE WHEN $4 = 'pending_review' THEN now() ELSE NULL END, $23, $24)
+                 CASE WHEN $4 = 'pending_review' THEN now() ELSE NULL END, $23, $24, $25::jsonb)
          RETURNING *`,
         [
           id, vendorId, slug, input.submit ? "pending_review" : "draft", finalContent.title, finalContent.brand,
@@ -332,7 +367,7 @@ export async function createProduct(
           c.stock, c.lowStockAt, finalContent.partType, finalContent.warrantyMonths, finalContent.summary,
           JSON.stringify(finalContent.highlights), JSON.stringify(finalContent.specs),
           JSON.stringify(finalContent.fitment), JSON.stringify(finalContent.images), input.storeCategoryId ?? null,
-          c.minPrice ?? null,
+          c.minPrice ?? null, finalContent.variant ? JSON.stringify(finalContent.variant) : null,
         ],
       );
       await audit({ type: "vendor", id: vendorId }, input.submit ? "product.submit" : "product.create", { vendorId, detail: { productId: id } }, q);
@@ -352,6 +387,7 @@ export async function updateProduct(
   input: z.infer<typeof updateProductSchema>,
 ): Promise<VendorProduct> {
   checkFitment(input.content?.fitment);
+  checkVariantCar(input.content?.variant);
   if (input.content?.images?.length) await assertOwnFiles(vendorId, input.content.images, ["product_image"]);
   await assertOwnStoreCategory(vendorId, input.storeCategoryId);
 
@@ -394,6 +430,7 @@ export async function updateProduct(
             if (row.pending_revision) set.pendingRevision = null;
           } else if (!row.pending_revision || !same(merged, row.pending_revision)) {
             set.pendingRevision = requireComplete(merged);
+            await assertOptionFree(q, vendorId, merged.variant ?? null, row.id);
             set.submittedAt = new Date().toISOString();
             action = "revision";
           }
@@ -403,6 +440,7 @@ export async function updateProduct(
         Object.assign(set, patch);
         if (input.submit) {
           requireComplete(merged);
+          await assertOptionFree(q, vendorId, merged.variant ?? null, row.id);
           Object.assign(set, {
             status: "pending_review",
             submittedAt: new Date().toISOString(),
@@ -486,13 +524,14 @@ export async function duplicateProduct(vendorId: string, id: string): Promise<Ve
     const rows = await q<VendorProductRow>(
       `INSERT INTO vendor_products
          (id, vendor_id, slug, status, title, brand, department, group_slug, sku, hsn, gst_rate, mrp, price, stock,
-          low_stock_at, part_type, warranty_months, summary, highlights, specs, fitment, images, store_category_id, min_price)
-       VALUES ($1,$2,$3,'draft',$4,$5,$6,$7,$8,$9,$10,$11,$12,0,$13,$14,$15,$16,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21,$22)
+          low_stock_at, part_type, warranty_months, summary, highlights, specs, fitment, images, store_category_id, min_price, variant)
+       VALUES ($1,$2,$3,'draft',$4,$5,$6,$7,$8,$9,$10,$11,$12,0,$13,$14,$15,$16,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21,$22,$23::jsonb)
        RETURNING *`,
       [
         copyId, vendorId, slug, c.title, c.brand, c.department, c.groupSlug, sku, c.hsn, c.gstRate, row.mrp, row.price,
         row.low_stock_at, c.partType, c.warrantyMonths, c.summary, JSON.stringify(c.highlights), JSON.stringify(c.specs),
         JSON.stringify(c.fitment), JSON.stringify(c.images), row.store_category_id, row.min_price ?? null,
+        c.variant ? JSON.stringify(c.variant) : null,
       ],
     );
     await audit({ type: "vendor", id: vendorId }, "product.duplicate", { vendorId, detail: { productId: copyId, from: id } }, q);

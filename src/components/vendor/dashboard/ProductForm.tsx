@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, MonitorSmartphone, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, MonitorSmartphone, Plus, Trash2 } from "lucide-react";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { DEPARTMENTS, type DepartmentSlug } from "@/lib/data/taxonomy";
 import { rupees } from "@/lib/format";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/vendor/types";
 import { newProductCommercialSchema, productCommercialSchema, productContentSchema, productDraftSchema } from "@/lib/vendor/validators";
 import { FitmentPicker } from "./FitmentPicker";
+import { NO_OPTIONS, ProductOptions, optionsPayload, type OptionsState } from "./ProductOptions";
 import { StoreCategoryField } from "./StoreCategoryField";
 import { ProductImages } from "./ProductImages";
 import { ReadOnlyNotice, StatusBadge, failureMessage, fieldErrors, toInt, useFlash } from "./ui";
@@ -38,6 +39,7 @@ type FormState = {
   specs: { label: string; value: string }[];
   fitment: string[];
   images: string[];
+  options: OptionsState;
   sku: string;
   mrp: string;
   price: string;
@@ -58,7 +60,7 @@ type Props = {
 
 const base = "/vendor/dashboard/products";
 /** Focus order for "first error". */
-const FIELD_ORDER = ["title", "brand", "department", "groupSlug", "partType", "summary", "highlights", "specs", "fitment", "warrantyMonths", "hsn", "gstRate", "sku", "mrp", "price", "stock", "lowStockAt", "minPrice", "images"];
+const FIELD_ORDER = ["title", "brand", "department", "groupSlug", "partType", "summary", "highlights", "specs", "fitment", "variant", "warrantyMonths", "hsn", "gstRate", "sku", "mrp", "price", "stock", "lowStockAt", "minPrice", "images"];
 
 function initialState(product: VendorProduct | null): FormState {
   const c: VendorProductContent | null = product ? (product.status === "live" && product.pendingRevision) || product : null;
@@ -76,6 +78,9 @@ function initialState(product: VendorProduct | null): FormState {
     specs: c?.specs?.length ? c.specs.map((s) => ({ ...s })) : [],
     fitment: c?.fitment ? [...c.fitment] : [],
     images: c?.images ? [...c.images] : [],
+    options: c?.variant
+      ? { on: true, listing: c.variant.listing, colour: c.variant.colour ?? "", size: c.variant.size ?? "", car: c.variant.car ?? "" }
+      : NO_OPTIONS,
     sku: product?.sku ?? "",
     mrp: product ? String(product.mrp) : "",
     price: product ? String(product.price) : "",
@@ -180,6 +185,7 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
       specs: f.specs.map((s) => ({ label: s.label.trim(), value: s.value.trim() })).filter((s) => s.label || s.value),
       fitment: f.fitment,
       images: f.images,
+      variant: optionsPayload(f.options),
     };
   }
 
@@ -286,6 +292,19 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
     }
   }
 
+  /** A copy of this option as a new draft, to change into the listing's next colour, size or car. */
+  async function copyAsOption() {
+    if (!product) return;
+    setBusy("copy");
+    try {
+      const res = await api<{ product: VendorProduct }>(`/api/vendor/products/${product.id}/duplicate`, { method: "POST" });
+      router.push(`${base}/${res.product.id}?option=1`);
+    } catch (err) {
+      show("error", failureMessage(err));
+      setBusy(null);
+    }
+  }
+
   async function removeProduct() {
     if (!product) return;
     const name = product.title || product.sku;
@@ -345,8 +364,13 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="display-3">{isNew ? "Add a product" : f.title || "Edit product"}</h1>
           {product && <StatusBadge product={product} />}
+          {product?.variant && !readOnly && (
+            <button type="button" onClick={copyAsOption} disabled={busy !== null} className="btn btn-outline btn-sm ml-auto">
+              <Copy size={15} aria-hidden /> {busy === "copy" ? "Copying…" : "Copy as another option"}
+            </button>
+          )}
           {product && !readOnly && (
-            <button type="button" onClick={removeProduct} disabled={busy !== null} className="btn btn-outline btn-sm ml-auto hover:!border-danger hover:!text-danger">
+            <button type="button" onClick={removeProduct} disabled={busy !== null} className={`btn btn-outline btn-sm hover:!border-danger hover:!text-danger ${product.variant ? "" : "ml-auto"}`}>
               <Trash2 size={15} aria-hidden /> Delete product
             </button>
           )}
@@ -519,6 +543,16 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
           <FitmentPicker value={f.fitment} onChange={(v) => set("fitment", v)} disabled={contentLocked} invalid={!!errors.fitment} describedBy={errors.fitment ? "e-fitment" : undefined} />
           <Err name="fitment" error={errors.fitment} />
         </div>
+
+        <ProductOptions
+          value={f.options}
+          onChange={(v) => set("options", v)}
+          onCarPicked={(slug) => {
+            if (!f.fitment.includes(slug)) set("fitment", [...f.fitment.filter((x) => x !== "universal"), slug]);
+          }}
+          disabled={contentLocked}
+          error={errors.variant}
+        />
 
         <div className="grid gap-4 md:grid-cols-3">
           <Field error={errors.warrantyMonths} name="warrantyMonths" label="Warranty (months)" hint="Leave blank for none.">

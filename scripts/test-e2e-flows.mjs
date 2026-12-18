@@ -477,6 +477,49 @@ await step("seller products: hidden until approved; edits to a live product wait
   assert.ok((await cust.call("GET", url)).text.includes("PRO MAX"), "approved edit is live");
 });
 
+await step("seller listing with options: colour and car pickers, each option its own price, stock and cart line", async () => {
+  const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "p4.png", "image/png") });
+  const listing = `E2E Body Cover ${RUN}`;
+  const content = (colour, car) => ({
+    title: `${listing} ${colour} ${car}`, brand: "E2E Brand", department: "covers-guards", groupSlug: "exterior", partType: "aftermarket",
+    hsn: "6307", gstRate: 18, warrantyMonths: 6, summary: "Test cover", highlights: [], specs: [], fitment: [car], images: [photo.file.id],
+    variant: { listing, colour, car },
+  });
+  const make = async (colour, car, price, sku) =>
+    (await seller.expect(201, "POST", "/api/vendor/products", { content: content(colour, car), commercial: { sku, mrp: 1999, price, stock: 4, lowStockAt: 1 }, submit: true })).product;
+  const a = await make("Black", "creta", 1199, `E2EV-A-${RUN}`);
+  const b = await make("Black", "swift", 1099, `E2EV-B-${RUN}`);
+  const c = await make("Grey", "creta", 1299, `E2EV-C-${RUN}`);
+  assert.equal(a.variant.family, `e2e-body-cover-${RUN}`, "the listing key comes from its name");
+
+  // The same option twice, and a car option that doesn't fit its car, are refused.
+  const twice = await seller.call("POST", "/api/vendor/products", { content: content("Black", "creta"), commercial: { sku: `E2EV-D-${RUN}`, mrp: 1999, price: 1199, stock: 1, lowStockAt: 0 }, submit: true });
+  assert.equal(twice.status, 409, "a second Black / Creta is refused");
+  assert.match(twice.json.message, /already this option/);
+  const misfit = await seller.call("POST", "/api/vendor/products", { content: { ...content("Red", "creta"), fitment: ["universal"] }, commercial: { sku: `E2EV-E-${RUN}`, mrp: 1999, price: 1199, stock: 1, lowStockAt: 0 }, submit: true });
+  assert.equal(misfit.status, 400, "an option for Creta must fit Creta");
+  const empty = await seller.call("POST", "/api/vendor/products", { content: { ...content("Red", "creta"), variant: { listing } }, commercial: { sku: `E2EV-F-${RUN}`, mrp: 1999, price: 1199, stock: 1, lowStockAt: 0 }, submit: false });
+  assert.equal(empty.status, 400, "an option needs a colour, size or car");
+
+  for (const p of [a, b, c]) await admin.expect(200, "POST", `/api/admin/vendor-products/${p.id}/decision`, { action: "approve" });
+  const store = `/sellers/e2e-store-${RUN}`;
+  const page = (await cust.expect(200, "GET", `${store}/${a.slug}`));
+  assert.ok(page.includes(`${store}/${b.slug}`), "the Swift choice links to the Black / Swift option");
+  assert.ok(page.includes(`${store}/${c.slug}`), "the Grey choice links to the Grey / Creta option");
+  assert.ok(page.includes("Car model") && page.includes("Colour"), "colour and car-model pickers on the page");
+  assert.ok(/Creta/.test(page) && /Swift/.test(page), "car names on the picker");
+
+  // The shop shows one card per listing and colour: Black (Creta + Swift) once, Grey once.
+  const shop = await cust.expect(200, "GET", store);
+  const cards = [a, b].filter((p) => shop.includes(`${store}/${p.slug}"`)).length;
+  assert.equal(cards, 1, "one card for the Black options");
+  assert.ok(shop.includes(`${store}/${c.slug}"`), "a card for the Grey option");
+
+  // Each option is its own product in the cart, priced and stocked on its own.
+  const checks = (await cust.expect(200, "POST", "/api/cart/check", { lines: [{ id: `vendor:${b.slug}`, qty: 4 }, { id: `vendor:${c.slug}`, qty: 5 }] })).lines;
+  assert.deepEqual(checks.map((x) => x.state), ["ok", "short"], "Swift has 4; Grey asked for 5 of 4");
+});
+
 await step("owner's \"Covers only\" switch: a seller's floor mats are Coming soon until the owner allows all products", async () => {
   const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "p3.png", "image/png") });
   const content = {

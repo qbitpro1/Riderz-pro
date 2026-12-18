@@ -20,6 +20,7 @@ export function VendorAddToCart({
   image,
   seller,
   comingSoon = false,
+  variant,
 }: {
   slug: string;
   href: string;
@@ -30,6 +31,8 @@ export function VendorAddToCart({
   seller: { id: string; name: string; slug: string };
   /** Held back on the website for now (src/lib/catalog/on-sale.ts). */
   comingSoon?: boolean;
+  /** The chosen option of a listing, shown under the name in the cart: "Black · L · Hyundai Creta". */
+  variant?: string;
 }) {
   const { add } = useCart();
   const cap = Math.min(stock, MAX_QTY);
@@ -49,6 +52,7 @@ export function VendorAddToCart({
     slug: vendorLineSlug(slug),
     href,
     name: title,
+    ...(variant ? { variant } : {}),
     image: image ? { kind: "remote", src: image.src, alt: image.alt, fit: "contain", tone: "light" } : undefined,
     price,
     seller,

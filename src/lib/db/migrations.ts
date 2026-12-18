@@ -1269,4 +1269,14 @@ CREATE TABLE site_settings (
 );
 `,
   },
+  {
+    // Options on sellers' listings (VendorVariant in src/lib/vendor/types.ts): each option is its own
+    // product; products of one seller with the same variant->>'family' show on one page with pickers.
+    // NULL for a product that is not part of a listing (every product before this).
+    id: "026_vendor_product_variants",
+    sql: `
+ALTER TABLE vendor_products ADD COLUMN variant jsonb;
+CREATE INDEX vendor_products_family_idx ON vendor_products (vendor_id, (variant->>'family')) WHERE variant IS NOT NULL;
+`,
+  },
 ];

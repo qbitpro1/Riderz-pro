@@ -1,7 +1,7 @@
 import "server-only";
 
 import { sql, type Query } from "@/lib/db/client";
-import type { VendorProduct, VendorProductContent } from "@/lib/vendor/types";
+import type { VendorProduct, VendorProductContent, VendorVariant } from "@/lib/vendor/types";
 
 /**
  * Vendor product rows → `VendorProduct`, and the one rule for what shoppers see.
@@ -39,6 +39,7 @@ export type VendorProductRow = {
   specs: { label: string; value: string }[];
   fitment: string[];
   images: string[];
+  variant: VendorVariant | null;
   pending_revision: VendorProductContent | null;
   review_notes: VendorProduct["reviewNotes"];
   rejection_reason: string | null;
@@ -77,7 +78,9 @@ export function toVendorProduct(r: VendorProductRow): VendorProduct {
     specs: r.specs ?? [],
     fitment: r.fitment ?? [],
     images: r.images ?? [],
-    pendingRevision: r.pending_revision,
+    variant: r.variant ?? null,
+    // Revisions saved before options existed have no `variant`: they keep the product's own.
+    pendingRevision: r.pending_revision ? { ...r.pending_revision, variant: r.pending_revision.variant ?? null } : null,
     reviewNotes: r.review_notes,
     rejectionReason: r.rejection_reason,
     submittedAt: iso(r.submitted_at),

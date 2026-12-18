@@ -528,6 +528,7 @@ const CONTENT_FIELDS: { key: keyof VendorProductContent; label: string }[] = [
   { key: "highlights", label: "Highlights" },
   { key: "specs", label: "Specifications" },
   { key: "fitment", label: "Fitment" },
+  { key: "variant", label: "Options" },
   { key: "images", label: "Photos" },
 ];
 export const REVIEW_FIELD_LABELS = CONTENT_FIELDS.map((f) => f.label);
@@ -547,6 +548,7 @@ function contentOf(p: VendorProduct): VendorProductContent {
     specs: p.specs,
     fitment: p.fitment,
     images: p.images,
+    variant: p.variant,
   };
 }
 
@@ -568,6 +570,12 @@ const display = (key: keyof VendorProductContent, c: VendorProductContent): stri
   if (key === "specs") return (v as { label: string; value: string }[]).length ? (v as { label: string; value: string }[]).map((s) => `${s.label}: ${s.value}`).join("\n") : "None";
   if (key === "fitment") return fitmentNames(v as string[]).join(", ") || "None";
   if (key === "images") return `${(v as string[]).length} photo(s)`;
+  if (key === "variant") {
+    const o = c.variant;
+    if (!o) return "None (a product on its own)";
+    const car = o.car ? fitmentNames([o.car])[0] : null;
+    return `Listing “${o.listing}”: ${[o.colour && `colour ${o.colour}`, o.size && `size ${o.size}`, car && `car ${car}`].filter(Boolean).join(", ")}`;
+  }
   return v === null || v === "" ? "—" : String(v);
 };
 
@@ -743,11 +751,12 @@ export async function decideProduct(productId: string, input: ProductDecision, a
           await q(
             `UPDATE vendor_products SET title = $2, brand = $3, department = $4, group_slug = $5, part_type = $6, hsn = $7, gst_rate = $8,
                warranty_months = $9, summary = $10, highlights = $11::jsonb, specs = $12::jsonb, fitment = $13::jsonb, images = $14::jsonb,
-               pending_revision = NULL, review_notes = NULL, approved_at = now(), approved_by = $15, updated_at = now()
+               variant = $16::jsonb, pending_revision = NULL, review_notes = NULL, approved_at = now(), approved_by = $15, updated_at = now()
              WHERE id = $1 AND status = 'live' AND pending_revision IS NOT NULL RETURNING id`,
             [
               productId, c.title, c.brand, c.department, c.groupSlug, c.partType, c.hsn, c.gstRate, c.warrantyMonths, c.summary,
               JSON.stringify(c.highlights), JSON.stringify(c.specs), JSON.stringify(c.fitment), JSON.stringify(c.images), actor,
+              c.variant ? JSON.stringify(c.variant) : null,
             ],
           ),
         );

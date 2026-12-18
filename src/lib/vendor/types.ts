@@ -171,6 +171,25 @@ export type VendorProductContent = {
   fitment: string[];
   /** File ids of product images, in display order (1–8). */
   images: string[];
+  /** Set when this product is one option of a listing (colour, size and/or car model); null otherwise. */
+  variant: VendorVariant | null;
+};
+
+/**
+ * One option of a seller's listing, like Riderzpro's own covers (`ProductVariant`): every option is
+ * its own product (own SKU, price, stock and photos), and the products of one listing show on one
+ * page with colour, size and car-model pickers. `family` is made from `listing` by the server and is
+ * only shared within one seller.
+ */
+export type VendorVariant = {
+  /** The listing's name as the seller types it, e.g. "Premium Car Body Cover". */
+  listing: string;
+  /** Key of the listing within the seller: slugify(listing). Set by the server. */
+  family: string;
+  colour: string | null;
+  size: string | null;
+  /** A vehicle model slug from src/lib/data/vehicles.ts, for options per car. */
+  car: string | null;
 };
 
 /** Commercial fields — a vendor may change these on a live product without review. */

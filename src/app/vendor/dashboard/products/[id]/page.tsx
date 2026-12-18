@@ -11,7 +11,7 @@ export default async function EditProductPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string; submitted?: string }>;
+  searchParams: Promise<{ created?: string; submitted?: string; option?: string }>;
 }) {
   const { id } = await params;
   const vendor = await vendorPage(["approved", "suspended"], `/vendor/dashboard/products/${id}`);
@@ -22,7 +22,9 @@ export default async function EditProductPage({
     ? `Submitted for review. ${screenNotice(product)}`
     : sp.created
       ? `Saved. ${screenNotice(product)}`
-      : undefined;
+      : sp.option
+        ? "New option copied as a draft. Change its colour, size or car model, price, stock and photos, then submit it for review."
+        : undefined;
   return (
     <ProductForm
       key={product.id}

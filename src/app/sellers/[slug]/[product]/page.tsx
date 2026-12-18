@@ -5,6 +5,7 @@ import { Breadcrumbs } from "@/components/layout/PageHero";
 import { FitsYourCar } from "@/components/product/FitsYourCar";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { VendorAddToCart } from "@/components/marketplace/VendorAddToCart";
+import { ListingOptions } from "@/components/marketplace/ListingOptions";
 import { policyFacts } from "@/components/marketplace/storeFacts";
 import { Icon } from "@/components/ui/Icon";
 import { absUrl, breadcrumbLd, ldJson, pageMeta } from "@/lib/data/seo";
@@ -39,7 +40,8 @@ export default async function VendorProductPage({ params }: { params: Params }) 
   const { slug, product } = await params;
   const page = await liveVendorProduct(slug, product);
   if (!page) notFound();
-  const { product: p, seller } = page;
+  const { product: p, seller, options } = page;
+  const optionLabel = p.variant ? [p.variant.colour, p.variant.size, p.variant.carName].filter(Boolean).join(" · ") : "";
 
   const path = vendorProductHref(seller.slug, p.slug);
   const department = DEPARTMENT_BY_SLUG[p.department];
@@ -143,6 +145,8 @@ export default async function VendorProductPage({ params }: { params: Params }) 
                 {lowStock && <span className="text-xs text-gold">{lowStock}</span>}
               </p>
 
+              <ListingOptions current={p.slug} options={options} />
+
               <div className="mt-5">
                 <VendorAddToCart
                   slug={p.slug}
@@ -151,6 +155,7 @@ export default async function VendorProductPage({ params }: { params: Params }) 
                   price={p.price}
                   stock={p.comingSoon ? 0 : p.stock}
                   comingSoon={p.comingSoon}
+                  variant={optionLabel || undefined}
                   image={images[0]?.kind === "remote" ? { src: images[0].src, alt: images[0].alt } : null}
                   seller={{ id: seller.id, name: seller.name, slug: seller.slug }}
                 />

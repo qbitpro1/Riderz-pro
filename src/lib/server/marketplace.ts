@@ -12,8 +12,12 @@ import {
   type PartType,
   type SellerType,
   type VendorOnboarding,
+  type VendorVariant,
 } from "@/lib/vendor/types";
 import { LIVE_PRODUCT_WHERE, type VendorProductRow } from "./vendor-products";
+import { collapseFamilies } from "./catalog";
+import { findModelBySlug } from "@/lib/data/vehicles";
+import type { ProductVariant } from "@/lib/store/types";
 import { sellerCoversOnly } from "./site-settings";
 
 /**
@@ -75,11 +79,28 @@ export type PublicVendorProduct = {
   fitment: string[];
   /** Image file ids (use `fileHref`). */
   images: string[];
+  /** Set when the product is one option of a listing; `carName` reads "Hyundai Creta". */
+  variant: PublicVariant | null;
   approvedAt: string | null;
   updatedAt: string;
 };
 
-export type LiveVendorProductPage = { product: PublicVendorProduct; seller: PublicStore };
+export type PublicVariant = Omit<VendorVariant, "family"> & { family: string; carName: string | null };
+
+/** One option of a listing as its picker needs it: where it goes, its price and whether it can be bought. */
+export type ListingOption = {
+  slug: string;
+  href: string;
+  colour: string | null;
+  size: string | null;
+  carName: string | null;
+  price: number;
+  mrp: number;
+  /** In stock and not held back as "Coming soon". */
+  buyable: boolean;
+};
+
+export type LiveVendorProductPage = { product: PublicVendorProduct; seller: PublicStore; options: ListingOption[] };
 
 /* --------------------------------------------------------------- plumbing */
 
@@ -107,6 +128,24 @@ const JOINED_COLUMNS = `p.*, v.id AS v_id, v.store_name AS v_store_name, v.slug 
   v.approved_at AS v_approved_at, v.onboarding AS v_onboarding`;
 
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
+
+const carName = (slug: string | null) => {
+  if (!slug) return null;
+  const m = findModelBySlug(slug);
+  return m ? `${m.brand} ${m.name}` : null;
+};
+
+function publicVariant(v: VendorVariant | null): PublicVariant | null {
+  return v ? { ...v, carName: carName(v.car) } : null;
+}
+
+/**
+ * A seller's listing as a shop family (see collapseFamilies): keyed by the seller too, since two
+ * sellers may use the same listing name. A size has no card of its own: it is chosen on the page.
+ */
+function shopVariant(vendorId: string, v: VendorVariant | null): ProductVariant | null {
+  return v ? { family: `seller:${vendorId}:${v.family}`, familyName: v.listing, car: carName(v.car), colour: v.colour } : null;
+}
 
 function groupName(department: DepartmentSlug, group: string): string {
   return DEPARTMENT_BY_SLUG[department]?.groups.find((g) => g.slug === group)?.name ?? group;
@@ -166,6 +205,7 @@ function toPublicProduct(r: VendorProductRow, coversOnly: boolean): PublicVendor
     specs: r.specs ?? [],
     fitment: r.fitment ?? [],
     images: r.images ?? [],
+    variant: publicVariant(r.variant ?? null),
     approvedAt: iso(r.approved_at),
     updatedAt: iso(r.updated_at)!,
   };
@@ -240,7 +280,10 @@ export async function liveVendorItems(opts: { department?: DepartmentSlug; vendo
       params,
     );
     const coversOnly = await sellerCoversOnly();
-    return rows.map((r) => toShopItem(r, coversOnly)).filter((i): i is NonNullable<typeof i> => i !== null);
+    const variants = new Map(rows.map((r) => [`mp:${r.slug}`, shopVariant(r.vendor_id, r.variant ?? null)]));
+    const items = rows.map((r) => toShopItem(r, coversOnly)).filter((i): i is NonNullable<typeof i> => i !== null);
+    // One card per listing and colour, like Riderzpro's own covers.
+    return collapseFamilies(items, (i) => variants.get(i.id));
   });
 }
 
@@ -262,7 +305,33 @@ export async function liveVendorProduct(vendorSlug: string, productSlug: string)
       approved_at: r.v_approved_at,
       onboarding: r.v_onboarding,
     });
-    return seller ? { product: toPublicProduct(r, await sellerCoversOnly()), seller } : null;
+    if (!seller) return null;
+    const coversOnly = await sellerCoversOnly();
+    const product = toPublicProduct(r, coversOnly);
+    const family = r.variant?.family;
+    const options: ListingOption[] = family
+      ? (
+          await sql<VendorProductRow>(
+            `SELECT p.* FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id
+             WHERE ${LIVE_PRODUCT_WHERE} AND p.vendor_id = $1 AND p.variant->>'family' = $2
+             ORDER BY p.approved_at, p.created_at LIMIT 200`,
+            [r.vendor_id, family],
+          )
+        ).map((m) => {
+          const pub = toPublicProduct(m, coversOnly);
+          return {
+            slug: m.slug,
+            href: vendorProductHref(seller.slug, m.slug),
+            colour: m.variant?.colour ?? null,
+            size: m.variant?.size ?? null,
+            carName: carName(m.variant?.car ?? null),
+            price: m.price,
+            mrp: m.mrp,
+            buyable: m.stock > 0 && !pub.comingSoon,
+          };
+        })
+      : [];
+    return { product, seller, options };
   });
 }
 

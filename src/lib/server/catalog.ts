@@ -5,9 +5,9 @@ import { z } from "@/lib/zod";
 import { sql, type Query } from "@/lib/db/client";
 import { BRANDS, LIVE_BRANDS, itemFits, tierFor, type BrandSlug, type CatalogItem } from "@/lib/catalog";
 import { forCar } from "@/lib/catalog/family";
-import type { FamilyMember } from "@/lib/catalog/types";
+import type { FamilyMember, ShopItem } from "@/lib/catalog/types";
 import { CATEGORIES } from "@/lib/data/products";
-import type { ProductDetail } from "@/lib/store/types";
+import type { ProductDetail, ProductVariant } from "@/lib/store/types";
 import { ApiError } from "./http";
 import { audit } from "./vendors";
 
@@ -199,7 +199,7 @@ async function load(): Promise<CatalogSnapshot> {
     }
     if (p.item) listed.push(p.item);
   }
-  const items = collapseFamilies(listed, details);
+  const items = collapseFamilies(listed, (i) => details.get(i.slug)?.variant);
   const byBrand = Object.fromEntries(BRANDS.map((b) => [b.slug, items.filter((i) => i.brand === b.slug)])) as Record<BrandSlug, CatalogItem[]>;
   const groups = new Map<string, Set<string>>();
   for (const i of items) {
@@ -221,21 +221,24 @@ async function load(): Promise<CatalogSnapshot> {
  * catalogue order) stands for the rest. The card fits every car its members fit, shows the lowest
  * price as "From" when the members' prices differ, and is in stock while any member is. The other
  * members keep their own product pages, reached through the pickers on the page.
+ *
+ * Sellers' listings use it too (src/lib/server/marketplace.ts): `variantOf` says which family and
+ * colour an item belongs to.
  */
-function collapseFamilies(items: CatalogItem[], details: Map<string, ProductDetail>): CatalogItem[] {
-  const groups = new Map<string, CatalogItem[]>();
+export function collapseFamilies<T extends ShopItem>(items: T[], variantOf: (item: T) => ProductVariant | null | undefined): T[] {
+  const groups = new Map<string, T[]>();
   const coloursOf = new Map<string, Set<string>>();
   for (const i of items) {
-    const v = details.get(i.slug)?.variant;
+    const v = variantOf(i);
     if (!v) continue;
     const key = `${v.family}\u0000${v.colour ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), i]);
     coloursOf.set(v.family, (coloursOf.get(v.family) ?? new Set()).add(v.colour ?? ""));
   }
-  const out: CatalogItem[] = [];
+  const out: T[] = [];
   const done = new Set<string>();
   for (const i of items) {
-    const v = details.get(i.slug)?.variant;
+    const v = variantOf(i);
     if (!v) {
       out.push(i);
       continue;
@@ -248,7 +251,7 @@ function collapseFamilies(items: CatalogItem[], details: Map<string, ProductDeta
     const low = prices.length ? Math.min(...prices) : null;
     const lowItem = members.find((m) => m.price === low) ?? i;
     const live = members.filter((m) => m.buyable);
-    const cars = new Set(members.map((m) => details.get(m.slug)?.variant?.car).filter(Boolean));
+    const cars = new Set(members.map((m) => variantOf(m)?.car).filter(Boolean));
     // Each car's own member, so a card shown for a chosen car opens that car's product.
     const byCar: Record<string, FamilyMember> = {};
     for (const m of members) {
