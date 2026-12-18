@@ -6,17 +6,18 @@ Blaupunkt and Autoform, with fitment by car.
 **Business model**
 - The website sells Riderzpro's own catalogue.
 - Sellers can list products on the website once Riderzpro's admin approves them.
-- The **Offline Store** is a seller's own shop screen. It shows all their products straight away, and
-  becomes a paid monthly add-on later (billing not built).
-- **Only car and bike covers are on sale for now.** Everything else shows "Coming soon". To change
-  this, edit `ONLY_CAR_COVERS_ON_SALE` in `src/lib/catalog/on-sale.ts`.
+- The **Offline Store** is a seller's own shop screen. It opens at sign-up with no admin approval and
+  shows all their products straight away. Until KYC is approved, customers pay at the counter only.
+  It becomes a paid monthly add-on later (billing not built).
+- **Only car and bike covers are on sale for now.** Everything else shows "Coming soon".
+  - Riderzpro's own products: `ONLY_CAR_COVERS_ON_SALE` in `src/lib/catalog/on-sale.ts`.
+  - Sellers' products: the owner's "Covers only" switch in Admin → Product approvals.
 
-## Status
+## Status (18 Dec 2026)
 
-- **The site is down.** Billing is off on the Google Cloud project that runs the server, so Google
-  stopped the VM (`riderzpro`, us-central1-a). Only the project owner can turn billing back on.
-- **Branches:** `stage` is the live site and `DB-new` is for development. `main` matches `stage` and is
-  deleted once a repo admin makes `stage` the default branch.
+- **Hosting:** AWS Mumbai (EC2 with nginx and pm2, RDS PostgreSQL). It runs `main`.
+- **Not open to customers yet.** riderzpro.com still points to the old server; see "Before launch".
+- **Branches:** `stage` and `main` hold the same, latest code.
 - Data on the live site is real: the first sellers, starting with Indus Enterprises, keep what they
   enter. Never reset that database.
 
@@ -32,6 +33,15 @@ Blaupunkt and Autoform, with fitment by car.
 | Riders (Delhi NCR): deliveries, live location, earnings | `/rider` |
 | Admin: team roles, products, sellers, orders, refunds, payouts, riders, reports, audit log | `/admin` |
 | Ask AI: free shopping help (Claude optional) | `/assistant` |
+
+### Seller products (Seller portal → Products)
+
+- **Add product** adds one product. With stock, it is on the shop screen as soon as it is saved; the
+  website shows it after admin approval.
+- **Bulk upload** takes an Excel/CSV sheet (template on the page) and, optionally, a photos folder
+  matched by file name or SKU. Every row is previewed before anything is saved. JSON works too.
+- **Options:** products with the same listing name show as one listing with colour, size and car-model
+  pickers. Each option has its own SKU, price, stock and photos.
 
 ### Adding products (Admin → Products)
 
@@ -53,47 +63,41 @@ Blaupunkt and Autoform, with fitment by car.
 The server prints a `[config]` warning at start-up for every missing or test setting.
 Deploy steps are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-**Server (client, Sathwik)**
-- [ ] Turn Google Cloud billing back on and start the VM.
-- [ ] Move the VM to asia-south1 (Mumbai) and update the A record at GoDaddy. Check where the
-  database lives first.
-- [ ] Switch the server to `stage` (`git fetch origin && git checkout -B stage origin/stage`), then
-  run it in production mode (`npm run build`, then `npm start`).
-- [ ] Settings:
-  - required: `DATABASE_URL`, `VENDOR_DATA_KEY` (keep the current one), `ADMIN_USER`, `ADMIN_PASSWORD`,
-    `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL`;
-  - payments: Razorpay keys and webhook secret (without them nobody can order);
-  - invoices: `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS`.
-- [ ] nginx: set `X-Real-IP` and `client_max_body_size 26m`; keep port 3000 closed to the internet.
-- [ ] Hourly cron on `/api/cron/housekeeping`, and an uptime check on `/api/health`.
-- [ ] After a week with no reports, set `CSP_MODE=enforce` and rebuild.
+**Server**
+- [x] Hosting and database on AWS, in production mode.
+- [ ] Point riderzpro.com and www at the new server, with HTTPS.
+- [ ] Invoice settings: `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS`.
+- [ ] Hourly cron on `/api/cron/housekeeping`, an uptime check on `/api/health`, and error alerts.
+- [ ] Daily database backups, with one test restore. Save `VENDOR_DATA_KEY` in the password manager.
 
-**Email and SMS (Amrutha)**
-- [ ] Verify riderzpro.com in Resend and add its DKIM and SPF records at GoDaddy. Without them,
-  emails land in spam (DMARC is set to quarantine).
-- [ ] Rotate the Resend and Twilio keys.
-- [ ] Set up MSG91 and get the DLT templates approved.
+**Sign-in, messages and payments**
+- [ ] Google sign-in.
+- [ ] Email codes (Resend, with DKIM and SPF for riderzpro.com) and SMS codes (MSG91, DLT templates).
+- [ ] Razorpay live keys and webhook, then a real payment and refund test. Checkout is online-only, so
+  nobody can order without them.
 
-**Payments and GST (Sathwik, owner)**
-- [ ] Razorpay account activation and live keys, then a real payment and refund test.
-- [ ] The registered company name, its GSTIN and the office address from the owner. Until then,
-  invoices print placeholders.
+**Catalogue**
+- [ ] Import the car and bike covers (Admin → Products → Bulk import); check prices, photos and stock.
 - [ ] HSN codes and GST rates from the accountant (placeholders are in `src/lib/invoice/gst.ts`).
+- [ ] Our own photos on the home page instead of Unsplash.
+- [ ] Sellers: submit many products for review at once; zip upload for photos.
 
-**Database and content (Vamsi, Muni Shankar, owner)**
-- [ ] Daily database backups, with one test restore.
-- [ ] Save `VENDOR_DATA_KEY` in the password manager.
-- [ ] Import the car and bike covers (Admin → Products → Bulk import).
-- [ ] Check prices, photos and stock across the catalogue.
-- [ ] Cancel test orders before launch.
-- [ ] Decide on the PPF, audio and interiors pages, which promise a studio and physical inspections.
+**Offline Store and delivery**
+- [ ] Ask for the city at sign-up.
+- [ ] Set `SALESMAN_FULL_AI_SHOPS` before adding an AI key: while it is empty, every shop gets the paid
+  Salesman AI.
+- [ ] Try the shop screen on a tablet, a phone and a TV, and check Indus on the live site.
+- [ ] Map tiles provider and a contact email for live tracking.
+
+**Content and final checks**
+- [ ] Decide on the PPF, audio and interiors pages, which promise a studio.
+- [ ] Company name, office address and a grievance officer on the policy pages.
+- [ ] Rehearse a customer order and a new seller from start to finish, then cancel the test orders.
+- [ ] A week after opening, set `CSP_MODE=enforce` and rebuild.
 
 **Later**
-- Store the home page photos in our own storage instead of loading them from Unsplash.
 - Offline Store billing.
 - A "Deliver to" picker, warranty claims, installation bookings.
-- `npm audit` lists `tar` through Tailwind's build tool. It only runs while building, so update
-  Tailwind once a fix is out.
 
 ## Run
 
@@ -110,11 +114,14 @@ npm run build && npm start
 - **In development:**
   - the embedded database `.data/pglite` is used;
   - `/admin` is open;
-  - sign-in codes print in the console.
+  - sign-in codes print in the console;
+  - one login works on the customer, seller and admin panels (shown on each sign-in page). It is refused
+    in production.
 - To set anything, copy `.env.example` to `.env.local`; every setting is described there.
 - The test scripts start their own server on the same database, so stop `npm run dev` first. After
   `npm run build`, delete `.next` before running `npm run dev` again.
-- GitHub runs lint, unit tests, the build and the typecheck on every push to `stage` and `DB-new`.
+- GitHub runs lint, unit tests, the build and the typecheck on every push to `stage` and `DB-new`, and on
+  pull requests into them.
 
 ## Rules
 
@@ -131,9 +138,9 @@ npm run build && npm start
 
 ## Branches
 
-- Start every task from `DB-new` and open a pull request into `DB-new`, reviewed by one teammate.
-- `stage` is moved up to `DB-new` after testing for each release. Never delete or force-push it.
-- Old branches are kept as `archive/*` tags.
+- Start every task from the latest `stage` and open a pull request into `stage`, reviewed by one teammate.
+- `main` is moved up to `stage` after testing, and the live server is deployed from `main`.
+- Never delete or force-push `stage`. Old branches are kept as `archive/*` tags.
 
 ## Docs
 
