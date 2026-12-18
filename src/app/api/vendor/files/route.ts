@@ -1,5 +1,5 @@
 import { ApiError, guardMutation, ok, rateLimit, route } from "@/lib/server/http";
-import { CAN_EDIT_ONBOARDING, CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_EDIT_ONBOARDING, CAN_RUN_SHOP, CAN_SELL, requireVendor } from "@/lib/server/session";
 import { FILE_KINDS, isDocument, saveFile, type FileKind } from "@/lib/server/files";
 import { fileHref } from "@/lib/vendor/types";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  * POST multipart/form-data { kind, file } → { ok, file: { id, url, mime, size } }
  *
  * Documents, logo and banner: while onboarding is editable (draft, changes requested)
- * or, for logo/banner, once approved (store settings). Product photos: approved vendors only.
+ * or, for logo/banner, once approved (store settings). Product photos: any open shop.
  */
 export const POST = route(async (req: Request) => {
   guardMutation(req);
@@ -27,7 +27,7 @@ export const POST = route(async (req: Request) => {
 
   const allowed =
     kind === "product_image"
-      ? CAN_SELL.includes(vendor.status)
+      ? CAN_RUN_SHOP.includes(vendor.status)
       : kind === "doc_hold_reply"
         ? vendor.status === "suspended"
       : isDocument(kind)

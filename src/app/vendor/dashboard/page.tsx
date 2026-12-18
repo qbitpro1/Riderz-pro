@@ -1,46 +1,58 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Boxes, ClipboardList, IndianRupee, MonitorSmartphone, PackageCheck, Truck, Warehouse } from "lucide-react";
+import { AlertTriangle, ArrowRight, Boxes, ClipboardList, IndianRupee, MonitorSmartphone, PackageCheck, Truck, Warehouse, type LucideIcon } from "lucide-react";
 import { offlineStoreHref, storeHref } from "@/lib/vendor/types";
-import { vendorPage } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { vendorOverview } from "@/lib/server/vendor-catalogue";
 import { screenProducts } from "@/lib/server/store-screen";
 import { shopDaySummary } from "@/lib/server/store-summary";
 import { ShopScreenToday } from "@/components/vendor/dashboard/ShopScreenToday";
 import { rupees } from "@/lib/format";
-import { VENDOR_ORDER_LABELS, type VendorOrderStatus } from "@/lib/vendor/types";
+import { VENDOR_ORDER_LABELS, isOfflineOnly, isShopOpen, type VendorOrderStatus } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export default async function OverviewPage() {
-  const vendor = await vendorPage(["approved", "suspended"], "/vendor/dashboard");
-  const approved = vendor.status === "approved";
+  const vendor = await vendorPage(CAN_SEE_DASHBOARD, "/vendor/dashboard");
+  const open = isShopOpen(vendor.status);
+  const offlineOnly = isOfflineOnly(vendor.status);
   const [{ kpis, recentOrders, attention }, onScreen, shopToday] = await Promise.all([
-    vendorOverview(vendor.id, vendor.commissionRate),
+    vendorOverview(vendor.id, vendor.commissionRate, offlineOnly),
     screenProducts(vendor.id),
-    approved ? shopDaySummary(vendor.id) : null,
+    open ? shopDaySummary(vendor.id) : null,
   ]);
   const base = "/vendor/dashboard";
 
-  const tiles = [
+  const lowStock = { label: "Low stock", value: String(kpis.lowStock), icon: Warehouse, href: `${base}/inventory`, hot: kpis.lowStock > 0 };
+  const sellingOnline = [
     { label: "New orders to accept", value: String(kpis.newOrders), icon: ClipboardList, href: `${base}/orders`, hot: kpis.newOrders > 0 },
     { label: "Orders in progress", value: String(kpis.ordersInProgress), icon: Truck, href: `${base}/orders` },
     { label: "Delivered sales, 30 days", value: rupees(kpis.deliveredSales30d), icon: IndianRupee, href: `${base}/payments` },
     { label: "Products live", value: String(kpis.productsLive), icon: PackageCheck, href: `${base}/products?status=live` },
     { label: "Under review", value: String(kpis.productsPending), icon: Boxes, href: `${base}/products?status=pending_review` },
     { label: "Changes requested", value: String(kpis.productsChangesRequested), icon: AlertTriangle, href: `${base}/products?status=changes_requested`, hot: kpis.productsChangesRequested > 0 },
-    { label: "Low stock", value: String(kpis.lowStock), icon: Warehouse, href: `${base}/inventory`, hot: kpis.lowStock > 0 },
+    lowStock,
     { label: "Commission rate", value: kpis.commissionRate === null ? "Not set" : `${kpis.commissionRate}%`, icon: IndianRupee },
   ];
+  // Before approval there are no website orders, reviews or commission: only the shop screen's numbers.
+  const shopOnly = [
+    { label: "On your shop screen", value: String(onScreen.length), icon: MonitorSmartphone, href: `${base}/products` },
+    { label: "Orders to hand over", value: String(kpis.ordersInProgress), icon: ClipboardList, href: `${base}/orders`, hot: kpis.ordersInProgress > 0 },
+    { label: "Sold, 30 days", value: rupees(kpis.deliveredSales30d), icon: IndianRupee, href: `${base}/orders` },
+    lowStock,
+  ];
+  const tiles: { label: string; value: string; icon: LucideIcon; href?: string; hot?: boolean }[] = offlineOnly ? shopOnly : sellingOnline;
 
   const actions: { href: string; text: string }[] = [];
   if (kpis.productsChangesRequested > 0)
     actions.push({ href: `${base}/products?status=changes_requested`, text: `${kpis.productsChangesRequested} product${kpis.productsChangesRequested === 1 ? " needs" : "s need"} changes before review` });
   if (kpis.newOrders > 0)
     actions.push({ href: `${base}/orders`, text: `${kpis.newOrders} new order${kpis.newOrders === 1 ? "" : "s"} waiting to be accepted` });
+  if (offlineOnly && kpis.ordersInProgress > 0)
+    actions.push({ href: `${base}/orders`, text: `${kpis.ordersInProgress} shop screen order${kpis.ordersInProgress === 1 ? "" : "s"} to collect payment for and hand over` });
   if (kpis.lowStock > 0)
-    actions.push({ href: `${base}/inventory`, text: `${kpis.lowStock} live product${kpis.lowStock === 1 ? " is" : "s are"} low on stock${kpis.outOfStock ? ` (${kpis.outOfStock} out)` : ""}` });
+    actions.push({ href: `${base}/inventory`, text: `${kpis.lowStock} ${offlineOnly ? "" : "live "}product${kpis.lowStock === 1 ? " is" : "s are"} low on stock${kpis.outOfStock ? ` (${kpis.outOfStock} out)` : ""}` });
 
   return (
     <div className="space-y-6">
@@ -77,20 +89,25 @@ export default async function OverviewPage() {
               <h2 id="offline-store" className="font-display text-xl font-extrabold uppercase text-chalk">Offline Store</h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ash">
                 For your own shop: show your available stock to customers who walk in. Open it on a tablet or TV: customers browse,
-                ask Salesman AI, and order and pay right there or at your counter. Closing the screen needs your password.
+                ask Salesman AI, and {offlineOnly ? "order, then pay at your counter" : "order and pay right there or at your counter"}. Closing the screen needs your password.
               </p>
               <p className="mt-2 text-sm font-semibold text-chalk">
                 {onScreen.length === 0
-                  ? "No products on the screen yet: approved products with stock appear here."
+                  ? "No products on the screen yet: add a product with stock and it appears straight away."
                   : `${onScreen.length} product${onScreen.length === 1 ? "" : "s"} on the screen`}
               </p>
             </div>
           </div>
-          {vendor.status === "approved" && vendor.slug ? (
+          {open && vendor.slug ? (
             <div className="flex shrink-0 flex-col gap-2">
               <Link href={offlineStoreHref(vendor.slug)} className="btn btn-primary">
                 Open Offline Store <ArrowRight size={16} aria-hidden />
               </Link>
+              {onScreen.length === 0 && (
+                <Link href={`${base}/products/new`} className="btn btn-outline btn-sm">
+                  Add a product
+                </Link>
+              )}
               <Link href="/vendor/dashboard/store-screen" className="btn btn-outline btn-sm">
                 AI and payment settings
               </Link>
@@ -169,7 +186,7 @@ export default async function OverviewPage() {
             </Link>
           </div>
           {recentOrders.length === 0 ? (
-            <p className="mt-3 text-sm text-ash">No orders yet. They appear here as soon as a shopper buys from your store.</p>
+            <p className="mt-3 text-sm text-ash">No orders yet. They appear here as soon as {offlineOnly ? "a customer orders on your shop screen" : "a shopper buys from your store"}.</p>
           ) : (
             <ul className="mt-3 divide-y divide-tint/10">
               {recentOrders.map((o) => (

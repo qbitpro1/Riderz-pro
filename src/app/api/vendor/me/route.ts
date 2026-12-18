@@ -10,7 +10,7 @@ export const GET = route(async () => {
   const vendor = await requireVendor();
   return ok({
     vendor,
-    home: vendorHome(vendor.status),
+    home: vendorHome(vendor),
     otp: { email: otpDeliveryAvailable("email"), mobile: otpDeliveryAvailable("mobile") },
   });
 });

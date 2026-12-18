@@ -21,7 +21,13 @@ export type StoreSettingsValue = {
 const withHours = (s: StoreSettingsValue): StoreSettingsValue => ({ ...s, screenHours: s.screenHours || SCREEN_HOURS_DEFAULT });
 
 /** The Offline Store screen: AI salesperson, bargaining limits, ways to pay. */
-export function StoreSettingsForm({ initial, fullAi, onlineAvailable }: { initial: StoreSettingsValue; fullAi: boolean; onlineAvailable: boolean }) {
+export function StoreSettingsForm({ initial, fullAi, onlineAvailable, counterOnly }: {
+  initial: StoreSettingsValue;
+  fullAi: boolean;
+  onlineAvailable: boolean;
+  /** Not approved to sell online yet: payment at the counter is the only way to pay. */
+  counterOnly: boolean;
+}) {
   const uid = useId();
   const [v, setV] = useState(() => withHours(initial));
   const [cap, setCap] = useState(initial.maxDiscountRupees ? String(initial.maxDiscountRupees) : "");
@@ -125,9 +131,15 @@ export function StoreSettingsForm({ initial, fullAi, onlineAvailable }: { initia
 
       <section className="space-y-3">
         <h2 className="eyebrow">How customers pay</h2>
-        {box("payOnScreen", "Pay on the screen (UPI or card)", "Paid through Riderzpro and settled to you with your usual payouts.", !onlineAvailable)}
-        {!onlineAvailable && <p className="text-xs text-gold">Online payment isn&apos;t switched on for Riderzpro yet, so customers pay at your counter for now.</p>}
-        {box("payAtCounter", "Pay at my counter", "The order shows on your dashboard; take the money, hand over and press “Paid and handed over”. Not collected in 12 hours: cancelled, stock back.")}
+        {counterOnly && (
+          <p className="text-sm text-ash">
+            Customers pay at your counter. The order shows on your dashboard; take the money, hand over and press “Paid and handed over”. Not
+            collected in 12 hours: cancelled, stock back. Paying on the screen opens once your KYC is approved.
+          </p>
+        )}
+        {!counterOnly && box("payOnScreen", "Pay on the screen (UPI or card)", "Paid through Riderzpro and settled to you with your usual payouts.", !onlineAvailable)}
+        {!counterOnly && !onlineAvailable && <p className="text-xs text-gold">Online payment isn&apos;t switched on for Riderzpro yet, so customers pay at your counter for now.</p>}
+        {!counterOnly && box("payAtCounter", "Pay at my counter", "The order shows on your dashboard; take the money, hand over and press “Paid and handed over”. Not collected in 12 hours: cancelled, stock back.")}
       </section>
 
       {msg && <p role="status" className={`text-sm ${msg.ok ? "text-accent" : "text-danger"}`}>{msg.text}</p>}

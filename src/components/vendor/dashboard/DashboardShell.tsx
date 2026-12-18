@@ -15,6 +15,7 @@ import {
   MoreHorizontal,
   Package,
   Settings,
+  ShieldCheck,
   Tags,
   Wallet,
   Warehouse,
@@ -30,7 +31,10 @@ type Props = {
   storeName: string;
   slug: string | null;
   tier: string | null;
-  status: "approved" | "suspended";
+  /** "offline": the shop is open but not approved for the website, so online orders, payouts and the online store are hidden. */
+  status: "approved" | "offline" | "suspended";
+  /** Set while `status` is "offline": where KYC carries on, and whether it waits on our team or on the seller. */
+  kyc: { href: string; waiting: boolean; changes: boolean } | null;
   unreadNotifications: number;
   newOrders: number;
   /** While frozen (suspended): the conversation with the admin, shown in place of every page. */
@@ -40,7 +44,7 @@ type Props = {
 
 type Item = { href: string; label: string; icon: LucideIcon; badge?: number };
 
-export function DashboardShell({ storeName, slug, tier, status, unreadNotifications, newOrders, holdMessages, children }: Props) {
+export function DashboardShell({ storeName, slug, tier, status, kyc, unreadNotifications, newOrders, holdMessages, children }: Props) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -65,7 +69,8 @@ export function DashboardShell({ storeName, slug, tier, status, unreadNotificati
     { href: `${base}/products`, label: "Products", icon: Boxes },
     { href: `${base}/inventory`, label: "Inventory", icon: Warehouse },
     { href: `${base}/pricing`, label: "Pricing", icon: Tags },
-    { href: `${base}/payments`, label: "Payments", icon: Wallet },
+    // Payouts come with selling online.
+    ...(status === "offline" ? [] : [{ href: `${base}/payments`, label: "Payments", icon: Wallet }]),
     { href: `${base}/notifications`, label: "Notifications", icon: Bell, badge: unreadNotifications },
     { href: `${base}/store-screen`, label: "Offline Store", icon: MonitorSmartphone },
     { href: `${base}/salesman-ai`, label: "Salesman AI", icon: Sparkles },
@@ -103,7 +108,7 @@ export function DashboardShell({ storeName, slug, tier, status, unreadNotificati
 
   // The Offline Store screen (the seller's own shop): separate from online selling, so it sits apart and highlighted.
   const offlineStore =
-    status === "approved" && slug ? (
+    status !== "suspended" && slug ? (
       <Link
         href={offlineStoreHref(slug)}
         className="flex min-h-11 items-center gap-3 rounded-[2px] border border-accent/60 bg-accent/10 px-3 text-sm font-bold text-chalk transition-colors hover:bg-accent/20"
@@ -210,6 +215,24 @@ export function DashboardShell({ storeName, slug, tier, status, unreadNotificati
           </header>
 
           <div className="px-4 py-5 pb-28 md:px-6 md:py-6 lg:pb-10">
+            {kyc && (
+              <aside aria-label="KYC" className="mb-5 flex flex-col gap-3 rounded-[4px] border border-gold/40 bg-gold/10 p-4 sm:flex-row sm:items-center sm:justify-between md:mb-6">
+                <div className="flex items-start gap-3">
+                  <ShieldCheck size={20} className="mt-0.5 shrink-0 text-gold" aria-hidden />
+                  <div>
+                    <p className="text-sm font-bold text-chalk">Offline Store active. {kyc.waiting ? "We're checking your KYC so you can sell online." : "Finish KYC to sell online."}</p>
+                    <p className="mt-0.5 text-sm text-ash">
+                      {kyc.changes
+                        ? "Our team asked for a few changes to your application. Your shop screen keeps working meanwhile."
+                        : "Your shop screen works now, with payment at your counter. Selling on the Riderzpro website and payouts open once our team approves your KYC."}
+                    </p>
+                  </div>
+                </div>
+                <Link href={kyc.href} className="btn btn-outline btn-sm shrink-0">
+                  {kyc.waiting ? "See KYC status" : kyc.changes ? "Fix and resubmit" : "Finish KYC"}
+                </Link>
+              </aside>
+            )}
             {status === "suspended" ? <FrozenAccountLock initialMessages={holdMessages ?? []} /> : children}
           </div>
         </div>

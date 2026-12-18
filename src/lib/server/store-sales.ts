@@ -96,9 +96,14 @@ export async function saveStoreSettings(vendorId: string, s: StoreSettings, ip: 
   await audit({ type: "vendor", id: vendorId }, "store_screen.settings", { vendorId, ip, detail: { ...s } });
 }
 
-/** What the screen may offer: ways to pay that actually work right now. */
-export function payOptions(s: StoreSettings) {
-  return { onScreen: s.payOnScreen && onlinePaymentsEnabled(), atCounter: s.payAtCounter || !(s.payOnScreen && onlinePaymentsEnabled()) };
+/**
+ * What the screen may offer: ways to pay that actually work right now. Money paid on the screen comes to
+ * Riderzpro and is paid out to a checked bank account, so a shop not yet approved takes payment at its
+ * counter only, whatever its settings say.
+ */
+export function payOptions(s: StoreSettings, vendor: Pick<VendorSelf, "status">) {
+  const onScreen = vendor.status === "approved" && s.payOnScreen && onlinePaymentsEnabled();
+  return { onScreen, atCounter: s.payAtCounter || !onScreen };
 }
 
 /* ------------------------------------------------------------------ pricing */
@@ -217,7 +222,7 @@ export type StoreCheckoutInput = {
  */
 export async function placeStoreOrder(vendor: VendorSelf, input: StoreCheckoutInput, ip: string): Promise<PlacedOrderRecord & { discount: number; pay: "screen" | "counter" }> {
   const s = await storeSettings(vendor.id);
-  const pays = payOptions(s);
+  const pays = payOptions(s, vendor);
   if (input.pay === "screen" && !pays.onScreen) throw new ApiError(409, "pay_unavailable", "Paying on the screen isn't available. Please pay at the counter.");
   if (input.pay === "counter" && !pays.atCounter) throw new ApiError(409, "pay_unavailable", "Please pay on the screen.");
   const pickup = vendor.onboarding.shipping?.pickup;

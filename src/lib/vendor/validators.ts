@@ -106,7 +106,11 @@ export const passwordSchema = z
   .max(128, "Use 128 characters or fewer")
   .refine((p) => /[A-Za-z]/.test(p) && /[0-9]/.test(p), "Use letters and numbers");
 
+const storeNameSchema = trimmed(3, 60, "Store name");
+
 export const signUpSchema = z.object({
+  /** Names the seller's Offline Store, which opens straight after sign-up. */
+  storeName: storeNameSchema,
   fullName: trimmed(2, 80, "Full name"),
   businessType: z.enum(BUSINESS_TYPES),
   email: emailSchema,
@@ -176,7 +180,7 @@ export const taxStepSchema = z
   });
 
 export const storeStepSchema = z.object({
-  storeName: trimmed(3, 60, "Store name"),
+  storeName: storeNameSchema,
   slug: slugSchema,
   sellerType: z.enum(SELLER_TYPES),
   description: trimmed(20, 600, "Store description"),

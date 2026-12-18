@@ -18,7 +18,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default async function VendorAuthPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const vendor = await currentVendor();
-  if (vendor) redirect(vendorHome(vendor.status));
+  if (vendor) redirect(vendorHome(vendor));
 
   const next = first(sp.next);
   return (

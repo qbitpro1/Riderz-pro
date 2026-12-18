@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ORDER_STATUSES, ORDER_STATUS_LABELS, type OrderStatus } from "@/components/admin/orders/types";
 import { fmtDateTime, STATUS_TONE } from "@/components/vendor/orders/format";
-import { rupees } from "@/lib/format";
+import { cityLine, rupees } from "@/lib/format";
 import { listAdminOrders } from "@/lib/server/orders";
 import { VENDOR_ORDER_LABELS } from "@/lib/vendor/types";
 import { PAYMENT_STATUS_LABELS } from "@/lib/payments/types";
@@ -67,7 +67,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                     <Link href={`/admin/orders/${o.id}`} className="font-display text-lg font-bold hover:text-accent">{o.number}</Link>
                     <p className="text-xs text-dim">{fmtDateTime(o.createdAt)}</p>
                     <p className="mt-1 text-sm">{o.customerName} · <span className="tnum">+91 {o.customerPhone}</span></p>
-                    <p className="text-xs text-ash">{o.city}, {o.state}</p>
+                    <p className="text-xs text-ash">{cityLine(o)}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-display text-xl font-extrabold tnum">{rupees(o.total)}</p>

@@ -8,16 +8,19 @@ import { StatusBadge } from "@/components/vendor/orders/StatusBadge";
 import { fmtDateTime } from "@/components/vendor/orders/format";
 import { rupees } from "@/lib/format";
 import { vendorOrderDetail } from "@/lib/server/orders";
-import { vendorPage } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
+import { isOfflineOnly, isShopOpen } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order", robots: { index: false, follow: false } };
 
 export default async function VendorOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const vendor = await vendorPage(["approved", "suspended"], `/vendor/dashboard/orders/${id}`);
+  const vendor = await vendorPage(CAN_SEE_DASHBOARD, `/vendor/dashboard/orders/${id}`);
   const order = await vendorOrderDetail(vendor.id, id);
   if (!order) notFound();
+
+  const offlineOnly = isOfflineOnly(vendor.status);
 
   const timeline = [
     { label: "Placed", at: order.createdAt },
@@ -43,12 +46,12 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={order.status} />
           <Link href={`/vendor/dashboard/orders/${order.id}/invoice`} className="btn btn-outline btn-sm">
-            <FileText size={14} aria-hidden /> Print packing slip &amp; invoice
+            <FileText size={14} aria-hidden /> {offlineOnly ? "Print receipt" : <>Print packing slip &amp; invoice</>}
           </Link>
         </div>
       </div>
 
-      {vendor.status === "approved" && (
+      {isShopOpen(vendor.status) && (
         <section className="card p-5" aria-labelledby="next-step">
           <h2 id="next-step" className="eyebrow mb-3">Next step</h2>
           {order.status === "shipped" && !order.rider && (
@@ -69,7 +72,9 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
           {order.rider && (order.status === "packed" || order.status === "shipped") ? null : ["delivered", "cancelled", "return_requested", "returned"].includes(order.status) ? (
             <p className="text-sm text-ash">
               {order.status === "delivered"
-                ? "Delivered. This order is settled to you after the return window."
+                ? order.store?.pay === "counter"
+                  ? "Handed over and paid at your counter."
+                  : "Delivered. This order is settled to you after the return window."
                 : order.cancelReason
                   ? `Reason: ${order.cancelReason}`
                   : "Nothing more to do on this order."}
@@ -90,7 +95,7 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr] lg:items-start">
         <section className="card overflow-hidden" aria-labelledby="items-h">
-          <h2 id="items-h" className="eyebrow px-5 pt-5">Items to pack</h2>
+          <h2 id="items-h" className="eyebrow px-5 pt-5">{order.store ? "Items" : "Items to pack"}</h2>
           <ul className="mt-3 divide-y divide-tint/8">
             {order.items.map((i) => (
               <li key={i.id} className="flex items-start justify-between gap-4 px-5 py-4">
@@ -113,12 +118,18 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
 
         <div className="space-y-6">
           <section className="card p-5" aria-labelledby="ship-h">
-            <h2 id="ship-h" className="eyebrow mb-3">Ship to</h2>
+            <h2 id="ship-h" className="eyebrow mb-3">{order.store ? "Customer" : "Ship to"}</h2>
             <p className="text-sm font-semibold">{order.customerName}</p>
             <p className="mt-1 text-sm text-ash">
-              {order.address}
-              <br />
-              {order.city}, {order.state} {order.pincode}
+              {order.store ? (
+                "Bought on your shop screen: hand over in the shop."
+              ) : (
+                <>
+                  {order.address}
+                  <br />
+                  {order.city}, {order.state} {order.pincode}
+                </>
+              )}
             </p>
             <p className="mt-2 text-sm tnum">
               <a href={`tel:+91${order.customerPhone}`} className="underline underline-offset-4 hover:text-accent">

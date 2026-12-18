@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/data/seo";
 export const metadata: Metadata = pageMeta({
   title: "Sell on Riderzpro: Online Across India and in Your Own Shop",
   description:
-    "Get verified on Riderzpro, sell your car and bike accessories online to customers across India, and show your stock in your own shop on a tablet or TV with the Offline Store screen.",
+    "Show your stock in your own shop on a tablet or TV with the Offline Store screen from the day you sign up, and get verified to sell your car and bike accessories online across India.",
   path: "/vendor",
 });
 
@@ -29,7 +29,7 @@ const ONLINE: Card[] = [
   {
     icon: "shield",
     title: "A verified seller badge",
-    body: "Every seller passes a six-step KYC check, and our team approves each product before it goes live.",
+    body: "Every seller on the website passes a six-step KYC check, and our team approves each product before it goes live there.",
   },
 ];
 
@@ -52,12 +52,12 @@ const OFFLINE: Card[] = [
 ];
 
 const STEPS = [
-  { n: "01", t: "Sign up", b: "Create your seller account with an email and mobile number." },
-  { n: "02", t: "Complete KYC", b: "Six short steps: tax details, store, pickup address, bank account and documents." },
-  { n: "03", t: "Get approved", b: "Our team reviews applications in 1 to 2 working days and tells you if anything needs fixing." },
-  { n: "04", t: "List products", b: "Add your products with photos, price, stock and the cars they fit. We review each before it goes live." },
-  { n: "05", t: "Sell online", b: "Approved products go on the Riderzpro website. Accept orders, pack, ship and get paid after delivery." },
-  { n: "06", t: "Open your Offline Store", b: "Sign in on your shop's tablet or TV and tap Open Offline Store to show your stock to walk-in customers." },
+  { n: "01", t: "Sign up", b: "Name your shop and create your seller account with an email and mobile number." },
+  { n: "02", t: "Add products", b: "Add your products with photos, price, stock and the cars they fit. They are on your shop screen as soon as you save them." },
+  { n: "03", t: "Open your Offline Store", b: "Sign in on your shop's tablet or TV and tap Open Offline Store the same day. Walk-in customers order on the screen and pay at your counter." },
+  { n: "04", t: "Complete KYC to sell online", b: "Six short steps: tax details, store, pickup address, bank account and documents." },
+  { n: "05", t: "Get approved", b: "Our team reviews applications in 1 to 2 working days and tells you if anything needs fixing." },
+  { n: "06", t: "Sell across India", b: "Send your products for review and they go on the Riderzpro website. Accept orders, pack, ship and get paid after delivery." },
 ];
 
 function CardGrid({ cards }: { cards: Card[] }) {
@@ -93,7 +93,7 @@ export default function VendorLandingPage() {
       <PageHero
         eyebrow="Sell on Riderzpro"
         title="SELL ONLINE. SERVE WALK-INS."
-        blurb="Get verified once. Sell your accessories to customers across India on Riderzpro, and show your stock in your own shop on a tablet or TV with the Offline Store screen."
+        blurb="Show your stock in your own shop on a tablet or TV from the day you sign up. Get verified once, and sell your accessories to customers across India on Riderzpro too."
         media="heroWorkshopNight"
         size="md"
         actions={[
@@ -138,7 +138,7 @@ export default function VendorLandingPage() {
       <section className="section">
         <div className="shell grid gap-8 lg:grid-cols-2 lg:gap-12">
           <div>
-            <SectionHead eyebrow="Before you start" title="WHAT YOU NEED." />
+            <SectionHead eyebrow="For KYC" title="WHAT YOU NEED TO SELL ONLINE." />
             <ul className="space-y-3 text-sm text-ash md:text-base">
               {NEEDS.map((n) => (
                 <li key={n} className="flex gap-3">

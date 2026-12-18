@@ -14,8 +14,10 @@ import { toVendorProduct, type VendorProductRow } from "./vendor-products";
 import {
   DOCUMENT_LABELS,
   ONBOARDING_STEPS,
+  OPEN_SHOP_STATUSES,
   VENDOR_STATUSES,
   VENDOR_TIERS,
+  isOfflineOnly,
   type DocumentKind,
   type OnboardingSectionId,
   type VendorProduct,
@@ -25,6 +27,7 @@ import {
 } from "@/lib/vendor/types";
 import { gstinProblem, panFromGstin, productContentSchema, requiredDocuments } from "@/lib/vendor/validators";
 import { ensureStarterCategories } from "./starter-categories";
+import { SCREEN_PRODUCT_WHERE } from "./store-screen";
 
 /**
  * Admin-side logic for the seller marketplace: the KYC queue and decisions,
@@ -54,12 +57,17 @@ export type VendorListItem = {
   emailVerified: boolean;
   mobileVerified: boolean;
   liveProducts: number;
+  /** Set for an offline-only shop: what its own screen is selling. */
+  screenProducts: number | null;
 };
 
-export type VendorFilter = "queue" | "all" | VendorStatus;
+/** "offline": open shops not approved for the website yet (they sell on their own screen only). */
+export type VendorFilter = "queue" | "offline" | "all" | VendorStatus;
+
+const OFFLINE_ONLY_STATUSES = VENDOR_STATUSES.filter(isOfflineOnly);
 
 export function parseVendorFilter(raw: string | null | undefined): VendorFilter {
-  if (raw === "all") return "all";
+  if (raw === "all" || raw === "offline") return raw;
   if (raw && (VENDOR_STATUSES as readonly string[]).includes(raw)) return raw as VendorStatus;
   return "queue";
 }
@@ -72,6 +80,9 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
   if (filter === "queue") {
     params.push(QUEUE_STATUSES);
     where.push(`v.status = ANY($${params.length}::text[])`);
+  } else if (filter === "offline") {
+    params.push(OFFLINE_ONLY_STATUSES);
+    where.push(`v.status = ANY($${params.length}::text[]) AND v.slug IS NOT NULL`);
   } else if (filter !== "all") {
     params.push(filter);
     where.push(`v.status = $${params.length}`);
@@ -97,15 +108,18 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
     email_verified_at: Date | null;
     mobile_verified_at: Date | null;
     live_products: string;
+    screen_products: string;
+    slug: string | null;
   }>(
     `SELECT v.id, v.store_name, v.full_name, v.email, v.mobile, v.business_type, v.status, v.submitted_at, v.created_at,
             v.email_verified_at, v.mobile_verified_at,
-            (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND p.status = 'live') AS live_products
+            (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND p.status = 'live') AS live_products,
+            (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND ${SCREEN_PRODUCT_WHERE} AND p.stock > 0) AS screen_products, v.slug
      FROM vendors v ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
      ORDER BY v.submitted_at ASC NULLS LAST, v.created_at DESC LIMIT 200`,
     params,
   );
-  const countRows = await sql<{ status: string; n: string }>("SELECT status, count(*) AS n FROM vendors GROUP BY status");
+  const countRows = await sql<{ status: VendorStatus; n: string; shops: string }>("SELECT status, count(*) AS n, count(slug) AS shops FROM vendors GROUP BY status");
   const counts: Record<string, number> = {};
   let all = 0;
   for (const c of countRows) {
@@ -113,6 +127,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
     all += Number(c.n);
   }
   counts.all = all;
+  counts.offline = countRows.reduce((s, c) => s + (isOfflineOnly(c.status) ? Number(c.shops) : 0), 0);
   counts.queue = QUEUE_STATUSES.reduce((s, k) => s + (counts[k] ?? 0), 0);
   return {
     counts,
@@ -129,6 +144,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
       emailVerified: Boolean(r.email_verified_at),
       mobileVerified: Boolean(r.mobile_verified_at),
       liveProducts: Number(r.live_products),
+      screenProducts: r.slug && isOfflineOnly(r.status) ? Number(r.screen_products) : null,
     })),
   };
 }
@@ -322,6 +338,13 @@ export const vendorDecisionSchema = z.discriminatedUnion("action", [
 ]);
 export type VendorDecision = z.infer<typeof vendorDecisionSchema>;
 
+/**
+ * Signs out the sessions locked on the shop's screen. The shop has just closed, so the screen lock no
+ * longer holds them there, and a customer at the tablet must not land on the seller's own pages.
+ */
+const endScreenSessions = (q: Query, vendorId: string) =>
+  q("DELETE FROM vendor_sessions WHERE vendor_id = $1 AND kiosk_locked_at IS NOT NULL", [vendorId]);
+
 export async function decideVendor(vendorId: string, input: VendorDecision, actor: string, ip: string): Promise<{ status: VendorStatus; email?: string }> {
   const row = await vendorById(vendorId);
   if (!row) throw new ApiError(404, "not_found", "Seller not found.");
@@ -357,7 +380,7 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
           {
             type: "account",
             title: "Your store is approved",
-            body: `Welcome to Riderzpro. Your commission is ${input.commissionRate}% (${input.tier} tier). You can now add products and receive orders.`,
+            body: `Welcome to Riderzpro. Your commission is ${input.commissionRate}% (${input.tier} tier). You can now sell on the Riderzpro website: open each product and submit it for review.`,
             link: "/vendor/dashboard",
           },
           q,
@@ -388,6 +411,7 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
       }
       case "reject": {
         await move(["submitted", "under_review", "changes_requested"], "status = 'rejected', rejection_reason = $3, changes_requested = NULL", [input.reason]);
+        await endScreenSessions(q, vendorId);
         await audit(by, "kyc.reject", { vendorId, ip, detail: { reason: input.reason } }, q);
         await notifyVendor(
           vendorId,
@@ -397,7 +421,9 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
         break;
       }
       case "suspend": {
-        await move(["approved"], "status = 'suspended', status_before_suspension = 'approved', rejection_reason = $3", [input.reason]);
+        // Any open shop can be frozen; its status is kept so lifting the freeze never approves anyone.
+        await move([...OPEN_SHOP_STATUSES], "status_before_suspension = status, status = 'suspended', rejection_reason = $3", [input.reason]);
+        await endScreenSessions(q, vendorId);
         await audit(by, "kyc.suspend", { vendorId, ip, detail: { reason: input.reason } }, q);
         // The message opens the freeze conversation the seller sees on their locked dashboard.
         await addAdminHoldMessage(vendorId, actor, input.reason, q);
@@ -414,7 +440,7 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
         break;
       }
       case "reinstate": {
-        await move(["suspended"], "status = 'approved', status_before_suspension = NULL, rejection_reason = NULL", []);
+        await move(["suspended"], "status = coalesce(status_before_suspension, 'approved'), status_before_suspension = NULL, rejection_reason = NULL", []);
         await audit(by, "kyc.reinstate", { vendorId, ip }, q);
         await addAdminHoldMessage(vendorId, actor, "Freeze lifted. Your store is active again.", q);
         await notifyVendor(
@@ -422,7 +448,9 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
           {
             type: "account",
             title: "Your store is active again",
-            body: "Your suspension has been lifted. Live products are back on the shop.",
+            body: row.status_before_suspension && row.status_before_suspension !== "approved"
+              ? "Your suspension has been lifted. Your Offline Store is open again. Finish KYC to sell online."
+              : "Your suspension has been lifted. Live products are back on the shop.",
             link: "/vendor/dashboard",
           },
           q,

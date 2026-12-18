@@ -610,7 +610,12 @@ export type VendorOverview = {
   attention: { id: string; title: string; sku: string; reason: string }[];
 };
 
-export async function vendorOverview(vendorId: string, commissionRate: number | null): Promise<VendorOverview> {
+/**
+ * `offlineOnly`: a shop not yet approved for the website has no live products, so low stock is worked
+ * out over what its own screen shows instead.
+ */
+export async function vendorOverview(vendorId: string, commissionRate: number | null, offlineOnly = false): Promise<VendorOverview> {
+  const watched = offlineOnly ? "status NOT IN ('archived', 'rejected')" : "status = 'live'";
   const [orders] = await sql<Record<string, string | null>>(
     `SELECT
        count(*) FILTER (WHERE vo.status = 'new') AS new_orders,
@@ -625,8 +630,8 @@ export async function vendorOverview(vendorId: string, commissionRate: number | 
        count(*) FILTER (WHERE status = 'live') AS live,
        count(*) FILTER (WHERE status = 'pending_review') AS pending,
        count(*) FILTER (WHERE status = 'changes_requested') AS changes,
-       count(*) FILTER (WHERE status = 'live' AND stock <= low_stock_at) AS low,
-       count(*) FILTER (WHERE status = 'live' AND stock = 0) AS out
+       count(*) FILTER (WHERE ${watched} AND stock <= low_stock_at) AS low,
+       count(*) FILTER (WHERE ${watched} AND stock = 0) AS out
      FROM vendor_products WHERE vendor_id = $1`,
     [vendorId],
   );
@@ -638,7 +643,7 @@ export async function vendorOverview(vendorId: string, commissionRate: number | 
   );
   const attention = await sql<{ id: string; title: string; sku: string; status: string; stock: number }>(
     `SELECT id, title, sku, status, stock FROM vendor_products
-     WHERE vendor_id = $1 AND (status = 'changes_requested' OR (status = 'live' AND stock <= low_stock_at))
+     WHERE vendor_id = $1 AND (status = 'changes_requested' OR (${watched} AND stock <= low_stock_at))
      ORDER BY (status = 'changes_requested') DESC, stock ASC LIMIT 6`,
     [vendorId],
   );

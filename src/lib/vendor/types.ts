@@ -13,15 +13,28 @@ import type { DepartmentSlug } from "@/lib/data/taxonomy";
 /* ---------------------------------------------------------------- vendor */
 
 export const VENDOR_STATUSES = [
-  "draft", // signed up, onboarding not submitted
+  "draft", // signed up (the Offline Store is open), onboarding not submitted
   "submitted", // onboarding submitted, waiting in the KYC queue
   "under_review", // an admin has opened the application
-  "approved", // can list products and receive orders
+  "approved", // products may go on the website and receive online orders
   "changes_requested", // admin flagged sections; vendor edits only those and resubmits
-  "rejected",
-  "suspended", // was approved; products hidden, portal read-only
+  "rejected", // declined by an admin: shop closed until the seller fixes the application and resubmits
+  "suspended", // frozen by an admin: products hidden everywhere, portal read-only
 ] as const;
 export type VendorStatus = (typeof VENDOR_STATUSES)[number];
+
+/**
+ * OFFLINE STORE AND WEBSITE ARE SEPARATE GATES
+ *
+ * A shop's own screen opens the moment it registers: in these statuses the seller may add products,
+ * run the screen and take counter orders, with no admin approval. Declined and frozen sellers may not.
+ * Selling on the Riderzpro website, paying on the screen, payouts and bank details still need
+ * "approved" (the website's gate is LIVE_PRODUCT_WHERE, src/lib/server/vendor-products.ts).
+ */
+export const OPEN_SHOP_STATUSES = ["draft", "submitted", "under_review", "changes_requested", "approved"] as const satisfies readonly VendorStatus[];
+export const isShopOpen = (status: VendorStatus): boolean => (OPEN_SHOP_STATUSES as readonly VendorStatus[]).includes(status);
+/** An open shop that isn't approved for the website yet. */
+export const isOfflineOnly = (status: VendorStatus): boolean => status !== "approved" && isShopOpen(status);
 
 export const BUSINESS_TYPES = ["Individual", "Proprietorship", "Partnership", "Private Limited", "LLP", "Public Limited"] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
@@ -131,12 +144,19 @@ export type VendorSelf = {
   approvedAt: string | null;
 };
 
-/** Where a signed-in vendor belongs, by status. */
-export function vendorHome(status: VendorStatus): string {
-  if (status === "draft" || status === "changes_requested" || status === "rejected") return "/vendor/onboarding";
-  if (status === "approved" || status === "suspended") return "/vendor/dashboard";
-  return "/vendor/pending";
+/**
+ * Where a signed-in vendor belongs. An open shop goes to its dashboard, approved or not. A seller who
+ * signed up before shops were named at sign-up has no shop yet and goes to the application to name it.
+ */
+export function vendorHome({ status, slug }: { status: VendorStatus; slug: string | null }): string {
+  if (status === "rejected") return "/vendor/onboarding";
+  if (slug || status === "approved" || status === "suspended") return "/vendor/dashboard";
+  return kycHref(status);
 }
+
+/** Where an unapproved seller carries on with KYC: the application to fill in, or its review status. */
+export const kycHref = (status: VendorStatus): string =>
+  status === "submitted" || status === "under_review" ? "/vendor/pending" : "/vendor/onboarding";
 
 /* --------------------------------------------------------------- product */
 

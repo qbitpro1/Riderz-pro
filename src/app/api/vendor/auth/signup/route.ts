@@ -1,13 +1,21 @@
-import { sql } from "@/lib/db/client";
+import { sql, sqlOne } from "@/lib/db/client";
 import { ApiError, clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
+import { freeSlugForNewShop } from "@/lib/server/onboarding";
 import { hashPassword, newId } from "@/lib/server/security";
 import { startSession } from "@/lib/server/session";
 import { audit } from "@/lib/server/vendors";
+import { vendorHome } from "@/lib/vendor/types";
 import { signUpSchema } from "@/lib/vendor/validators";
 
 export const dynamic = "force-dynamic";
 
-/** Create a seller account (status draft) and sign it in. Contact details are verified afterwards. */
+const nameTaken = () =>
+  new ApiError(409, "name_taken", "That shop name is taken.", { storeName: "That shop name is taken. Try another, like adding your area." });
+
+/**
+ * Create a seller account (status draft) and sign it in. The shop is named here, so its Offline Store
+ * is open straight away; KYC (needed to sell on the website) and contact checks come afterwards.
+ */
 export const POST = route(async (req: Request) => {
   guardMutation(req);
   const ip = clientIp(req);
@@ -22,21 +30,25 @@ export const POST = route(async (req: Request) => {
     throw new ApiError(409, "exists", "A seller account with this email or mobile already exists. Sign in instead.");
   }
 
+  if (await sqlOne("SELECT 1 AS x FROM vendors WHERE lower(store_name) = lower($1)", [body.storeName])) throw nameTaken();
+
   const id = newId("ven");
+  const slug = await freeSlugForNewShop(id, body.storeName);
   try {
     await sql(
-      `INSERT INTO vendors (id, email, mobile, password_hash, full_name, business_type)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, body.email, body.mobile, await hashPassword(body.password), body.fullName, body.businessType],
+      `INSERT INTO vendors (id, email, mobile, password_hash, full_name, business_type, store_name, slug)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, body.email, body.mobile, await hashPassword(body.password), body.fullName, body.businessType, body.storeName, slug],
     );
   } catch (err) {
-    // Two sign-ups racing for the same email/mobile: the unique index decides.
+    // Two sign-ups racing for the same shop name, email or mobile: the unique indexes decide.
     if ((err as { code?: string }).code === "23505") {
+      if (await sqlOne("SELECT 1 AS x FROM vendors WHERE lower(store_name) = lower($1) OR slug = $2", [body.storeName, slug])) throw nameTaken();
       throw new ApiError(409, "exists", "A seller account with this email or mobile already exists. Sign in instead.");
     }
     throw err;
   }
   await audit({ type: "vendor", id }, "vendor.signup", { vendorId: id, ip });
   await startSession(id, req.headers.get("user-agent"));
-  return ok({ next: "/vendor/onboarding" }, 201);
+  return ok({ next: vendorHome({ status: "draft", slug }) }, 201);
 });

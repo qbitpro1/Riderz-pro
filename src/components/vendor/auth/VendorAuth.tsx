@@ -18,7 +18,7 @@ const PERKS = [
   { icon: Store, title: "Your Offline Store screen", body: "Show your stock on a tablet or TV in your own shop. Customers browse and build their order." },
   { icon: Boxes, title: "Stock that keeps itself right", body: "Products that run out leave the website and the screen by themselves. Update stock and prices any time." },
   { icon: Lock, title: "Locked to your store", body: "Only your password closes the Offline Store screen, so customers never reach your dashboard." },
-  { icon: ShieldCheck, title: "Checked sellers only", body: "Every seller passes KYC, and we approve each product before it goes on the website or the screen." },
+  { icon: ShieldCheck, title: "Checked sellers online", body: "Sellers on the Riderzpro website pass KYC, and we approve each product before it goes live there." },
 ];
 
 function failureFields(err: unknown): FieldErrors {
@@ -46,7 +46,7 @@ export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "sig
         <p className="eyebrow mb-3">Sell on Riderzpro</p>
         <h1 className="display-3 max-w-md">An order screen for your accessories shop.</h1>
         <p className="mt-4 max-w-md text-sm leading-relaxed text-ash">
-          Register, complete a short KYC and list your products once we approve your store. Applications are usually reviewed within 1–2 working days.
+          Register, add your products and show them on your shop screen the same day. To sell on the Riderzpro website too, complete a short KYC; applications are usually reviewed within 1–2 working days.
         </p>
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {PERKS.map(({ icon: Icon, title, body }) => (
@@ -242,6 +242,7 @@ function SignUp({ onSwitch }: { onSwitch: () => void }) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const payload = {
+      storeName: String(fd.get("storeName") ?? ""),
       fullName: String(fd.get("fullName") ?? ""),
       businessType: String(fd.get("businessType") ?? ""),
       email: String(fd.get("email") ?? ""),
@@ -282,7 +283,8 @@ function SignUp({ onSwitch }: { onSwitch: () => void }) {
           )}
         </Notice>
       )}
-      <TextField id="fullName" label="Full name" autoComplete="name" error={errors.fullName} />
+      <TextField id="storeName" label="Shop name" autoComplete="organization" error={errors.storeName} />
+      <TextField id="fullName" label="Your full name" autoComplete="name" error={errors.fullName} />
       <SelectField id="businessType" label="Business type" defaultValue="" error={errors.businessType && "Choose your business type"}>
         <option value="" disabled>
           Select…
@@ -346,7 +348,7 @@ function SignUp({ onSwitch }: { onSwitch: () => void }) {
       <button type="submit" disabled={busy} className="btn btn-primary btn-block">
         {busy ? "Creating account…" : "Create seller account"}
       </button>
-      <p className="text-center text-xs text-dim">You&apos;ll add tax, store and bank details in the next steps.</p>
+      <p className="text-center text-xs text-dim">Your Offline Store opens straight away. To sell on the website too, finish KYC when you&apos;re ready.</p>
     </form>
   );
 }

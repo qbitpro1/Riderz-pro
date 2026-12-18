@@ -14,21 +14,36 @@ function summary(o: VendorOrderListItem) {
   return rest > 0 ? `${o.firstTitle} + ${rest} more` : o.firstTitle;
 }
 
-export function OrdersBoard({ orders, canAct }: { orders: VendorOrderListItem[]; canAct: boolean }) {
+const where = (o: VendorOrderListItem) => (o.shopScreen ? "On your shop screen" : `${o.city}, ${o.state}`);
+
+/** Shop screen orders are paid for and handed over on the order page; the rest move through the shipping stages. */
+function RowActions({ o }: { o: VendorOrderListItem }) {
+  if (!o.shopScreen) return <OrderActions id={o.id} status={o.status} compact />;
+  if (!["new", "accepted", "packed"].includes(o.status)) return null;
+  return (
+    <Link href={`/vendor/dashboard/orders/${o.id}`} className="btn btn-primary btn-sm">
+      Hand over
+    </Link>
+  );
+}
+
+/** `offlineOnly`: the shop sells on its own screen only, so the stages of shipping an online order are left out. */
+export function OrdersBoard({ orders, canAct, offlineOnly }: { orders: VendorOrderListItem[]; canAct: boolean; offlineOnly: boolean }) {
   const counts = useMemo(() => {
     const c = {} as Record<OrderTabId, number>;
     for (const t of ORDER_TABS) c[t.id] = orders.filter((o) => (t.statuses as readonly string[]).includes(o.status)).length;
     return c;
   }, [orders]);
 
-  const [tab, setTab] = useState<OrderTabId>(() => ORDER_TABS.find((t) => counts[t.id] > 0)?.id ?? "new");
+  const tabs = ORDER_TABS.filter((t) => !offlineOnly || t.id === "accepted" || t.id === "delivered" || t.id === "cancelled" || counts[t.id] > 0);
+  const [tab, setTab] = useState<OrderTabId>(() => (tabs.find((t) => counts[t.id] > 0) ?? tabs[0]).id);
   const active = ORDER_TABS.find((t) => t.id === tab)!;
   const list = orders.filter((o) => (active.statuses as readonly string[]).includes(o.status));
 
   return (
     <div>
       <div role="tablist" aria-label="Order stage" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-        {ORDER_TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -39,7 +54,7 @@ export function OrdersBoard({ orders, canAct }: { orders: VendorOrderListItem[];
             onClick={() => setTab(t.id)}
             className={`chip shrink-0 cursor-pointer px-3 py-2 ${tab === t.id ? "chip-active" : ""}`}
           >
-            {t.label}
+            {offlineOnly && t.id === "accepted" ? "To hand over" : t.label}
             <span className="tnum opacity-80">{counts[t.id]}</span>
           </button>
         ))}
@@ -49,9 +64,11 @@ export function OrdersBoard({ orders, canAct }: { orders: VendorOrderListItem[];
         {list.length === 0 ? (
           <div className="card p-10 text-center">
             <Inbox size={28} className="mx-auto text-dim" aria-hidden />
-            <p className="mt-3 font-display text-lg uppercase">No {active.label.toLowerCase()} orders</p>
+            <p className="mt-3 font-display text-lg uppercase">No {offlineOnly && tab === "accepted" ? "" : `${active.label.toLowerCase()} `}orders{offlineOnly && tab === "accepted" ? " to hand over" : ""}</p>
             <p className="mx-auto mt-1 max-w-sm text-sm text-ash">
-              {tab === "new" ? "New orders from shoppers appear here the moment they are placed." : "Orders move here as you work through them."}
+              {offlineOnly
+                ? "Orders from your shop screen appear here the moment a customer places them."
+                : tab === "new" ? "New orders from shoppers appear here the moment they are placed." : "Orders move here as you work through them."}
             </p>
           </div>
         ) : (
@@ -83,7 +100,7 @@ export function OrdersBoard({ orders, canAct }: { orders: VendorOrderListItem[];
                       </td>
                       <td className="px-4 py-3">
                         <p>{o.customerName}</p>
-                        <p className="text-xs text-dim">{o.city}, {o.state}</p>
+                        <p className="text-xs text-dim">{where(o)}</p>
                       </td>
                       <td className="max-w-[16rem] px-4 py-3 text-ash">{summary(o)}</td>
                       <td className="px-4 py-3 text-right font-display font-bold tnum">{rupees(o.subtotal)}</td>
@@ -91,7 +108,7 @@ export function OrdersBoard({ orders, canAct }: { orders: VendorOrderListItem[];
                         <StatusBadge status={o.status} />
                         {o.trackingNumber && <p className="mt-1 text-xs text-dim">{o.courier} · {o.trackingNumber}</p>}
                       </td>
-                      <td className="px-4 py-3">{canAct && <OrderActions id={o.id} status={o.status} compact />}</td>
+                      <td className="px-4 py-3">{canAct && <RowActions o={o} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -112,11 +129,11 @@ export function OrdersBoard({ orders, canAct }: { orders: VendorOrderListItem[];
                     <StatusBadge status={o.status} />
                   </div>
                   <p className="mt-3 text-sm">{summary(o)}</p>
-                  <p className="mt-1 text-xs text-ash">{o.customerName} · {o.city}, {o.state}</p>
+                  <p className="mt-1 text-xs text-ash">{o.customerName} · {where(o)}</p>
                   {o.trackingNumber && <p className="mt-1 text-xs text-dim">{o.courier} · {o.trackingNumber}</p>}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-tint/8 pt-3">
                     <span className="font-display text-lg font-extrabold tnum">{rupees(o.subtotal)}</span>
-                    {canAct && <OrderActions id={o.id} status={o.status} compact />}
+                    {canAct && <RowActions o={o} />}
                   </div>
                 </li>
               ))}

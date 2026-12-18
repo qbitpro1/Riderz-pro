@@ -3,7 +3,7 @@ import "server-only";
 import { sql } from "@/lib/db/client";
 import { DEPARTMENT_BY_SLUG, type DepartmentSlug } from "@/lib/data/taxonomy";
 import { BRANDS, findModelBySlug } from "@/lib/data/vehicles";
-import { PART_TYPE_LABELS, type VendorSelf } from "@/lib/vendor/types";
+import { OPEN_SHOP_STATUSES, PART_TYPE_LABELS, type VendorSelf } from "@/lib/vendor/types";
 import { SCREEN_HOURS_DEFAULT, type ScreenCategory, type ScreenFitBrand, type ScreenProduct, type ScreenStore } from "@/components/vendor/store-screen/types";
 import { categoryTree, suggestedCategoryIds } from "@/lib/vendor/store-categories";
 import { listStoreCategories } from "./store-categories";
@@ -15,11 +15,15 @@ import type { VendorProductRow } from "./vendor-products";
  * What a seller shows customers in their own shop, on a signed-in tablet or TV.
  * The shop owner controls it: every product they have saved (any status but archived or
  * rejected) that has stock shows straight away, with no Riderzpro review, and edits waiting for
- * review on a live product show in their new form. Seller products are not on the main
- * Riderzpro website; this screen is the only place they appear.
+ * review on a live product show in their new form. The shop itself needs no approval either: the
+ * screen is open from the day the seller registers (OPEN_SHOP_STATUSES). The Riderzpro website has
+ * its own, stricter gate: LIVE_PRODUCT_WHERE in vendor-products.ts.
  *
  * Public product fields only: no SKU, HSN, review notes, dealer prices or vendor data.
  */
+
+/** The shop is open (alias v = vendors); the statuses are our own constants, not input. */
+export const OPEN_SHOP_WHERE = `v.status IN (${OPEN_SHOP_STATUSES.map((s) => `'${s}'`).join(", ")})`;
 
 /** A draft may not have a category yet: it shows under "Other products". */
 const NO_GROUP = { slug: "other", name: "Other products" };
@@ -40,6 +44,7 @@ export function screenStore(
   return {
     name: vendor.storeName ?? "Our store",
     slug: vendor.slug ?? "",
+    verified: vendor.status === "approved",
     logo: store?.logoFileId ?? null,
     city: pickup?.city ?? null,
     address: settings.screenAddress?.trim() || pickupLine || null,
@@ -72,12 +77,12 @@ const offFraction = (p: { mrp: number; price: number }) => (p.mrp > p.price ? (p
  */
 // Rejected products are left out too: Riderzpro turned them down, so the screen doesn't show them,
 // Salesman AI doesn't offer them, and checkout (store-sales.ts uses this same rule) refuses them.
-export const SCREEN_PRODUCT_WHERE = "p.status NOT IN ('archived', 'rejected') AND v.status = 'approved'";
+export const SCREEN_PRODUCT_WHERE = `p.status NOT IN ('archived', 'rejected') AND ${OPEN_SHOP_WHERE}`;
 
 /** The seller's latest wording of a product: an edit waiting for review on a live product, else the row. */
 export const SCREEN_TITLE_SQL = "coalesce(p.pending_revision->>'title', p.title)";
 
-/** In-stock products of one approved seller (see SCREEN_PRODUCT_WHERE), most showable first (has photos, then biggest saving). */
+/** In-stock products of one seller whose shop is open (see SCREEN_PRODUCT_WHERE), most showable first (has photos, then biggest saving). */
 export async function screenProducts(vendorId: string): Promise<ScreenProduct[]> {
   // The seller's own shop category, when set, decides where a product shows (top-level + sub-category).
   type Row = VendorProductRow & {

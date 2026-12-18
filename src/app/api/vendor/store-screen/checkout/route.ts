@@ -1,6 +1,6 @@
 import { z } from "@/lib/zod";
 import { clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { placeStoreOrder } from "@/lib/server/store-sales";
 import { housekeeping } from "@/lib/server/housekeeping";
 import { startOnlinePayment } from "@/lib/server/payments";
@@ -29,7 +29,7 @@ const schema = z.object({
  */
 export const POST = route(async (req: Request) => {
   guardMutation(req);
-  const vendor = await requireVendor(CAN_SELL, { whileLocked: true });
+  const vendor = await requireVendor(CAN_RUN_SHOP, { whileLocked: true });
   await rateLimit(`store-checkout:${vendor.id}`, 40, 10 * 60);
   housekeeping();
   const body = await readJson(req, schema, 16 * 1024);

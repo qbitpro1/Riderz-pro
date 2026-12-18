@@ -36,6 +36,15 @@ export function km(value: number): string {
   return `${plain.format(value)} km`;
 }
 
+/**
+ * "Pune, Maharashtra 411001" for an order. A shop screen sale by a shop with no pickup address on file
+ * is stored with a 000000 placeholder (src/lib/server/store-sales.ts), which is not a place to show.
+ */
+export function cityLine(o: { city: string; state: string; pincode: string }, withPincode = false): string {
+  if (o.pincode === "000000") return "In store";
+  return `${o.city}, ${o.state}${withPincode ? ` ${o.pincode}` : ""}`;
+}
+
 /** Reducing-balance EMI. */
 export function emi(principal: number, annualRatePct: number, months: number): number {
   if (principal <= 0 || months <= 0) return 0;

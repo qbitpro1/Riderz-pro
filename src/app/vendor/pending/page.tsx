@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Lock, Mail, Phone, ShieldCheck, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Mail, Phone, ShieldCheck, Store, XCircle, type LucideIcon } from "lucide-react";
 import { SignOutButton } from "@/components/vendor/auth/SignOutButton";
 import { VendorTimeline } from "@/components/vendor/pending/VendorTimeline";
 import { sql } from "@/lib/db/client";
@@ -153,12 +153,17 @@ export default async function PendingPage() {
       </section>
 
       <div className="flex items-start gap-3 rounded-sm border border-tint/10 bg-tint/5 p-4 sm:p-5">
-        <Lock size={18} className="mt-0.5 shrink-0 text-dim" aria-hidden="true" />
+        <Store size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
         <div>
-          <h2 className="text-sm font-bold text-chalk">Listing products unlocks after approval</h2>
+          <h2 className="text-sm font-bold text-chalk">Your Offline Store stays open meanwhile</h2>
           <p className="mt-1 text-xs leading-relaxed text-ash">
-            Adding products, managing stock and prices, and receiving orders open up as soon as your application is approved. We&apos;ll show it on this page and in your seller notifications.
+            Add products and sell on your shop screen as usual. Selling on the Riderzpro website, payment on the screen and payouts open once your application is approved. We&apos;ll show it on this page and in your seller notifications.
           </p>
+          {vendor.slug && (
+            <Link href="/vendor/dashboard" className="btn btn-outline btn-sm mt-3">
+              Go to my dashboard <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          )}
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 import { z } from "@/lib/zod";
 import { guardMutation, ok, readJson, route } from "@/lib/server/http";
 import { vendorChangeStatus } from "@/lib/server/orders";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { VENDOR_ORDER_STATUSES } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ const schema = z.object({
 /** Move this seller's order one step along (accept, pack, ship, deliver, cancel). */
 export const POST = route(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   guardMutation(req);
-  const vendor = await requireVendor(CAN_SELL);
+  const vendor = await requireVendor(CAN_RUN_SHOP);
   const body = await readJson(req, schema);
   const status = await vendorChangeStatus(vendor.id, (await params).id, body);
   return ok({ status });

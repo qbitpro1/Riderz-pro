@@ -1,6 +1,6 @@
 import { z } from "@/lib/zod";
 import { clientIp, guardMutation, ok, readJson, route } from "@/lib/server/http";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { saveStoreSettings, storeSettings } from "@/lib/server/store-sales";
 
 export const dynamic = "force-dynamic";
@@ -18,14 +18,14 @@ const schema = z.object({
 });
 
 export const GET = route(async () => {
-  const vendor = await requireVendor(CAN_SELL);
+  const vendor = await requireVendor(CAN_RUN_SHOP);
   return ok({ settings: await storeSettings(vendor.id) });
 });
 
 /** The Offline Store screen's AI salesperson, bargaining limits and ways to pay. */
 export const PUT = route(async (req: Request) => {
   guardMutation(req);
-  const vendor = await requireVendor(CAN_SELL);
+  const vendor = await requireVendor(CAN_RUN_SHOP);
   const body = await readJson(req, schema, 2 * 1024);
   await saveStoreSettings(vendor.id, body, clientIp(req));
   return ok({ settings: await storeSettings(vendor.id) });

@@ -1,6 +1,6 @@
 "use client";
 
-import { storeHref } from "@/lib/vendor/types";
+import { isOfflineOnly, isShopOpen, storeHref } from "@/lib/vendor/types";
 import { AlertTriangle, ArrowLeft, Check, Eye, EyeOff, FileText, ShieldCheck, ZoomIn } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -396,11 +396,16 @@ export default function VendorReview({ review, holdMessages }: { review: Review;
             {status === "approved" ? (
               <div className="space-y-2">
                 <p className="text-sm text-ash">Commission {vendor.commissionRate ?? "—"}% · {vendor.tier ?? "—"} tier</p>
-                <button type="button" className="btn btn-outline btn-block border-danger/50 text-danger" disabled={busy} onClick={() => setDialog("suspend")}>Freeze account</button>
               </div>
             ) : null}
             {status === "suspended" ? (
-              <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => decide({ action: "reinstate" }, "Freeze lifted. The seller is active again.")}>Lift freeze</button>
+              <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => decide({ action: "reinstate" }, "Freeze lifted. The seller is back where they were.")}>Lift freeze</button>
+            ) : null}
+            {isOfflineOnly(status) && vendor.slug ? (
+              <p className="mt-3 text-sm text-ash">Their Offline Store screen is open, with payment at the counter. Nothing of theirs is on the website.</p>
+            ) : null}
+            {isShopOpen(status) && (vendor.slug || status === "approved") ? (
+              <button type="button" className="btn btn-outline btn-block mt-3 border-danger/50 text-danger" disabled={busy} onClick={() => setDialog("suspend")}>Freeze account</button>
             ) : null}
             {status === "draft" || status === "rejected" ? <p className="text-sm text-ash">{status === "draft" ? "Not submitted yet." : "Declined. The seller can fix the details, re-upload documents and resubmit; it comes back to Needs action when they do."}</p> : null}
           </section>
@@ -417,7 +422,7 @@ export default function VendorReview({ review, holdMessages }: { review: Review;
 
       {/* ---------------------------------------------------------- dialogs */}
       <Modal open={dialog === "approve"} title="Approve seller" onClose={closeDialog}>
-        <p className="mb-4 text-sm text-ash">The seller can add products and receive orders straight away.</p>
+        <p className="mb-4 text-sm text-ash">The seller can send products for review to sell on the website, take payment on their screen and receive payouts.</p>
         <div className="space-y-4">
           <Field label="Commission (%)" error={fieldErrors.commissionRate}>
             <input data-autofocus type="number" min={0} max={50} step={0.5} className="field" value={commission} onChange={(e) => setCommission(Number(e.target.value))} />
@@ -461,7 +466,7 @@ export default function VendorReview({ review, holdMessages }: { review: Review;
 
       <Modal open={dialog === "reject" || dialog === "suspend"} title={dialog === "suspend" ? "Freeze seller account" : "Decline seller profile"} onClose={closeDialog}>
         <p className="mb-3 text-sm text-ash">
-          {dialog === "suspend" ? "Their products leave the shop at once and their dashboard locks, showing this message. They can reply here with documents; lift the freeze when it's resolved." : "The seller sees this reason, can sign in again, re-upload documents, correct details and resubmit. Selling stays locked until you approve."}
+          {dialog === "suspend" ? "Their products leave the website and their Offline Store screen at once and their dashboard locks, showing this message. They can reply here with documents; lift the freeze when it's resolved." : "The seller sees this reason, can sign in again, re-upload documents, correct details and resubmit. Their Offline Store screen closes until they resubmit; the website stays closed until you approve."}
         </p>
         <Field label={dialog === "suspend" ? "Message to the seller" : "Reason"} error={fieldErrors.reason}>
           <textarea data-autofocus className="field min-h-24 py-2" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />

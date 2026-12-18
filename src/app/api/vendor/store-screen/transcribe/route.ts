@@ -1,5 +1,5 @@
 import { ApiError, assertBodySize, guardMutation, ok, rateLimit, route } from "@/lib/server/http";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { speechProvider } from "@/lib/server/speech-to-text";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ const EXT: Record<string, string> = { webm: "webm", ogg: "ogg", mp4: "m4a", mpeg
  */
 export const POST = route(async (req: Request) => {
   guardMutation(req);
-  const vendor = await requireVendor(CAN_SELL, { whileLocked: true });
+  const vendor = await requireVendor(CAN_RUN_SHOP, { whileLocked: true });
   const provider = speechProvider();
   assertBodySize(req, MAX_BYTES + 16 * 1024);
   let form: FormData;

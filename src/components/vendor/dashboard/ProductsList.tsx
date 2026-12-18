@@ -6,13 +6,13 @@ import { Archive, ArchiveRestore, Copy, FileJson, FolderTree, Pencil, Plus, Sear
 import { api } from "@/lib/vendor/client";
 import { PRODUCT_STATUSES, type VendorProduct, type VendorProductStatus } from "@/lib/vendor/types";
 import { rupees } from "@/lib/format";
-import { EmptyState, PRODUCT_STATUS_META, Pill, ReadOnlyNotice, StatusBadge, Thumb, failureMessage, useFlash } from "./ui";
+import { EmptyState, Pill, ReadOnlyNotice, StatusBadge, Thumb, failureMessage, statusLabel, useFlash } from "./ui";
 
-type Props = { initial: VendorProduct[]; readOnly: boolean; initialStatus: VendorProductStatus | "all" };
+type Props = { initial: VendorProduct[]; readOnly: boolean; /** Not approved for the website yet: no review, shop screen only. */ offlineOnly: boolean; initialStatus: VendorProductStatus | "all" };
 
 const base = "/vendor/dashboard/products";
 
-export function ProductsList({ initial, readOnly, initialStatus }: Props) {
+export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: Props) {
   const [products, setProducts] = useState(initial);
   const [status, setStatus] = useState<VendorProductStatus | "all">(initialStatus);
   const [q, setQ] = useState("");
@@ -151,7 +151,7 @@ export function ProductsList({ initial, readOnly, initialStatus }: Props) {
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="rail -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0" role="group" aria-label="Filter by status">
-          {(["all", ...PRODUCT_STATUSES] as const).map((s) => {
+          {(["all", ...PRODUCT_STATUSES] as const).filter((s) => !offlineOnly || s === "all" || s === "draft" || s === "archived" || counts[s]).map((s) => {
             const on = status === s;
             return (
               <button
@@ -161,7 +161,7 @@ export function ProductsList({ initial, readOnly, initialStatus }: Props) {
                 aria-pressed={on}
                 className={`chip min-h-9 ${on ? "chip-active" : "hover:border-accent hover:text-accent"}`}
               >
-                {s === "all" ? "All" : PRODUCT_STATUS_META[s].label} · {counts[s] ?? 0}
+                {s === "all" ? "All" : statusLabel(s, offlineOnly)} · {counts[s] ?? 0}
               </button>
             );
           })}
@@ -178,7 +178,7 @@ export function ProductsList({ initial, readOnly, initialStatus }: Props) {
       {shown.length === 0 ? (
         products.length === 0 ? (
           <EmptyState title="No products yet">
-            Add your first product. It shows on your Offline Store screen as soon as you save it with stock; after a quick review by the Riderzpro team it also goes live on the Riderzpro website.
+            Add your first product. It shows on your Offline Store screen as soon as you save it with stock{offlineOnly ? "." : "; after a quick review by the Riderzpro team it also goes live on the Riderzpro website."}
             {!readOnly && (
               <div className="mt-4">
                 <Link href={`${base}/new`} className="btn btn-primary btn-sm">
@@ -223,7 +223,7 @@ export function ProductsList({ initial, readOnly, initialStatus }: Props) {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3"><StatusBadge product={p} /></td>
+                    <td className="px-3 py-3"><StatusBadge product={p} offlineOnly={offlineOnly} /></td>
                     <td className="px-3 py-3">{priceCell(p)}</td>
                     <td className="px-3 py-3 text-ash">{stockPill(p)}</td>
                     <td className="px-4 py-3"><div className="flex justify-end">{actions(p)}</div></td>
@@ -247,7 +247,7 @@ export function ProductsList({ initial, readOnly, initialStatus }: Props) {
                       {p.sku}
                       {p.brand ? ` · ${p.brand}` : ""}
                     </p>
-                    <div className="mt-1.5"><StatusBadge product={p} /></div>
+                    <div className="mt-1.5"><StatusBadge product={p} offlineOnly={offlineOnly} /></div>
                   </div>
                 </div>
                 {notes(p)}

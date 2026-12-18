@@ -3,7 +3,7 @@ import { sqlOne } from "@/lib/db/client";
 import { ApiError, clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
 import { isDevPassword } from "@/lib/dev-login";
 import { verifyPassword } from "@/lib/server/security";
-import { CAN_SELL, requireVendor, setStoreScreenLock } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor, setStoreScreenLock } from "@/lib/server/session";
 import { audit } from "@/lib/server/vendors";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export const POST = route(async (req: Request) => {
   const ip = clientIp(req);
 
   if (body.action === "lock") {
-    const vendor = await requireVendor(CAN_SELL, { whileLocked: true });
+    const vendor = await requireVendor(CAN_RUN_SHOP, { whileLocked: true });
     await setStoreScreenLock(true);
     await audit({ type: "vendor", id: vendor.id }, "store_screen.open", { vendorId: vendor.id, ip });
     return ok({ locked: true });

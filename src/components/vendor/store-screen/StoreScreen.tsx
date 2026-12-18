@@ -396,7 +396,7 @@ export function StoreScreen({
               <span className="hidden min-w-0 wide:block">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <h1 className="truncate font-display text-lg font-extrabold leading-tight tracking-tight text-chalk">{store.name}</h1>
-                  <BadgeCheck size={18} aria-label="Riderzpro verified seller" className="shrink-0 fill-verified text-on-verified" />
+                  {store.verified && <BadgeCheck size={18} aria-label="Riderzpro verified seller" className="shrink-0 fill-verified text-on-verified" />}
                 </span>
                 <span className="line-clamp-2 text-sm leading-snug text-dim tnum short:line-clamp-1" title={store.address ?? undefined}>{store.address ?? `${products.length} in stock`}</span>
               </span>

@@ -100,7 +100,8 @@ function ImagePicker({
   );
 }
 
-export default function SettingsForm({ initial }: { initial: VendorSettings }) {
+/** `kyc`: set (to where KYC carries on) before the store is approved; store profile, shipping and bank belong to KYC until then. */
+export default function SettingsForm({ initial, kyc }: { initial: VendorSettings; kyc: string | null }) {
   const router = useRouter();
   const canEdit = initial.canEdit;
   const e0 = initial.editable;
@@ -199,12 +200,13 @@ export default function SettingsForm({ initial }: { initial: VendorSettings }) {
 
   return (
     <div className="mt-6 space-y-5">
-      {lock ? (
+      {lock && !kyc ? (
         <p role="status" className="rounded-[2px] border border-gold/40 bg-gold/10 px-3 py-2 text-sm text-gold">
           Your store is suspended: your products are hidden from the website and the Offline Store, and settings are read-only. <Link href="/vendor/dashboard/support" className="underline">Contact support</Link> to resolve this.
         </p>
       ) : null}
 
+      {!kyc && <>
       <Card id="profile" title="Store profile" hint="Changes here go live straight away on your online store and Offline Store screen. No review needed.">
         <div className="space-y-5">
           <div className="grid gap-5 sm:grid-cols-2">
@@ -304,9 +306,17 @@ export default function SettingsForm({ initial }: { initial: VendorSettings }) {
         <Banner msg={pickupMsg} />
       </Card>
 
-      <Card id="identity" title="Store identity & tax" hint="These need verification, so only our team can change them.">
+      </>}
+
+      <Card id="identity" title={kyc ? "Your shop" : "Store identity & tax"} hint={kyc ? "The shop name can be changed in your KYC application." : "These need verification, so only our team can change them."}>
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-          {([
+          {(kyc ? ([
+            ["Store name", ro.storeName],
+            ["Offline Store screen", ro.slug ? offlineStoreHref(ro.slug) : null],
+            ["Business type", ro.businessType],
+            ["Login email", ro.email],
+            ["Login mobile", ro.mobile],
+          ] as const) : ([
             ["Store name", ro.storeName],
             ["Online store", ro.slug ? storeHref(ro.slug) : null],
             ["Offline Store screen", ro.slug ? offlineStoreHref(ro.slug) : null],
@@ -317,7 +327,7 @@ export default function SettingsForm({ initial }: { initial: VendorSettings }) {
             ["Business type", ro.businessType],
             ["Login email", ro.email],
             ["Login mobile", ro.mobile],
-          ] as const).map(([k, v]) => (
+          ] as const)).map(([k, v]) => (
             <div key={k} className="flex items-start gap-2">
               <Lock size={12} className="mt-1 shrink-0 text-dim" aria-hidden />
               <div className="min-w-0">
@@ -327,10 +337,14 @@ export default function SettingsForm({ initial }: { initial: VendorSettings }) {
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-xs text-ash">Need to change one? <Link href="/vendor/dashboard/support" className="text-accent hover:underline">Contact support</Link>.</p>
+        {kyc ? (
+          <p className="mt-4 text-xs text-ash">To sell on the Riderzpro website and add your bank account for payouts, <Link href={kyc} className="text-accent hover:underline">continue your KYC</Link>.</p>
+        ) : (
+          <p className="mt-4 text-xs text-ash">Need to change one? <Link href="/vendor/dashboard/support" className="text-accent hover:underline">Contact support</Link>.</p>
+        )}
       </Card>
 
-      <Card id="bank" title="Payout bank account" hint="Payouts go to this account. Changes are checked by our team before they apply.">
+      {!kyc && <Card id="bank" title="Payout bank account" hint="Payouts go to this account. Changes are checked by our team before they apply.">
         {initial.bank ? (
           <p className="text-sm">
             <span className="text-chalk">{initial.bank.holderName}</span> · <span className="font-mono">{initial.bank.maskedAccount}</span> · <span className="font-mono">{initial.bank.ifsc}</span>
@@ -375,7 +389,7 @@ export default function SettingsForm({ initial }: { initial: VendorSettings }) {
           <button type="button" className="btn btn-outline btn-sm mt-4" disabled={lock} onClick={() => setBankOpen(true)}>Request a bank change</button>
         )}
         <Banner msg={bankMsg} />
-      </Card>
+      </Card>}
 
       <Card id="password" title="Change password" hint="This signs you out on every other device.">
         <form onSubmit={changePw} className="grid gap-4 sm:grid-cols-2" noValidate>

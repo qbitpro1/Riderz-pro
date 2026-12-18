@@ -1,10 +1,10 @@
 # Vendor portal and Offline Store (V0.3)
 
-Approved sellers list their car and bike accessories through the seller login and use
-Riderzpro in two ways: they **sell online** (their approved products are on the main
-Riderzpro website, sold across India) and they can run the **Offline Store** screen in
-their own shop: a tablet or TV order screen (like a fast-food kiosk) where customers
-browse, build an order and show it at the counter. This document is the contract every part of the portal is built
+Sellers list their car and bike accessories through the seller login and use Riderzpro in
+two ways: from the day they register they can run the **Offline Store** screen in their own
+shop, a tablet or TV order screen (like a fast-food kiosk) where customers browse, order and
+pay at the counter, with no admin approval; and once their KYC is approved they also **sell
+online** (their approved products are on the main Riderzpro website, sold across India). This document is the contract every part of the portal is built
 against. Read it before changing anything under `src/app/vendor`,
 `src/app/store`, `src/app/sellers`, `src/lib/server/marketplace.ts`, `src/components/vendor/store-screen`, `src/app/admin/vendors*`, `src/app/api/vendor`,
 `src/app/api/admin` or `src/lib/server`.
@@ -24,7 +24,7 @@ browser and had demo passwords and OTPs; none of its plumbing is used here.
 | Validation | `src/lib/vendor/validators.ts` | zod schemas used by both the browser and the API; GSTIN checksum, PAN, IFSC, mobile, pincode. Client-safe. |
 | Security | `src/lib/server/security.ts` | ids, scrypt passwords, OTP codes, AES-256-GCM sealing (`VENDOR_DATA_KEY`). |
 | API conventions | `src/lib/server/http.ts` | `route()`, `ok()`, `ApiError`, `guardMutation()`, `readJson()`, `rateLimit()`, `adminActor()`. |
-| Vendor sessions | `src/lib/server/session.ts` | HttpOnly cookie `rzp_vendor`; `currentVendor()`, `requireVendor(allow)`, `vendorPage(allow, here)`, `CAN_EDIT_ONBOARDING`, `CAN_SELL`. |
+| Vendor sessions | `src/lib/server/session.ts` | HttpOnly cookie `rzp_vendor`; `currentVendor()`, `requireVendor(allow)`, `vendorPage(allow, here)`, `CAN_EDIT_ONBOARDING`, `CAN_RUN_SHOP` (own shop: products, screen), `CAN_SELL` (website), `CAN_SEE_DASHBOARD`, `CAN_SEE_PAYOUTS`. |
 | Vendor rows, audit, notifications | `src/lib/server/vendors.ts` | `toVendorSelf`, `vendorById`, `publicVendorBySlug`, `audit()`, `notifyVendor()`. |
 | Files | `src/lib/server/files.ts`, `/api/vendor/files`, `/api/files/[id]`, `/api/admin/files/[id]` | Stored in the database; type sniffed from bytes; documents never public. |
 | One-time codes | `src/lib/server/otp.ts` | Dev prints codes to the server console. Production has no provider yet (`otpDeliveryAvailable` is false) — contact details are verified by the admin team during KYC. |
@@ -51,11 +51,17 @@ browser and had demo passwords and OTPs; none of its plumbing is used here.
 4. **Vendor account moves:** `draft → submitted` (vendor, all six steps complete),
    `submitted → under_review` (admin opens it), `under_review|submitted → approved |
    changes_requested | rejected` (admin), `changes_requested → submitted` (vendor),
-   `approved → suspended` and `suspended → approved` (admin). Approval sets
-   `commission_rate`, `tier`, `approved_at`, `approved_by`.
-5. **Products, stock, pricing and orders** need `vendor.status === "approved"`
-   (`requireVendor(CAN_SELL)`). A suspended vendor can sign in but not change anything,
-   and their products leave the shop at once (the visibility gate checks the vendor).
+   `rejected → submitted` (vendor). An admin can freeze any open shop (`→ suspended`);
+   lifting the freeze returns it to the status it had (`status_before_suspension`), so it
+   never approves anyone. Approval sets `commission_rate`, `tier`, `approved_at`, `approved_by`.
+5. **Two gates.** The seller's own shop (products, stock, pricing, the screen, its orders) needs an
+   open shop: any status except `rejected` and `suspended` (`OPEN_SHOP_STATUSES`,
+   `requireVendor(CAN_RUN_SHOP)`), plus a shop name, which sign-up asks for. The website, payment on
+   the screen, payouts, shipping and bank changes need `approved` (`CAN_SELL`, `CAN_SEE_PAYOUTS`).
+   Before approval, products are saved but never sent for review, the dashboard shows "Offline Store
+   active. Finish KYC to sell online" and leaves out website orders, payouts and bank details, and
+   `payOptions` offers the counter only. A suspended vendor can sign in but not change anything, and
+   their products leave the website and the screen at once; a declined one is sent to the application.
 6. **Admin routes** live under `/api/admin/*` and admin pages under `/admin/*`; both are
    behind the admin team login (`src/lib/server/admin-auth.ts`): pages call `adminPage(perm, here)`,
    routes call `requireAdmin(perm)` and record the admin with `me.email`. `src/proxy.ts` only checks
@@ -81,13 +87,14 @@ browser and had demo passwords and OTPs; none of its plumbing is used here.
     them. Every public query goes through `LIVE_PRODUCT_WHERE` and exposes public fields only (never
     email, mobile, legal/tax ids, bank or address lines); pages `notFound()` unless the gate passes. The
     house catalogue itself never reads `vendor_products`. `/store/[slug]` is the Offline Store
-    screen: only the signed-in owner of an approved store can open it (others go to sign-in or their
+    screen: only the signed-in owner of an open shop (rule 5) can open it (others go to sign-in or their
     own screen), it is `noindex` and disallowed in `robots.txt`; `/sellers` stays allowed. Use
     `storeHref`, `vendorProductHref` (public) and `offlineStoreHref` (screen) from `src/lib/vendor/types.ts`.
 12. **Store screen lock.** Opening the screen locks that session (`vendor_sessions.kiosk_locked_at`,
     migration 003): vendor pages redirect back to the screen and vendor APIs answer 423 until the
     seller's password unlocks it (`POST /api/vendor/store-screen`, rate-limited, audited). The lock
-    is per session; another device or a fresh sign-in is not locked. The screen clears an idle
+    is per session; another device or a fresh sign-in is not locked. Declining or freezing a seller signs
+    out their locked sessions. The screen clears an idle
     order after 2 minutes plus a 20-second "Still there?" prompt.
 
 ## URLs
@@ -96,18 +103,18 @@ browser and had demo passwords and OTPs; none of its plumbing is used here.
 |---|---|---|
 | Public | `/vendor` | "Sell on Riderzpro" landing |
 | Public | `/vendor/auth` | Sign in / sign up / reset password |
-| Vendor | `/vendor/onboarding` | Six steps (draft, changes requested) |
+| Vendor | `/vendor/onboarding` | KYC, six steps (draft, changes requested, declined); needed to sell online |
 | Vendor | `/vendor/pending` | Review status, timeline, what happens next |
 | Public | `/sellers/[slug]` | Seller storefront (online marketplace) |
 | Public | `/sellers/[slug]/[product]` | Seller product page with add to cart |
-| Vendor | `/vendor/dashboard` | Overview, with the **Online store** and highlighted **Offline Store** boxes |
+| Vendor | `/vendor/dashboard` | Overview, with the **Online store** (once approved) and highlighted **Offline Store** boxes |
 | Vendor | `/store/[slug]` | Offline Store screen (owner only, locks the session) |
 | Vendor | `/vendor/dashboard/products` (`/new`, `/[id]`) | Catalogue, add / edit |
 | Vendor | `/vendor/dashboard/inventory`, `/pricing` | Stock, price |
 | Vendor | `/vendor/dashboard/orders` (`/[id]`) | Orders, packing slip / invoice |
 | Vendor | `/vendor/dashboard/payments` | Settlements, payouts |
 | Vendor | `/vendor/dashboard/settings`, `/notifications`, `/support` | Store profile, bank change, alerts, tickets |
-| Admin | `/admin/vendors` (`/[id]`) | KYC queue and decisions; demo store panel |
+| Admin | `/admin/vendors` (`/[id]`) | KYC queue and decisions; "Offline only" lists open shops not yet approved; demo store panel |
 | Admin | `/admin/vendor-products` | Product approval queue |
 | Admin | `/admin/orders`, `/admin/payouts`, `/admin/support` | Orders, payouts, seller tickets |
 
@@ -119,6 +126,15 @@ browser and had demo passwords and OTPs; none of its plumbing is used here.
 | `VENDOR_DATA_KEY` | production | 32 random bytes, base64 (`openssl rand -base64 32`). Seals bank/PAN. Losing it makes stored bank details unreadable. |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | production | Already required for `/admin`; now also protect `/api/admin`. |
 | `OTP_EMAIL_PROVIDER`, `OTP_SMS_PROVIDER` | later | Turn on code delivery once a provider is wired in `src/lib/server/otp.ts`. |
+
+## Status (18 Dec 2026)
+
+A shop opens the moment its seller registers: sign-up asks for the shop name, the Offline Store screen and
+products work straight away with payment at the counter, and no admin action is needed. Admin approval now
+only decides selling on the website (and what comes with it: payment on the screen, payouts, bank details).
+Rules 4, 5, 11 and 12 above are current; `LIVE_PRODUCT_WHERE` is unchanged, and
+`scripts/test-e2e-flows.mjs` proves an unapproved shop's products stay off the website. Sellers who signed up
+before this and never named their shop get their screen after the Store step of KYC.
 
 ## Status (17 Oct 2026)
 

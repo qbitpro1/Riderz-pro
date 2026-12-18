@@ -18,11 +18,16 @@ export const PRODUCT_STATUS_META: Record<VendorProductStatus, { label: string; c
 
 const pill = "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] whitespace-nowrap";
 
-export function StatusBadge({ product }: { product: Pick<VendorProduct, "status" | "pendingRevision"> }) {
+/** `offlineOnly`: before the shop can sell online nothing goes to review, so an unarchived product is simply saved. */
+export function statusLabel(status: VendorProductStatus, offlineOnly: boolean) {
+  return offlineOnly && status === "draft" ? "Saved" : PRODUCT_STATUS_META[status].label;
+}
+
+export function StatusBadge({ product, offlineOnly = false }: { product: Pick<VendorProduct, "status" | "pendingRevision">; offlineOnly?: boolean }) {
   const m = PRODUCT_STATUS_META[product.status];
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <span className={`${pill} ${m.cls}`}>{m.label}</span>
+      <span className={`${pill} ${m.cls}`}>{statusLabel(product.status, offlineOnly)}</span>
       {product.status === "live" && product.pendingRevision && (
         <span className={`${pill} border-gold/30 bg-gold/10 text-gold`}>Edit under review</span>
       )}

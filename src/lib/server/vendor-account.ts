@@ -8,7 +8,7 @@ import { hashPassword, newId, seal, verifyPassword } from "./security";
 import { endAllSessions, startSession } from "./session";
 import { audit, vendorById } from "./vendors";
 import { addressSchema, bankStepSchema, maskTail, mobileSchema, passwordSchema } from "@/lib/vendor/validators";
-import type { VendorSelf } from "@/lib/vendor/types";
+import { isOfflineOnly, type VendorSelf } from "@/lib/vendor/types";
 
 /**
  * Vendor-side account logic: settings, bank change requests,
@@ -114,7 +114,8 @@ export async function getSettings(vendor: VendorSelf): Promise<VendorSettings> {
       returnWindowDays: o.shipping?.returnWindowDays ?? 7,
       pickup: o.shipping?.pickup ?? { line1: "", line2: null, city: "", state: "", pincode: "" },
     },
-    bank: o.bank ? { holderName: o.bank.holderName, maskedAccount: maskTail(o.bank.accountLast4, 12), ifsc: o.bank.ifsc } : null,
+    // Payouts come with selling online, so bank details show once the store is approved.
+    bank: o.bank && !isOfflineOnly(vendor.status) ? { holderName: o.bank.holderName, maskedAccount: maskTail(o.bank.accountLast4, 12), ifsc: o.bank.ifsc } : null,
     pendingBankChange: pending ? { id: pending.id, summary: pending.summary, createdAt: iso(pending.created_at)! } : null,
   };
 }

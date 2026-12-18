@@ -73,10 +73,10 @@ function productsOf(data: unknown): unknown[] | null {
   return null;
 }
 
-export function CatalogueImport({ readOnly, storeName }: { readOnly: boolean; storeName: string | null }) {
+export function CatalogueImport({ readOnly, offlineOnly, storeName }: { readOnly: boolean; offlineOnly: boolean; storeName: string | null }) {
   const [json, setJson] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
-  const [submit, setSubmit] = useState(true);
+  const [submit, setSubmit] = useState(!offlineOnly);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Result[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -147,8 +147,13 @@ export function CatalogueImport({ readOnly, storeName }: { readOnly: boolean; st
               , <strong className="text-chalk">{storeName}</strong>
             </>
           ) : null}
-          , and shows on the website as <strong className="text-chalk">Store: {storeName ?? "your store"}</strong> once it is
-          approved.
+          {offlineOnly ? (
+            ", and shows on your Offline Store screen as soon as it is added, if it has stock."
+          ) : (
+            <>
+              , and shows on the website as <strong className="text-chalk">Store: {storeName ?? "your store"}</strong> once it is approved.
+            </>
+          )}
         </p>
       </div>
 
@@ -189,7 +194,7 @@ export function CatalogueImport({ readOnly, storeName }: { readOnly: boolean; st
             />
           </label>
 
-          <label className="flex items-start gap-2.5 text-sm text-ash">
+          <label className="flex items-start gap-2.5 text-sm text-ash" hidden={offlineOnly}>
             <input type="checkbox" className="mt-1" checked={submit} onChange={(e) => setSubmit(e.target.checked)} disabled={readOnly || busy} />
             <span>
               Send complete products for review now. Riderzpro checks them before they appear on the website; incomplete ones
@@ -235,8 +240,8 @@ export function CatalogueImport({ readOnly, storeName }: { readOnly: boolean; st
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-tint/10 p-4 text-sm">
             <p className="font-display text-base font-bold text-chalk">Result</p>
-            <Pill tone="ok">{summary.submitted} sent for review</Pill>
-            <Pill tone="mute">{summary.draft} saved as drafts</Pill>
+            {!offlineOnly && <Pill tone="ok">{summary.submitted} sent for review</Pill>}
+            <Pill tone={offlineOnly ? "ok" : "mute"}>{summary.draft} {offlineOnly ? "added" : "saved as drafts"}</Pill>
             {summary.failed > 0 && <Pill tone="bad">{summary.failed} not added</Pill>}
             <Link href="/vendor/dashboard/products" className="ml-auto text-accent underline underline-offset-4">
               See your products
@@ -253,7 +258,7 @@ export function CatalogueImport({ readOnly, storeName }: { readOnly: boolean; st
                   {r.message && <p className="mt-1 text-xs text-ash">{r.message}</p>}
                 </div>
                 {r.outcome === "submitted" && <Pill tone="ok">In review</Pill>}
-                {r.outcome === "draft" && <Pill tone="mute">Draft</Pill>}
+                {r.outcome === "draft" && <Pill tone={offlineOnly ? "ok" : "mute"}>{offlineOnly ? "Added" : "Draft"}</Pill>}
                 {r.outcome === "failed" && <Pill tone="bad">Not added</Pill>}
                 {r.productId && (
                   <Link href={`/vendor/dashboard/products/${r.productId}`} className="text-xs text-accent underline underline-offset-4">

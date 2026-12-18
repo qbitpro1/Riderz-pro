@@ -3,6 +3,7 @@ import "server-only";
 import { sql, transaction } from "@/lib/db/client";
 import { rupees } from "@/lib/format";
 import { COUNTER_HOLD_HOURS } from "./store-sales";
+import { OPEN_SHOP_WHERE } from "./store-screen";
 import { notifyVendor } from "./vendors";
 
 /**
@@ -108,14 +109,14 @@ export function summaryNotice(s: ShopDaySummary): { title: string; body: string 
 
 /**
  * The daily notice, from housekeeping: after 20:30 IST, once per seller per India day, only to
- * approved sellers whose screen had an order today. Returns how many were sent.
+ * open shops (approved or not) whose screen had an order today. Returns how many were sent.
  */
 export async function sendDailyShopSummaries(now = new Date()): Promise<number> {
   const d = indiaDay(now);
   if (d.minutes < SUMMARY_AFTER) return 0;
   const sellers = await sql<{ vendor_id: string }>(
     `SELECT DISTINCT vo.vendor_id FROM orders o JOIN vendor_orders vo ON vo.order_id = o.id JOIN vendors v ON v.id = vo.vendor_id
-      WHERE o.channel = 'store' AND o.created_at >= $1 AND o.created_at < $2 AND v.status = 'approved'
+      WHERE o.channel = 'store' AND o.created_at >= $1 AND o.created_at < $2 AND ${OPEN_SHOP_WHERE}
         AND NOT EXISTS (SELECT 1 FROM store_daily_summaries s WHERE s.vendor_id = vo.vendor_id AND s.day = $3)`,
     [d.start, d.end, d.day],
   );

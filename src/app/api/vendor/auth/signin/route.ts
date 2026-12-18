@@ -28,7 +28,7 @@ export const POST = route(async (req: Request) => {
     );
     if (!dev) throw new ApiError(404, "no_store", "No approved seller in this local database yet.");
     await startSession(dev.id, req.headers.get("user-agent"));
-    return ok({ next: vendorHome(dev.status) });
+    return ok({ next: vendorHome(dev) });
   }
 
   const row = asEmail.success
@@ -44,5 +44,5 @@ export const POST = route(async (req: Request) => {
   }
   await audit({ type: "vendor", id: row.id }, "vendor.signin", { vendorId: row.id, ip });
   await startSession(row.id, req.headers.get("user-agent"));
-  return ok({ next: vendorHome(row.status) });
+  return ok({ next: vendorHome(row) });
 });
