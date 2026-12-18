@@ -1,4 +1,5 @@
 import { sqlOne } from "@/lib/db/client";
+import { isDevLogin } from "@/lib/dev-login";
 import { ApiError, clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
 import { decoyHash, verifyPassword } from "@/lib/server/security";
 import { startSession } from "@/lib/server/session";
@@ -19,6 +20,16 @@ export const POST = route(async (req: Request) => {
   const asMobile = mobileSchema.safeParse(identifier);
   const key = asEmail.success ? asEmail.data : asMobile.success ? asMobile.data : identifier.toLowerCase();
   await rateLimit(`signin-id:${key}`, 8, 15 * 60);
+
+  // Development only (src/lib/dev-login.ts): the shared dev login opens the demo store.
+  if (isDevLogin(identifier, password)) {
+    const dev = await sqlOne<VendorRow>(
+      "SELECT * FROM vendors WHERE status = 'approved' ORDER BY (slug = 'indus-enterprises') DESC, approved_at LIMIT 1",
+    );
+    if (!dev) throw new ApiError(404, "no_store", "No approved seller in this local database yet.");
+    await startSession(dev.id, req.headers.get("user-agent"));
+    return ok({ next: vendorHome(dev.status) });
+  }
 
   const row = asEmail.success
     ? await sqlOne<VendorRow>("SELECT * FROM vendors WHERE lower(email) = $1", [asEmail.data])

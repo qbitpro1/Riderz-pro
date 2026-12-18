@@ -23,7 +23,7 @@ export default async function VendorAuthPage({ searchParams }: { searchParams: P
   const next = first(sp.next);
   return (
     <main className="shell pb-16 pt-28 md:pb-24 md:pt-36">
-      <VendorAuth initialMode={first(sp.mode) === "signup" ? "signup" : "signin"} next={next && next.startsWith("/vendor/") ? next : null} />
+      <VendorAuth initialMode={first(sp.mode) === "signup" ? "signup" : "signin"} next={next && (next.startsWith("/vendor/") || next.startsWith("/store/")) ? next : null} />
     </main>
   );
 }

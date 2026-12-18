@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { DevLoginHint } from "@/components/ui/DevLoginHint";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Boxes, Eye, EyeOff, Globe, Lock, ShieldCheck, Store } from "lucide-react";
 import { BUSINESS_TYPES, type BusinessType } from "@/lib/vendor/types";
@@ -25,8 +26,9 @@ function failureFields(err: unknown): FieldErrors {
 }
 const failureMessage = (err: unknown) => (err instanceof ApiFailure ? err.message : "Something went wrong. Please try again.");
 
-/** Only ever go to a page inside the seller portal. */
-const safeNext = (next: string | null) => (next && next.startsWith("/vendor/") && !next.startsWith("//") ? next : null);
+/** Back to where sign-in was asked for: a seller page or the seller's own Offline Store screen. */
+const safeNext = (next: string | null) =>
+  next && (next.startsWith("/vendor/") || next.startsWith("/store/")) && !next.startsWith("//") && !next.includes("\\") ? next : null;
 
 export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "signup"; next: string | null }) {
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -146,6 +148,7 @@ function SignIn({ next, onForgot }: { next: string | null; onForgot: () => void 
 
   return (
     <form ref={form} onSubmit={submit} noValidate className="space-y-4">
+      <DevLoginHint />
       {formError && <Notice tone="error">{formError}</Notice>}
       <TextField
         id="identifier"

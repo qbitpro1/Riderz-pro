@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiFailure } from "@/lib/vendor/client";
+import { DevLoginHint } from "@/components/ui/DevLoginHint";
 
 /** Only admin pages are allowed as the place to come back to. */
 const safeNext = (next: string | null) => (next && /^\/admin(\/|$|\?)/.test(next) && !next.startsWith("//") ? next : "/admin");
@@ -32,6 +33,7 @@ export function AdminSignInForm({ next }: { next: string | null }) {
 
   return (
     <form onSubmit={submit} noValidate className="card space-y-3 p-5" aria-label="Admin sign in">
+      <DevLoginHint />
       <div>
         <label className="label" htmlFor={`${uid}-e`}>Email</label>
         <input id={`${uid}-e`} className="field" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required />

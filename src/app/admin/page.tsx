@@ -33,6 +33,7 @@ import { riderCounts } from "@/lib/server/riders";
 import { adminPage } from "@/lib/server/admin-auth";
 import { can, ROLE_LABELS, type AdminPerm } from "@/lib/admin/roles";
 import { AdminSignOut } from "@/components/admin/team/AdminSignOut";
+import { LiveQueue } from "@/components/admin/LiveQueue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -127,6 +128,7 @@ export default async function AdminHub({ searchParams }: { searchParams: Promise
           </span>
           {me.source !== "dev" && <AdminSignOut />}
         </p>
+        {can(me.role, "sellers") && <LiveQueue />}
         {denied ? (
           <p role="alert" className="mt-4 rounded-sm border border-gold/40 p-3 text-sm text-gold">
             Your role ({ROLE_LABELS[me.role]}) doesn&apos;t include that page. Ask the owner if you need it.

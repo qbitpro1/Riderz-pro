@@ -8,6 +8,7 @@ import { DemoStorePanel } from "@/components/admin/vendors/DemoStorePanel";
 import { sqlOne } from "@/lib/db/client";
 import { DEMO_SLUG } from "@/lib/server/demo-store";
 import { adminPage } from "@/lib/server/admin-auth";
+import { LiveQueue } from "@/components/admin/LiveQueue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default async function VendorsAdminPage({ searchParams }: { searchParams:
       <div className="shell">
         <p className="eyebrow mb-3">Internal · not indexed</p>
         <h1 className="display-2">SELLER KYC QUEUE</h1>
+        <LiveQueue />
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ash">
           Review each application, check the documents, then approve, ask for changes or decline. Every decision is recorded and the seller is notified.
         </p>

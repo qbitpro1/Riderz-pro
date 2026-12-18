@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { sql, sqlOne, transaction, containsPattern } from "@/lib/db/client";
 import { ADMIN_ROLES, can, type AdminPerm, type AdminRole, type AdminSelf, type TeamInvite, type TeamMember } from "@/lib/admin/roles";
 import { ApiError, rateLimit } from "./http";
+import { DEV_LOGIN_EMAIL, isDevLogin } from "@/lib/dev-login";
 import { sendEmail } from "./messaging";
 import { siteUrl } from "./order-emails";
 import { decoyHash, hashPassword, newId, newToken, sha256, verifyPassword } from "./security";
@@ -35,6 +36,7 @@ export const ADMIN_COOKIE = "rzp_admin";
 const SESSION_HOURS = 12;
 const LINK_HOURS = 72;
 const ENV_ADMIN_ID = "adm_env_owner";
+const DEV_ADMIN_ID = "adm_dev_login";
 
 const env = (k: string) => process.env[k]?.trim() || "";
 const envLogin = () => (env("ADMIN_USER") && env("ADMIN_PASSWORD") ? { user: env("ADMIN_USER").toLowerCase(), password: process.env.ADMIN_PASSWORD as string } : null);
@@ -130,6 +132,21 @@ const WRONG = () => new ApiError(401, "wrong_login", "That email and password do
 export async function signInAdmin(email: string, password: string, ip: string): Promise<AdminSelf> {
   await rateLimit(`admin-signin:ip:${ip}`, 20, 15 * 60);
   await rateLimit(`admin-signin:email:${sha256(email)}`, 8, 15 * 60);
+
+  // Development only (src/lib/dev-login.ts): the shared dev login signs in as an owner.
+  if (isDevLogin(email, password)) {
+    const row = await sqlOne<{ id: string; email: string; name: string }>(
+      `INSERT INTO admin_users (id, email, name, role, source, created_by)
+       VALUES ($1, $2, 'Developer', 'owner', 'env', 'development login')
+       ON CONFLICT (id) DO UPDATE SET role = 'owner', status = 'active', updated_at = now()
+       RETURNING id, email, name`,
+      [DEV_ADMIN_ID, DEV_LOGIN_EMAIL],
+    );
+    if (!row) throw WRONG();
+    await startSession(row.id, ip);
+    await audit({ type: "admin", id: row.email }, "admin.sign_in", { ip, detail: { via: "development login" } });
+    return { id: row.id, email: row.email, name: row.name, role: "owner", source: "env" };
+  }
 
   // The owner's login from the hosting settings (first login, and the way back in).
   const owner = envLogin();

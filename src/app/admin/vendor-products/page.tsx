@@ -3,6 +3,7 @@ import Link from "next/link";
 import ProductQueue from "@/components/admin/vendor-products/ProductQueue";
 import { listVendorProducts, parseProductState, type ProductState } from "@/lib/server/admin-vendors";
 import { adminPage } from "@/lib/server/admin-auth";
+import { LiveQueue } from "@/components/admin/LiveQueue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default async function VendorProductsAdminPage({ searchParams }: { search
       <div className="shell">
         <p className="eyebrow mb-3">Internal · not indexed</p>
         <h1 className="display-2">PRODUCT APPROVALS</h1>
+        <LiveQueue />
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ash">
           New seller products and edits to live ones wait here. Nothing reaches the shop until it is approved.
         </p>

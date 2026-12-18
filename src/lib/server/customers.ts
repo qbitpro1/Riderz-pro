@@ -25,6 +25,7 @@ import type { OrderStatus } from "@/components/admin/orders/types";
 import type { VendorOrderStatus } from "@/lib/vendor/types";
 import { ApiError } from "./http";
 import { checkOtp } from "./otp";
+import { isDevLogin } from "@/lib/dev-login";
 import { newId, newToken, sha256 } from "./security";
 import { audit } from "./vendors";
 import { riderInfoForOrder } from "./riders";
@@ -152,7 +153,10 @@ export async function customerPage(here: string): Promise<CustomerSelf> {
  * new (the page then asks for a name).
  */
 export async function signInWithCode(id: Identifier, code: string, userAgent: string | null): Promise<{ created: boolean }> {
-  await checkOtp({ target: id.target, purpose: "customer_login", code });
+  // Development only: the shared dev login (src/lib/dev-login.ts) takes its password as the code.
+  if (!(id.channel === "email" && isDevLogin(id.target, code))) {
+    await checkOtp({ target: id.target, purpose: "customer_login", code });
+  }
 
   const { customerId, created } = await transaction(async (q) => {
     const column = id.channel === "mobile" ? "mobile" : "email";

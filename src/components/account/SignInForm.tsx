@@ -9,6 +9,7 @@ import { codeSchema, identifierSchema, profileSchema } from "@/lib/account/schem
 import { maskContact } from "@/lib/account/types";
 import { Notice, TextField } from "@/components/vendor/auth/fields";
 import { useAccount } from "./AccountContext";
+import { DevLoginHint } from "@/components/ui/DevLoginHint";
 
 const PERKS = [
   { icon: Package, title: "Your orders in one place", body: "See every order, what each seller has shipped and the courier tracking number." },
@@ -157,6 +158,7 @@ export function SignInForm({ next }: { next: string }) {
 
           {step.kind === "ask" && (
             <form onSubmit={send} noValidate className="space-y-4">
+              <DevLoginHint code />
               <div>
                 <h2 className="font-display text-xl font-extrabold tracking-tight text-chalk">Sign in or create an account</h2>
                 <p className="mt-1 text-sm text-ash">We&apos;ll send a 6-digit code. New here? The code creates your account.</p>
