@@ -7,7 +7,8 @@ import { fmtDate } from "@/components/vendor/orders/format";
 import { invoiceLines, sameState } from "@/components/vendor/orders/invoice";
 import { rupees } from "@/lib/format";
 import { vendorOrderDetail } from "@/lib/server/orders";
-import { vendorPage } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
+import { isOfflineOnly } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Packing slip & invoice", robots: { index: false, follow: false } };
@@ -27,19 +28,22 @@ const PRINT_CSS = `
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const vendor = await vendorPage(["approved", "suspended"], `/vendor/dashboard/orders/${id}/invoice`);
+  const vendor = await vendorPage(CAN_SEE_DASHBOARD, `/vendor/dashboard/orders/${id}/invoice`);
   const order = await vendorOrderDetail(vendor.id, id);
   if (!order) notFound();
 
   const tax = vendor.onboarding.tax;
   const pickup = vendor.onboarding.shipping?.pickup;
-  const gstExempt = tax?.gstExempt ?? true;
+  // Before KYC is approved the seller's tax details are missing or unchecked, so the paper is a plain
+  // order receipt: it must not call the seller GST-registered or GST-exempt.
+  const receipt = !tax || isOfflineOnly(vendor.status);
+  const gstExempt = receipt || tax.gstExempt;
   const intra = sameState(pickup?.state, order.state);
   const lines = invoiceLines(order.items, { gstExempt, intraState: intra });
   const sum = (k: "taxable" | "cgst" | "sgst" | "igst" | "amount") => lines.reduce((n, l) => n + l[k], 0);
   const invoiceNo = `${order.number}-${vendor.slug ?? "seller"}`;
   const invoiceDate = order.shippedAt ?? order.acceptedAt ?? order.createdAt;
-  const sellerName = tax?.tradeName || tax?.legalName || vendor.storeName || "Seller";
+  const sellerName = (!receipt && (tax.tradeName || tax.legalName)) || vendor.storeName || "Seller";
 
   return (
     <div className="space-y-6">
@@ -57,13 +61,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-tint/15 pb-4">
             <div>
               <h1 id="inv-h" className="font-display text-2xl font-extrabold uppercase">
-                {gstExempt ? "Bill of supply" : "Tax invoice"}
+                {receipt ? "Order receipt" : gstExempt ? "Bill of supply" : "Tax invoice"}
               </h1>
-              <p className="mt-1 text-xs text-ash">Sold through Riderzpro</p>
+              <p className="mt-1 text-xs text-ash">{order.store ? "Sold in the shop" : "Sold through Riderzpro"}</p>
             </div>
             <dl className="text-right text-xs">
-              <div><dt className="inline text-dim">Invoice no. </dt><dd className="inline font-bold tnum">{invoiceNo}</dd></div>
-              <div><dt className="inline text-dim">Invoice date </dt><dd className="inline tnum">{fmtDate(invoiceDate)}</dd></div>
+              <div><dt className="inline text-dim">{receipt ? "Receipt no. " : "Invoice no. "}</dt><dd className="inline font-bold tnum">{invoiceNo}</dd></div>
+              <div><dt className="inline text-dim">{receipt ? "Date " : "Invoice date "}</dt><dd className="inline tnum">{fmtDate(invoiceDate)}</dd></div>
               <div><dt className="inline text-dim">Order </dt><dd className="inline tnum">{order.number} · {fmtDate(order.createdAt)}</dd></div>
             </dl>
           </header>
@@ -72,7 +76,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <div>
               <h2 className="eyebrow mb-2">Sold by</h2>
               <p className="font-semibold">{sellerName}</p>
-              {tax?.legalName && tax.legalName !== sellerName && <p className="text-ash">{tax.legalName}</p>}
+              {!receipt && tax.legalName && tax.legalName !== sellerName && <p className="text-ash">{tax.legalName}</p>}
               {pickup && (
                 <p className="mt-1 text-ash">
                   {pickup.line1}
@@ -81,20 +85,24 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                   {pickup.city}, {pickup.state} {pickup.pincode}
                 </p>
               )}
-              <p className="mt-1 text-xs">
-                {gstExempt || !tax?.gstin ? "GST-exempt seller" : <>GSTIN <span className="font-bold tnum">{tax.gstin}</span></>}
-              </p>
+              {!receipt && (
+                <p className="mt-1 text-xs">
+                  {gstExempt || !tax.gstin ? "GST-exempt seller" : <>GSTIN <span className="font-bold tnum">{tax.gstin}</span></>}
+                </p>
+              )}
             </div>
             <div>
-              <h2 className="eyebrow mb-2">Billed and shipped to</h2>
+              <h2 className="eyebrow mb-2">{order.store ? "Billed to" : "Billed and shipped to"}</h2>
               <p className="font-semibold">{order.customerName}</p>
               <p className="mt-1 text-ash">
+                {order.store ? "Bought in the shop" : <>
                 {order.address}
                 <br />
                 {order.city}, {order.state} {order.pincode}
+                </>}
               </p>
               <p className="mt-1 text-xs tnum">+91 {order.customerPhone}</p>
-              <p className="mt-1 text-xs text-dim">Place of supply: {order.state}</p>
+              {!receipt && <p className="mt-1 text-xs text-dim">Place of supply: {order.state}</p>}
             </div>
           </div>
 
@@ -103,10 +111,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <thead>
                 <tr className="border-b border-tint/15 uppercase tracking-[0.08em] text-dim">
                   <th scope="col" className="py-2 pr-2 font-bold">Item</th>
-                  <th scope="col" className="px-2 py-2 font-bold">HSN</th>
+                  <th scope="col" className="px-2 py-2 font-bold" hidden={receipt}>HSN</th>
                   <th scope="col" className="px-2 py-2 text-right font-bold">Qty</th>
                   <th scope="col" className="px-2 py-2 text-right font-bold">Rate</th>
-                  <th scope="col" className="px-2 py-2 text-right font-bold">Taxable</th>
+                  <th scope="col" className="px-2 py-2 text-right font-bold" hidden={receipt}>Taxable</th>
                   {!gstExempt && (intra ? (
                     <>
                       <th scope="col" className="px-2 py-2 text-right font-bold">CGST</th>
@@ -125,10 +133,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                       {l.title}
                       {l.variant && <span className="block text-dim">{l.variant}</span>}
                     </td>
-                    <td className="px-2 py-2 tnum">{l.hsn ?? "—"}</td>
+                    <td className="px-2 py-2 tnum" hidden={receipt}>{l.hsn ?? "—"}</td>
                     <td className="px-2 py-2 text-right tnum">{l.qty}</td>
                     <td className="px-2 py-2 text-right tnum">{rupees(l.rate)}</td>
-                    <td className="px-2 py-2 text-right tnum">{rupees(l.taxable)}</td>
+                    <td className="px-2 py-2 text-right tnum" hidden={receipt}>{rupees(l.taxable)}</td>
                     {!gstExempt && (intra ? (
                       <>
                         <td className="px-2 py-2 text-right tnum">{rupees(l.cgst)} <span className="text-dim">({l.gstRate / 2}%)</span></td>
@@ -143,8 +151,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               </tbody>
               <tfoot>
                 <tr className="border-t border-tint/15 font-bold">
-                  <td className="py-2 pr-2" colSpan={4}>Total</td>
-                  <td className="px-2 py-2 text-right tnum">{rupees(sum("taxable"))}</td>
+                  <td className="py-2 pr-2" colSpan={receipt ? 3 : 4}>Total</td>
+                  <td className="px-2 py-2 text-right tnum" hidden={receipt}>{rupees(sum("taxable"))}</td>
                   {!gstExempt && (intra ? (
                     <>
                       <td className="px-2 py-2 text-right tnum">{rupees(sum("cgst"))}</td>
@@ -159,12 +167,17 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             </table>
           </div>
           <p className="text-xs text-dim">
-            Prices include GST. {gstExempt ? "The seller is not registered for GST, so no tax is charged." : "Shipping charged by Riderzpro is invoiced separately."} This is a computer-generated document.
+            {receipt
+              ? "This is a receipt for your order, not a tax invoice."
+              : gstExempt
+                ? "Prices include GST. The seller is not registered for GST, so no tax is charged."
+                : order.store ? "Prices include GST." : "Prices include GST. Shipping charged by Riderzpro is invoiced separately."}{" "}
+            This is a computer-generated document.
           </p>
         </section>
 
-        {/* ------------------------------------------- packing slip */}
-        <section aria-labelledby="slip-h" className="page-break space-y-4 border-t border-dashed border-tint/30 pt-6">
+        {/* ------------------------------------------- packing slip (not for a sale handed over in the shop) */}
+        {!order.store && <section aria-labelledby="slip-h" className="page-break space-y-4 border-t border-dashed border-tint/30 pt-6">
           <header className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 id="slip-h" className="font-display text-xl font-extrabold uppercase">Packing slip</h2>
@@ -218,7 +231,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             </tbody>
           </table>
           {order.notes && <p className="text-xs text-ash">Customer note: {order.notes}</p>}
-        </section>
+        </section>}
       </article>
     </div>
   );

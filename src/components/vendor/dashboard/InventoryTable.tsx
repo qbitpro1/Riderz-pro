@@ -5,11 +5,11 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import type { VendorProduct } from "@/lib/vendor/types";
-import { EmptyState, Pill, PRODUCT_STATUS_META, ReadOnlyNotice, Thumb, failureMessage, toInt, useFlash } from "./ui";
+import { EmptyState, Pill, ReadOnlyNotice, Thumb, failureMessage, statusLabel, toInt, useFlash } from "./ui";
 
 type Row = { p: VendorProduct; stock: string; low: string };
 
-export function InventoryTable({ initial, readOnly }: { initial: VendorProduct[]; readOnly: boolean }) {
+export function InventoryTable({ initial, readOnly, offlineOnly }: { initial: VendorProduct[]; readOnly: boolean; offlineOnly: boolean }) {
   const [rows, setRows] = useState<Row[]>(() => initial.map((p) => ({ p, stock: String(p.stock), low: String(p.lowStockAt) })));
   const [q, setQ] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
@@ -171,7 +171,7 @@ export function InventoryTable({ initial, readOnly }: { initial: VendorProduct[]
                             {r.p.title || "Untitled draft"}
                           </Link>
                           <p className="text-xs text-dim">
-                            {r.p.sku} · {PRODUCT_STATUS_META[r.p.status].label}
+                            {r.p.sku} · {statusLabel(r.p.status, offlineOnly)}
                           </p>
                           {rowErrors[r.p.id] && <p role="alert" className="text-xs text-danger">{rowErrors[r.p.id]}</p>}
                         </div>

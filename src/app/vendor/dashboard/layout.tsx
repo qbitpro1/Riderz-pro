@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { sqlOne } from "@/lib/db/client";
-import { vendorPage } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { AWAITING_PAYMENT_SQL } from "@/lib/server/orders";
 import { DashboardShell } from "@/components/vendor/dashboard/DashboardShell";
 import { holdMessagesForVendor } from "@/lib/server/vendor-hold";
+import { isOfflineOnly, kycHref } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const vendor = await vendorPage(["approved", "suspended"], "/vendor/dashboard");
+  const vendor = await vendorPage(CAN_SEE_DASHBOARD, "/vendor/dashboard");
 
   const frozen = vendor.status === "suspended";
   const [unread, fresh, hold] = await Promise.all([
@@ -32,7 +33,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       storeName={vendor.storeName ?? "Your store"}
       slug={vendor.slug}
       tier={vendor.tier}
-      status={vendor.status === "suspended" ? "suspended" : "approved"}
+      status={frozen ? "suspended" : isOfflineOnly(vendor.status) ? "offline" : "approved"}
+      kyc={isOfflineOnly(vendor.status) ? { href: kycHref(vendor.status), waiting: vendor.status === "submitted" || vendor.status === "under_review", changes: vendor.status === "changes_requested" } : null}
       unreadNotifications={Number(unread?.n ?? 0)}
       newOrders={Number(fresh?.n ?? 0)}
       holdMessages={hold}

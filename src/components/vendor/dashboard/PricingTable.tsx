@@ -7,11 +7,11 @@ import { api, ApiFailure } from "@/lib/vendor/client";
 import { DEFAULT_COMMISSION_RATE, settlementFor, type VendorProduct } from "@/lib/vendor/types";
 import { rupees } from "@/lib/format";
 import { csvCell } from "@/components/vendor/orders/format";
-import { EmptyState, PRODUCT_STATUS_META, ReadOnlyNotice, Thumb, failureMessage, toInt, useFlash } from "./ui";
+import { EmptyState, ReadOnlyNotice, Thumb, failureMessage, statusLabel, toInt, useFlash } from "./ui";
 
 type Row = { p: VendorProduct; mrp: string; price: string };
 
-export function PricingTable({ initial, readOnly, commissionRate }: { initial: VendorProduct[]; readOnly: boolean; commissionRate: number | null }) {
+export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }: { initial: VendorProduct[]; readOnly: boolean; offlineOnly: boolean; commissionRate: number | null }) {
   const [rows, setRows] = useState<Row[]>(() => initial.map((p) => ({ p, mrp: String(p.mrp), price: String(p.price) })));
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState(false);
@@ -115,7 +115,8 @@ export function PricingTable({ initial, readOnly, commissionRate }: { initial: V
       </div>
       {readOnly && <ReadOnlyNotice />}
       <p className="text-sm text-ash">
-        Prices are in rupees and include GST. “You receive” is the selling price minus your {rate}% commission and 18% GST on that commission.
+        Prices are in rupees and include GST.{" "}
+        {offlineOnly ? "Sales on your shop screen carry no commission." : <>“You receive” is the selling price minus your {rate}% commission and 18% GST on that commission.</>}
       </p>
 
       <div className="relative sm:w-72">
@@ -145,7 +146,7 @@ export function PricingTable({ initial, readOnly, commissionRate }: { initial: V
                   <th scope="col" className="px-3 py-3 font-bold">MRP (₹)</th>
                   <th scope="col" className="px-3 py-3 font-bold">Price (₹)</th>
                   <th scope="col" className="px-3 py-3 font-bold">Discount</th>
-                  <th scope="col" className="px-3 py-3 font-bold">You receive</th>
+                  {!offlineOnly && <th scope="col" className="px-3 py-3 font-bold">You receive</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-tint/10">
@@ -161,7 +162,7 @@ export function PricingTable({ initial, readOnly, commissionRate }: { initial: V
                               {r.p.title || "Untitled draft"}
                             </Link>
                             <p className="text-xs text-dim">
-                              {r.p.sku} · {PRODUCT_STATUS_META[r.p.status].label}
+                              {r.p.sku} · {statusLabel(r.p.status, offlineOnly)}
                             </p>
                             {rowErrors[r.p.id] && <p role="alert" className="text-xs text-danger">{rowErrors[r.p.id]}</p>}
                           </div>
@@ -170,7 +171,7 @@ export function PricingTable({ initial, readOnly, commissionRate }: { initial: V
                       <td className="px-3 py-3">{input(r, "mrp", "MRP")}</td>
                       <td className="px-3 py-3">{input(r, "price", "Selling price")}</td>
                       <td className="px-3 py-3 tnum text-ash">{discount === null ? "—" : `${discount}%`}</td>
-                      <td className="px-3 py-3 tnum">
+                      <td className="px-3 py-3 tnum" hidden={offlineOnly}>
                         {s ? (
                           <>
                             <span className="font-semibold text-chalk">{rupees(s.net)}</span>
@@ -214,7 +215,8 @@ export function PricingTable({ initial, readOnly, commissionRate }: { initial: V
                     </div>
                   </div>
                   <p className="mt-3 text-sm text-ash tnum">
-                    {discount === null ? "No discount" : `${discount}% off`} · You receive <strong className="text-chalk">{s ? rupees(s.net) : "—"}</strong>
+                    {discount === null ? "No discount" : `${discount}% off`}
+                    {!offlineOnly && <> · You receive <strong className="text-chalk">{s ? rupees(s.net) : "—"}</strong></>}
                   </p>
                   {rowErrors[r.p.id] && <p role="alert" className="mt-1 text-xs text-danger">{rowErrors[r.p.id]}</p>}
                 </li>

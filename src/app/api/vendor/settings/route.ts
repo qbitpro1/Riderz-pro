@@ -1,11 +1,11 @@
 import { ok, clientIp, guardMutation, readJson, route } from "@/lib/server/http";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, CAN_SELL, requireVendor } from "@/lib/server/session";
 import { getSettings, settingsPatchSchema, updateSettings } from "@/lib/server/vendor-account";
 
 export const dynamic = "force-dynamic";
 
 export const GET = route(async () => {
-  const vendor = await requireVendor(["approved", "suspended"]);
+  const vendor = await requireVendor(CAN_SEE_DASHBOARD);
   return ok({ settings: await getSettings(vendor) });
 });
 

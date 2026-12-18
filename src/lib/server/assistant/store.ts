@@ -65,7 +65,7 @@ export async function askStoreAssistant(
   const shown: string[] = [];
   const actions: StoreAction[] = [];
   const car = input.car && modelLabel(input.car) ? input.car : null;
-  const pays = payOptions(settings);
+  const pays = payOptions(settings, vendor);
   const offer = input.offerId ? await liveOffer(vendor.id, input.offerId) : null;
   let offeredPct = offer?.percent ?? 0;
 

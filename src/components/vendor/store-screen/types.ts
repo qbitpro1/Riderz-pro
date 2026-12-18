@@ -3,6 +3,8 @@
 export type ScreenStore = {
   name: string;
   slug: string;
+  /** KYC approved: only then may the screen say "Riderzpro verified seller". */
+  verified: boolean;
   /** Logo file id (use `fileHref`). */
   logo: string | null;
   city: string | null;

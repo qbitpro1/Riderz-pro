@@ -138,11 +138,11 @@ export function AttractScreen({
                     {/* The tick stays with the last word, so it never wraps onto a line of its own. */}
                     <span className="whitespace-nowrap">
                       {nameTail}
-                      <BadgeCheck size={20} aria-label="Riderzpro verified seller" className="ml-1.5 inline-block fill-verified align-[-2px] text-on-verified" />
+                      {store.verified && <BadgeCheck size={20} aria-label="Riderzpro verified seller" className="ml-1.5 inline-block fill-verified align-[-2px] text-on-verified" />}
                     </span>
                   </p>
                   <p className="text-sm font-medium leading-snug text-ash wide:text-base">
-                    {store.address ?? store.city ? `${store.address ?? store.city} · ` : ""}Riderzpro verified seller
+                    {[store.address ?? store.city, store.verified && "Riderzpro verified seller"].filter(Boolean).join(" · ")}
                   </p>
                 </div>
               </div>

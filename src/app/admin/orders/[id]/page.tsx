@@ -7,7 +7,7 @@ import { PAYMENT_STATUS_LABELS } from "@/lib/payments/types";
 import { fmtDateTime } from "@/components/vendor/orders/format";
 import { StatusBadge } from "@/components/vendor/orders/StatusBadge";
 import type { OrderItemView } from "@/components/vendor/orders/types";
-import { rupees } from "@/lib/format";
+import { cityLine, rupees } from "@/lib/format";
 import { adminOrderDetail } from "@/lib/server/orders";
 import { adminPaymentSummary } from "@/lib/server/payments";
 import { PaymentCard } from "@/components/admin/orders/PaymentCard";
@@ -95,7 +95,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
               <p className="mt-1 text-sm text-ash">
                 {order.address}
                 <br />
-                {order.city}, {order.state} {order.pincode}
+                {cityLine(order, true)}
               </p>
               <p className="mt-2 text-sm tnum">+91 {order.customerPhone}</p>
               {order.customerEmail && <p className="text-sm">{order.customerEmail}</p>}

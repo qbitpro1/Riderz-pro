@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import NotificationList from "@/components/vendor/notifications/NotificationList";
-import { vendorPage } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { listNotifications } from "@/lib/server/vendor-account";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Notifications", robots: { index: false } };
 
 export default async function NotificationsPage() {
-  const vendor = await vendorPage(["approved", "suspended"], "/vendor/dashboard/notifications");
+  const vendor = await vendorPage(CAN_SEE_DASHBOARD, "/vendor/dashboard/notifications");
   const { items } = await listNotifications(vendor.id);
   return (
     <>

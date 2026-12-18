@@ -50,6 +50,8 @@ type Props = {
   product: VendorProduct | null;
   commissionRate: number | null;
   readOnly: boolean;
+  /** Not approved for the website yet: saved for the shop screen only, with no review and no commission. */
+  offlineOnly: boolean;
   /** One-off message shown on arrival (e.g. after creating a draft). */
   notice?: string;
   /** New product only: the shop category to start with ("Add product" from a category). */
@@ -106,7 +108,7 @@ function Field({ name, label, hint, error, children, className }: { name: string
   );
 }
 
-export function ProductForm({ product: initialProduct, commissionRate, readOnly, notice, initialShopCategory = null }: Props) {
+export function ProductForm({ product: initialProduct, commissionRate, readOnly, offlineOnly, notice, initialShopCategory = null }: Props) {
   const router = useRouter();
   const [product, setProduct] = useState(initialProduct);
   const [f, setF] = useState<FormState>(() => initialState(initialProduct));
@@ -276,7 +278,9 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
             ? "Changes sent for review. Your live listing stays as it is until they are approved."
             : mode === "commercial"
               ? "Price and stock saved."
-              : "Draft saved.") + ` ${screenNotice(saved)}`,
+              : offlineOnly
+                ? "Saved."
+                : "Draft saved.") + ` ${screenNotice(saved)}`,
       );
     } catch (err) {
       if (err instanceof ApiFailure && Object.keys(err.fields).length) fail(fieldErrors(err.fields));
@@ -344,7 +348,7 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="display-3">{isNew ? "Add a product" : f.title || "Edit product"}</h1>
-          {product && <StatusBadge product={product} />}
+          {product && <StatusBadge product={product} offlineOnly={offlineOnly} />}
           {product && !readOnly && (
             <button type="button" onClick={removeProduct} disabled={busy !== null} className="btn btn-outline btn-sm ml-auto hover:!border-danger hover:!text-danger">
               <Trash2 size={15} aria-hidden /> Delete product
@@ -365,7 +369,10 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
           ) : (
             <span>
               <strong className="text-chalk">On your Offline Store screen:</strong> shows within seconds of saving, as long as stock is more than 0. No review needed for
-              your own shop. The Riderzpro website shows it (and later edits) after Riderzpro review.
+              your own shop.{" "}
+              {offlineOnly
+                ? "To sell it on the Riderzpro website too, finish KYC; once you're approved, submit it for review from here."
+                : "The Riderzpro website shows it (and later edits) after Riderzpro review."}
             </span>
           )}
         </p>
@@ -574,7 +581,7 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
             <p className="label !mb-1">Discount</p>
             <p className="font-display text-xl font-extrabold text-chalk tnum">{discount === null ? "—" : `${discount}% off MRP`}</p>
           </div>
-          <div>
+          <div hidden={offlineOnly}>
             <p className="label !mb-1">You receive per unit</p>
             <p className="font-display text-xl font-extrabold text-accent tnum">{payout ? rupees(payout.net) : "—"}</p>
             {payout && (
@@ -590,8 +597,8 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex items-center justify-end gap-2 border-t border-tint/10 bg-void/95 p-3 backdrop-blur lg:static lg:z-auto lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           {(isNew || editable) && (
             <>
-              {primaryBtn("Save draft", "draft", false)}
-              {primaryBtn("Submit for review", "submit")}
+              {primaryBtn(offlineOnly ? "Save product" : "Save draft", "draft", offlineOnly)}
+              {!offlineOnly && primaryBtn("Submit for review", "submit")}
             </>
           )}
           {status === "pending_review" && primaryBtn("Save price & stock", "commercial")}

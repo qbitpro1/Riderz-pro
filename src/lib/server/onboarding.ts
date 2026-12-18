@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
 import type { z } from "@/lib/zod";
 import { sql, sqlOne, transaction, type Query } from "@/lib/db/client";
 import type { OnboardingState } from "@/components/vendor/onboarding/types";
@@ -14,6 +15,7 @@ import {
   normaliseId,
   panFromGstin,
   requiredDocuments,
+  slugify,
   type bankStepSchema,
   type documentsStepSchema,
   type shippingStepSchema,
@@ -165,6 +167,21 @@ export async function checkStoreName(vendorId: string, name: string, slugBase: s
   const usedSet = new Set(used.map((u) => u.slug));
   const slug = candidates.find((c) => !usedSet.has(c) && !isReservedSlug(c)) ?? slugBase;
   return { available: !taken, slug };
+}
+
+/**
+ * The web address for a shop named at sign-up, from its name. A name with too few Latin letters or
+ * digits for an address (one written in Hindi, say) gets "shop-" and a few random characters; the
+ * seller can change either in the Store step of the application.
+ */
+export async function freeSlugForNewShop(vendorId: string, name: string): Promise<string> {
+  const base = slugify(name);
+  const random = (prefix: string) => `${prefix.slice(0, 41)}-${randomBytes(3).toString("hex")}`;
+  if (base.length < 3) return random("shop");
+  const { slug } = await checkStoreName(vendorId, name, base);
+  // checkStoreName falls back to the plain name when that and its numbered variants are all taken.
+  const used = isReservedSlug(slug) || (await sqlOne("SELECT 1 AS x FROM vendors WHERE slug = $1", [slug]));
+  return used ? random(base) : slug;
 }
 
 /* ------------------------------------------------------------- shipping */

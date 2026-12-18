@@ -22,6 +22,7 @@ const TABS: { id: VendorFilter; label: string }[] = [
   { id: "submitted", label: "Submitted" },
   { id: "under_review", label: "Under review" },
   { id: "changes_requested", label: "Changes requested" },
+  { id: "offline", label: "Offline only" },
   { id: "approved", label: "Approved" },
   { id: "suspended", label: "Frozen" },
   { id: "rejected", label: "Declined" },
@@ -47,6 +48,11 @@ export default async function VendorsAdminPage({ searchParams }: { searchParams:
         <LiveQueue />
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ash">
           Review each application, check the documents, then approve, ask for changes or decline. Every decision is recorded and the seller is notified.
+        </p>
+
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ash">
+          A shop&apos;s own Offline Store screen opens at sign-up, with payment at its counter. “Offline only” lists those open shops that aren&apos;t approved for
+          the website yet.
         </p>
 
         <nav aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
@@ -89,7 +95,11 @@ export default async function VendorsAdminPage({ searchParams }: { searchParams:
                     <span>{v.email}</span>
                     <span>{v.mobile}</span>
                     <span>{v.submittedAt ? `Submitted ${fmtDate(v.submittedAt)}` : `Joined ${fmtDate(v.createdAt, false)}`}</span>
-                    <span>{v.liveProducts} live product{v.liveProducts === 1 ? "" : "s"}</span>
+                    {v.screenProducts === null ? (
+                      <span>{v.liveProducts} live product{v.liveProducts === 1 ? "" : "s"}</span>
+                    ) : (
+                      <span className="text-chalk">Offline Store only · {v.screenProducts} product{v.screenProducts === 1 ? "" : "s"} on its screen</span>
+                    )}
                     <span className="inline-flex items-center gap-1">
                       {v.emailVerified ? <CheckCircle2 size={12} aria-hidden /> : <CircleAlert size={12} className="text-gold" aria-hidden />}
                       email {v.emailVerified ? "verified" : "unverified"}

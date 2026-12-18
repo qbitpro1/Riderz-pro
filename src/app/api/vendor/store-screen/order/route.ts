@@ -1,12 +1,12 @@
 import { ApiError, ok, route } from "@/lib/server/http";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { storeOrderStatus } from "@/lib/server/store-sales";
 
 export const dynamic = "force-dynamic";
 
 /** GET ?number=RZP-… → where one of this shop's screen orders stands (for the waiting screen). */
 export const GET = route(async (req: Request) => {
-  const vendor = await requireVendor(CAN_SELL, { whileLocked: true });
+  const vendor = await requireVendor(CAN_RUN_SHOP, { whileLocked: true });
   const number = new URL(req.url).searchParams.get("number") ?? "";
   if (!/^RZP-[A-Z0-9]{6}$/.test(number)) throw new ApiError(400, "invalid", "Unknown order.");
   const o = await storeOrderStatus(vendor.id, number);

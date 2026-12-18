@@ -34,6 +34,8 @@ export type VendorOrderListItem = {
   subtotal: number;
   courier: string | null;
   trackingNumber: string | null;
+  /** Ordered on this seller's Offline Store screen: handed over in the shop, never shipped. */
+  shopScreen: boolean;
 };
 
 /** What a seller needs to pack and ship one order. */

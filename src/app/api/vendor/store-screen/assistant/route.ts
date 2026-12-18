@@ -1,6 +1,6 @@
 import { z } from "@/lib/zod";
 import { ApiError, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { askStoreAssistant, fullSalesmanFor, type StoreAction } from "@/lib/server/assistant/store";
 import { askStoreLocal } from "@/lib/server/assistant/store-local";
 import { screenCategories, screenProducts, screenStore } from "@/lib/server/store-screen";
@@ -70,7 +70,7 @@ async function addSuggestions<T extends Answer>(
 
 export const POST = route(async (req: Request) => {
   guardMutation(req);
-  const vendor = await requireVendor(CAN_SELL, { whileLocked: true });
+  const vendor = await requireVendor(CAN_RUN_SHOP, { whileLocked: true });
   const settings = await storeSettings(vendor.id);
   if (!settings.aiEnabled) throw new ApiError(403, "assistant_off", "Salesman AI is switched off for this shop. Turn it on in Offline Store settings.");
   const body = await readJson(req, schema, 64 * 1024);
@@ -121,7 +121,7 @@ export const POST = route(async (req: Request) => {
       return ok({ reply: r.text, products: r.products, actions: r.actions, mode: "basic" });
     }
   }
-  const r0 = await askStoreLocal(products, { messages, cart: body.cart, car, storeName: screenStore(vendor).name, pay: payOptions(settings), bargain });
+  const r0 = await askStoreLocal(products, { messages, cart: body.cart, car, storeName: screenStore(vendor).name, pay: payOptions(settings, vendor), bargain });
   const r = await withSuggestions(r0, vendor.id, body.cart, car, last.content, products);
   await log("basic", r);
   return ok({ reply: r.text, products: r.products, actions: r.actions, mode: "basic" });

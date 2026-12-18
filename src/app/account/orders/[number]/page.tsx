@@ -7,7 +7,7 @@ import { customerOrderDetail, customerPage } from "@/lib/server/customers";
 import { customerOrderPayment } from "@/lib/server/payments";
 import { reviewTargets } from "@/lib/server/reviews";
 import { ReviewForm } from "@/components/account/ReviewForm";
-import { rupees } from "@/lib/format";
+import { cityLine, rupees } from "@/lib/format";
 import { ORDER_STATUS_TEXT, PART_STATUS_LABELS, PART_STEPS, fmtDay, type AccountOrderPart } from "@/lib/account/types";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 
@@ -73,7 +73,7 @@ export default async function OrderPage({ params }: Params) {
             <p className="mt-1 text-ash">
               {order.address}
               <br />
-              {order.city}, {order.state} {order.pincode}
+              {cityLine(order, true)}
             </p>
             <p className="mt-1 text-ash tnum">+91 {order.phone}</p>
             {order.notes && <p className="mt-2 text-xs text-dim">Note: {order.notes}</p>}

@@ -90,11 +90,13 @@ function ImageUpload({
 
 export function StepStore({ state, editable, onSaved, onUploaded, goBack, goNext }: StepProps) {
   const saved = state.vendor.onboarding.store;
+  // Until this step is saved, the shop keeps the name and address given at sign-up.
+  const current = { storeName: saved?.storeName ?? state.vendor.storeName, slug: saved?.slug ?? state.vendor.slug };
   const form = useRef<HTMLFormElement>(null);
   const focusInvalid = useFocusFirstInvalid(form);
-  const [storeName, setStoreName] = useState(saved?.storeName ?? "");
-  const [slug, setSlug] = useState(saved?.slug ?? "");
-  const [slugTouched, setSlugTouched] = useState(Boolean(saved?.slug));
+  const [storeName, setStoreName] = useState(current.storeName ?? "");
+  const [slug, setSlug] = useState(current.slug ?? "");
+  const [slugTouched, setSlugTouched] = useState(Boolean(current.slug));
   const [sellerType, setSellerType] = useState<SellerType | "">(saved?.sellerType ?? "");
   const [description, setDescription] = useState(saved?.description ?? "");
   const [departments, setDepartments] = useState<DepartmentSlug[]>(saved?.departments ?? []);
@@ -107,11 +109,11 @@ export function StepStore({ state, editable, onSaved, onUploaded, goBack, goNext
   // The last answer from the server, for the name it was about.
   const [checked, setChecked] = useState<(Availability & { name: string }) | null>(null);
   const name = storeName.trim();
-  const needsCheck = editable && name.length >= 3 && slugify(name).length >= 3 && !(saved?.storeName === name && saved.slug);
+  const needsCheck = editable && name.length >= 3 && slugify(name).length >= 3 && !(current.storeName === name && current.slug);
   const avail: Availability = !editable || name.length < 3 || slugify(name).length < 3
     ? { state: "idle" }
     : !needsCheck
-      ? { state: "free", slug: saved?.slug }
+      ? { state: "free", slug: current.slug ?? undefined }
       : checked?.name === name
         ? checked
         : { state: "checking" };

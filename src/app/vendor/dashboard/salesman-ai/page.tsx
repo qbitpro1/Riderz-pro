@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { vendorPage } from "@/lib/server/session";
+import { CAN_RUN_SHOP, vendorPage } from "@/lib/server/session";
 import { storeSettings } from "@/lib/server/store-sales";
 import { screenProducts, screenStore } from "@/lib/server/store-screen";
 import { fullSalesmanFor } from "@/lib/server/assistant/store";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Salesman AI", robots: { index: false } };
 
 export default async function SalesmanAiPage() {
-  const vendor = await vendorPage(["approved"], "/vendor/dashboard/salesman-ai");
+  const vendor = await vendorPage(CAN_RUN_SHOP, "/vendor/dashboard/salesman-ai");
   const [settings, products] = await Promise.all([storeSettings(vendor.id), screenProducts(vendor.id)]);
   const full = fullSalesmanFor(vendor.slug);
   return (

@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import { vendorPage } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { getProduct } from "@/lib/server/vendor-catalogue";
 import { ProductForm } from "@/components/vendor/dashboard/ProductForm";
-import { screenNotice } from "@/lib/vendor/types";
+import { isOfflineOnly, screenNotice } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export default async function EditProductPage({
   searchParams: Promise<{ created?: string; submitted?: string }>;
 }) {
   const { id } = await params;
-  const vendor = await vendorPage(["approved", "suspended"], `/vendor/dashboard/products/${id}`);
+  const vendor = await vendorPage(CAN_SEE_DASHBOARD, `/vendor/dashboard/products/${id}`);
   const product = await getProduct(vendor.id, id);
   if (!product) notFound();
   const sp = await searchParams;
@@ -28,7 +28,8 @@ export default async function EditProductPage({
       key={product.id}
       product={product}
       commissionRate={vendor.commissionRate}
-      readOnly={vendor.status !== "approved"}
+      readOnly={vendor.status === "suspended"}
+      offlineOnly={isOfflineOnly(vendor.status)}
       notice={notice}
     />
   );

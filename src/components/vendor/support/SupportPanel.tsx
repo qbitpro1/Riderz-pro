@@ -29,10 +29,30 @@ const FAQ: QA[] = [
   },
 ];
 
+/** Before approval: the shop screen works, and nothing about website orders or payouts applies yet. */
+const OFFLINE_FAQ: QA[] = [
+  {
+    q: "What can I do before my KYC is approved?",
+    a: "Your Offline Store is open: add products, show them on your shop screen and sell at your counter. Selling on the Riderzpro website, payment on the screen and payouts open once our team approves your KYC.",
+  },
+  {
+    q: "How long does approval take?",
+    a: "Applications are usually reviewed within 2 working days of submitting your KYC. You will get a notification as soon as a decision is made.",
+  },
+  {
+    q: "How do customers pay on my shop screen?",
+    a: "They order on the screen and pay you at the counter. Open the order under Orders, take the money and press “Paid and handed over”. There is no commission on these sales.",
+  },
+  {
+    q: "Why isn't my product on the screen?",
+    a: "It needs a price and stock above 0, and it can't be archived. It appears within seconds of saving.",
+  },
+];
+
 const STATUS: Record<VendorTicket["status"], string> = { open: "Waiting for us", answered: "Answered", closed: "Closed" };
 const date = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default function SupportPanel({ initialTickets }: { initialTickets: VendorTicket[] }) {
+export default function SupportPanel({ initialTickets, offlineOnly }: { initialTickets: VendorTicket[]; offlineOnly: boolean }) {
   const router = useRouter();
   const [tickets, setTickets] = useState(initialTickets);
   const [subject, setSubject] = useState("");
@@ -117,7 +137,7 @@ export default function SupportPanel({ initialTickets }: { initialTickets: Vendo
 
       <section aria-labelledby="faq">
         <h2 id="faq" className="mb-3 font-display text-base font-extrabold uppercase tracking-[0.04em]">Common questions</h2>
-        <Accordion items={FAQ} />
+        <Accordion items={offlineOnly ? OFFLINE_FAQ : FAQ} />
       </section>
     </div>
   );

@@ -1,6 +1,6 @@
 import { z } from "@/lib/zod";
 import { clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
-import { CAN_SELL, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { sendStoreReceipt } from "@/lib/server/store-receipts";
 import { emailSchema } from "@/lib/vendor/validators";
 
@@ -18,7 +18,7 @@ const schema = z.discriminatedUnion("channel", [
  */
 export const POST = route(async (req: Request) => {
   guardMutation(req);
-  const vendor = await requireVendor(CAN_SELL, { whileLocked: true });
+  const vendor = await requireVendor(CAN_RUN_SHOP, { whileLocked: true });
   await rateLimit(`store-receipt:${vendor.id}`, 30, 10 * 60);
   const body = await readJson(req, schema, 2 * 1024);
   await rateLimit(`store-receipt-order:${vendor.id}:${body.number}`, 4, 30 * 60);

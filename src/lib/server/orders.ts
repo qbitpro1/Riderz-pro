@@ -423,6 +423,7 @@ type ListRow = {
   city: string;
   state: string;
   pincode: string;
+  channel: string;
   item_count: number;
   first_title: string | null;
 };
@@ -430,7 +431,7 @@ type ListRow = {
 export async function listVendorOrders(vendorId: string, status?: VendorOrderStatus): Promise<VendorOrderListItem[]> {
   const rows = await sql<ListRow>(
     `SELECT vo.id, vo.status, vo.subtotal, vo.courier, vo.tracking_number, vo.created_at,
-            o.number, o.customer_name, o.city, o.state, o.pincode,
+            o.number, o.customer_name, o.city, o.state, o.pincode, o.channel,
             COALESCE((SELECT sum(i.qty) FROM order_items i WHERE i.vendor_order_id = vo.id), 0)::int AS item_count,
             (SELECT i.title FROM order_items i WHERE i.vendor_order_id = vo.id ORDER BY i.title LIMIT 1) AS first_title
        FROM vendor_orders vo JOIN orders o ON o.id = vo.order_id
@@ -452,6 +453,7 @@ export async function listVendorOrders(vendorId: string, status?: VendorOrderSta
     subtotal: r.subtotal,
     courier: r.courier,
     trackingNumber: r.tracking_number,
+    shopScreen: r.channel === "store",
   }));
 }
 
@@ -467,7 +469,6 @@ type DetailRow = ListRow & {
   delivered_at: Date | null;
   cancelled_at: Date | null;
   returned_at: Date | null;
-  channel: string;
   payment_method: string;
   payment_status: string;
 };
@@ -520,6 +521,7 @@ export async function vendorOrderDetail(vendorId: string, id: string): Promise<V
     deliveredAt: iso(r.delivered_at),
     cancelledAt: iso(r.cancelled_at),
     returnedAt: iso(r.returned_at),
+    shopScreen: r.channel === "store",
     store: r.channel === "store" ? { pay: r.payment_method === "online" ? "online" : "counter", paid: r.payment_status === "paid" } : null,
     rider: await sql<{ name: string; status: "offered" | "accepted" | "picked_up" }>(
       `SELECT r.name, j.status FROM rider_jobs j JOIN riders r ON r.id = j.rider_id

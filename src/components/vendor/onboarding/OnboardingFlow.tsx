@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, XCircle } from "lucide-react";
-import { ONBOARDING_STEPS, type VendorSelf } from "@/lib/vendor/types";
+import { ONBOARDING_STEPS, isShopOpen, type VendorSelf } from "@/lib/vendor/types";
 import { api } from "@/lib/vendor/client";
 import { SignOutButton } from "../auth/SignOutButton";
 import { StepAccount } from "./StepAccount";
@@ -100,7 +101,14 @@ export function OnboardingFlow({ initial }: { initial: OnboardingState }) {
           <p className="eyebrow mb-2">Seller application</p>
           <h1 className="display-2">{vendor.status === "changes_requested" || vendor.status === "rejected" ? "Update your application" : "Set up your store"}</h1>
         </div>
-        <SignOutButton label="Save & sign out" />
+        <div className="flex flex-wrap items-center gap-2">
+          {vendor.slug && isShopOpen(vendor.status) && (
+            <Link href="/vendor/dashboard" className="btn btn-outline btn-sm">
+              Back to my shop
+            </Link>
+          )}
+          <SignOutButton label="Save & sign out" />
+        </div>
       </div>
 
       {vendor.status === "rejected" && (
@@ -112,7 +120,7 @@ export function OnboardingFlow({ initial }: { initial: OnboardingState }) {
             {vendor.rejectionReason || "No reason was recorded. Please contact seller support."}
           </p>
           <p className="mt-3 text-xs text-ash">
-            Please review your details, re-upload the documents and resubmit. You can add products once your profile is approved.
+            Please review your details, re-upload the documents and resubmit. Your shop screen opens again when you resubmit; selling online opens once your profile is approved.
           </p>
         </div>
       )}
