@@ -6,6 +6,7 @@ import { ArrowLeft, FileJson, Upload } from "lucide-react";
 import { api } from "@/lib/vendor/client";
 import { DEPARTMENTS } from "@/lib/data/taxonomy";
 import { Pill, ReadOnlyNotice, failureMessage, useFlash } from "./ui";
+import { SheetImport } from "./SheetImport";
 
 type Result = {
   index: number;
@@ -73,7 +74,7 @@ function productsOf(data: unknown): unknown[] | null {
   return null;
 }
 
-export function CatalogueImport({ readOnly, offlineOnly, storeName }: { readOnly: boolean; offlineOnly: boolean; storeName: string | null }) {
+function JsonImport({ readOnly, offlineOnly }: { readOnly: boolean; offlineOnly: boolean }) {
   const [json, setJson] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [submit, setSubmit] = useState(!offlineOnly);
@@ -134,31 +135,6 @@ export function CatalogueImport({ readOnly, offlineOnly, storeName }: { readOnly
   return (
     <div className="space-y-6">
       {node}
-      <div>
-        <Link href="/vendor/dashboard/products" className="inline-flex items-center gap-1.5 text-sm text-ash hover:text-accent">
-          <ArrowLeft size={14} aria-hidden /> Products
-        </Link>
-        <p className="eyebrow mt-3">Catalogue</p>
-        <h1 className="display-3 mt-1">Upload products as JSON</h1>
-        <p className="mt-2 max-w-2xl text-sm text-ash">
-          Add many products at once. Every product in the file is listed under your store
-          {storeName ? (
-            <>
-              , <strong className="text-chalk">{storeName}</strong>
-            </>
-          ) : null}
-          {offlineOnly ? (
-            ", and shows on your Offline Store screen as soon as it is added, if it has stock."
-          ) : (
-            <>
-              , and shows on the website as <strong className="text-chalk">Store: {storeName ?? "your store"}</strong> once it is approved.
-            </>
-          )}
-        </p>
-      </div>
-
-      {readOnly && <ReadOnlyNotice />}
-
       <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <section className="card space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-3">
@@ -269,6 +245,68 @@ export function CatalogueImport({ readOnly, offlineOnly, storeName }: { readOnly
             ))}
           </ul>
         </section>
+      )}
+    </div>
+  );
+}
+
+type Props = { readOnly: boolean; offlineOnly: boolean; storeName: string | null };
+
+/** Seller → Products → Add in bulk: an Excel/CSV sheet (with a photos folder), or JSON for integrations. */
+export function CatalogueImport({ readOnly, offlineOnly, storeName }: Props) {
+  const [mode, setMode] = useState<"sheet" | "json">("sheet");
+  return (
+    <div className="space-y-6">
+        <div>
+          <Link href="/vendor/dashboard/products" className="inline-flex items-center gap-1.5 text-sm text-ash hover:text-accent">
+            <ArrowLeft size={14} aria-hidden /> Products
+          </Link>
+          <p className="eyebrow mt-3">Catalogue</p>
+          <h1 className="display-3 mt-1">Add products in bulk</h1>
+          <p className="mt-2 max-w-2xl text-sm text-ash">
+            Add many products at once. Every product in the file is listed under your store
+            {storeName ? (
+              <>
+                , <strong className="text-chalk">{storeName}</strong>
+              </>
+            ) : null}
+            {offlineOnly ? (
+              ", and shows on your Offline Store screen as soon as it is added, if it has stock."
+            ) : (
+              <>
+                , and shows on the website as <strong className="text-chalk">Store: {storeName ?? "your store"}</strong> once it is approved.
+              </>
+            )}
+          </p>
+        </div>
+
+
+      {readOnly && <ReadOnlyNotice />}
+
+      <div role="tablist" aria-label="Upload as" className="flex gap-2">
+        {(
+          [
+            ["sheet", "Excel or CSV sheet"],
+            ["json", "JSON"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={mode === key}
+            className={`btn btn-sm ${mode === key ? "btn-primary" : "btn-outline"}`}
+            onClick={() => setMode(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === "sheet" ? (
+        <SheetImport readOnly={readOnly} offlineOnly={offlineOnly} storeName={storeName} />
+      ) : (
+        <JsonImport readOnly={readOnly} offlineOnly={offlineOnly} />
       )}
     </div>
   );

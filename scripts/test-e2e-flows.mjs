@@ -675,6 +675,42 @@ await step("seller listing with options: colour and car pickers, each option its
   assert.deepEqual(checks.map((x) => x.state), ["ok", "short"], "Swift has 4; Grey asked for 5 of 4");
 });
 
+await step("seller: Excel/CSV sheet read for the preview; its rows, with options and car names, go to review", async () => {
+  const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "sheet.png", "image/png") });
+  const listing = `E2E Sheet Cover ${RUN}`;
+  const csv = [
+    "Title,SKU,Selling price (₹),MRP,Qty,Category,HSN,GST %,Description,Listing,Colour,Car model,Photos",
+    `"${listing}, Black, Creta",E2ES-A-${RUN},"₹1,499",1999,5,Car covers,6307,18,Sheet test,${listing},Black,Hyundai Creta,sheet.png`,
+    `${listing} Black Swift,E2ES-B-${RUN},1399,1999,2,Car covers,6307,18,Sheet test,${listing},Black,Maruti Swift,sheet.png`,
+    `Already mine,E2EV-A-${RUN},100,,1,,,,,,,,`,
+  ].join("\r\n");
+  const form = new FormData();
+  form.set("file", new Blob([csv], { type: "text/csv" }), "products.csv");
+  const read = await seller.expect(200, "POST", "/api/vendor/products/import/sheet", undefined, { form });
+  assert.equal(read.headers[2], "Selling price (₹)");
+  assert.equal(read.rows.length, 3);
+  assert.equal(read.rows[0].Title, `${listing}, Black, Creta`, "a quoted cell keeps its comma");
+  assert.deepEqual(read.existingSkus, [`E2EV-A-${RUN}`], "an SKU the seller already has is flagged for the preview");
+  const bad = new FormData();
+  bad.set("file", new Blob(["x"], { type: "application/pdf" }), "products.pdf");
+  assert.equal((await seller.call("POST", "/api/vendor/products/import/sheet", undefined, { form: bad })).status, 415, "only .xlsx or .csv");
+
+  // What the page sends for the two good rows: cells as text, the folder photo as an uploaded id.
+  const row = (r) => ({ title: r.Title, sku: r.SKU, price: "1499", mrp: r.MRP, stock: r.Qty, category: r.Category, hsn: r.HSN, gstRate: r["GST %"], description: r.Description, listing: r.Listing, colour: r.Colour, car: r["Car model"], images: [photo.file.id] });
+  const res = await seller.expect(201, "POST", "/api/vendor/products/import", { products: read.rows.slice(0, 2).map(row), submit: true });
+  assert.deepEqual(res.summary, { submitted: 2, draft: 0, failed: 0 }, JSON.stringify(res.results));
+  const mine = (await seller.expect(200, "GET", "/api/vendor/products")).products;
+  const [a, b] = res.results.map((x) => mine.find((p) => p.id === x.productId));
+  assert.deepEqual([a.variant.car, b.variant.car], ["creta", "swift"], "car names become catalogue models");
+  assert.deepEqual([a.fitment, b.fitment], [["creta"], ["swift"]], "each option fits its car");
+  assert.equal(a.variant.family, b.variant.family, "both rows are options of one listing");
+
+  // The same option again, from a later sheet, is refused for that row.
+  const again = await seller.expect(201, "POST", "/api/vendor/products/import", { products: [{ ...row(read.rows[0]), sku: `E2ES-C-${RUN}` }], submit: true });
+  assert.equal(again.summary.failed, 1, JSON.stringify(again.results));
+  assert.match(again.results[0].message, /already this option/);
+});
+
 await step("owner's \"Covers only\" switch: a seller's floor mats are Coming soon until the owner allows all products", async () => {
   const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "p3.png", "image/png") });
   const content = {

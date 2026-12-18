@@ -14,7 +14,8 @@ export const maxDuration = 300;
 export const POST = route(async (req: Request) => {
   guardMutation(req);
   const vendor = await requireVendor(CAN_RUN_SHOP);
-  await rateLimit(`product-import:${vendor.id}`, 20, 60 * 60);
+  // A sheet goes in parts of 50 products (SHEET_CHUNK): 500 rows are 10 requests.
+  await rateLimit(`product-import:${vendor.id}`, 40, 60 * 60);
   const body = await readJson(req, importRequestSchema, 2 * 1024 * 1024);
   if (!vendor.slug) throw new ApiError(409, "no_store", "Set your store name before adding products.");
   const { results } = await importCatalogue({ id: vendor.id, storeName: vendor.storeName }, body.products, body.submit && CAN_SELL.includes(vendor.status));
