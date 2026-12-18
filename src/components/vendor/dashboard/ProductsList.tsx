@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Archive, ArchiveRestore, Copy, FileJson, FolderTree, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FileSpreadsheet, FolderTree, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { api } from "@/lib/vendor/client";
 import { PRODUCT_STATUSES, type VendorProduct, type VendorProductStatus } from "@/lib/vendor/types";
 import { rupees } from "@/lib/format";
@@ -128,7 +128,7 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
           {readOnly ? (
             <>
               <span className="btn btn-outline pointer-events-none opacity-40" aria-disabled>
-                <FileJson size={16} aria-hidden /> Upload JSON
+                <FileSpreadsheet size={16} aria-hidden /> Bulk upload
               </span>
               <span className="btn btn-primary pointer-events-none opacity-40" aria-disabled>
                 <Plus size={16} aria-hidden /> Add product
@@ -137,7 +137,7 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
           ) : (
             <>
               <Link href={`${base}/import`} className="btn btn-outline">
-                <FileJson size={16} aria-hidden /> Upload JSON
+                <FileSpreadsheet size={16} aria-hidden /> Bulk upload
               </Link>
               <Link href={`${base}/new`} className="btn btn-primary">
                 <Plus size={16} aria-hidden /> Add product
