@@ -1256,4 +1256,17 @@ ALTER TABLE files ADD CONSTRAINT files_kind_check
 CREATE INDEX catalog_products_code_idx ON catalog_products (brand, lower(detail->>'code'));
 `,
   },
+  {
+    // Switches the owner changes from the admin area without a deploy (src/lib/server/site-settings.ts).
+    // A missing row means the built-in default.
+    id: "025_site_settings",
+    sql: `
+CREATE TABLE site_settings (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by text
+);
+`,
+  },
 ];

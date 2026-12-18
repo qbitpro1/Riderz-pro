@@ -4,6 +4,8 @@ import ProductQueue from "@/components/admin/vendor-products/ProductQueue";
 import { listVendorProducts, parseProductState, type ProductState } from "@/lib/server/admin-vendors";
 import { adminPage } from "@/lib/server/admin-auth";
 import { LiveQueue } from "@/components/admin/LiveQueue";
+import { CoversOnlySwitch } from "@/components/admin/vendor-products/CoversOnlySwitch";
+import { sellerCoversOnlySetting } from "@/lib/server/site-settings";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -20,11 +22,11 @@ const TABS: { id: ProductState; label: string; count?: "pending" | "revisions" |
 ];
 
 export default async function VendorProductsAdminPage({ searchParams }: { searchParams: Promise<{ state?: string; q?: string }> }) {
-  await adminPage("sellers", "/admin/vendor-products");
+  const me = await adminPage("sellers", "/admin/vendor-products");
   const sp = await searchParams;
   const state = parseProductState(sp.state);
   const q = (sp.q ?? "").slice(0, 80);
-  const { items, counts } = await listVendorProducts(state, q);
+  const [{ items, counts }, setting] = await Promise.all([listVendorProducts(state, q), sellerCoversOnlySetting()]);
 
   return (
     <section className="section pt-24 md:pt-32">
@@ -35,6 +37,8 @@ export default async function VendorProductsAdminPage({ searchParams }: { search
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ash">
           New seller products and edits to live ones wait here. Nothing reaches the shop until it is approved.
         </p>
+
+        <CoversOnlySwitch {...setting} canChange={me.role === "owner"} />
 
         <nav aria-label="Filter products" className="mt-6 flex flex-wrap gap-2">
           {TABS.map((t) => (

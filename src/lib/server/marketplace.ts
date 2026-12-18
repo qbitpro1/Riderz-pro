@@ -4,7 +4,7 @@ import { DatabaseNotConfigured, sql } from "@/lib/db/client";
 import { DEPARTMENT_BY_SLUG, type DepartmentSlug } from "@/lib/data/taxonomy";
 import { tierFor, type ShopItem } from "@/lib/catalog/types";
 import { normalizeBrand } from "@/lib/catalog/brand-normalize";
-import { onSaleNow } from "@/lib/catalog/on-sale";
+import { sellerOnSaleNow } from "@/lib/catalog/on-sale";
 import {
   fileHref,
   storeHref,
@@ -14,6 +14,7 @@ import {
   type VendorOnboarding,
 } from "@/lib/vendor/types";
 import { LIVE_PRODUCT_WHERE, type VendorProductRow } from "./vendor-products";
+import { sellerCoversOnly } from "./site-settings";
 
 /**
  * THE MARKETPLACE READ SIDE
@@ -143,7 +144,7 @@ function toPublicStore(r: {
   };
 }
 
-function toPublicProduct(r: VendorProductRow): PublicVendorProduct {
+function toPublicProduct(r: VendorProductRow, coversOnly: boolean): PublicVendorProduct {
   return {
     id: r.id,
     slug: r.slug,
@@ -158,7 +159,7 @@ function toPublicProduct(r: VendorProductRow): PublicVendorProduct {
     price: r.price,
     stock: r.stock,
     // 0 stock shows "Out of stock", not Coming soon.
-    comingSoon: r.stock > 0 && !onSaleNow({ department: r.department, group: r.group_slug, title: r.title }),
+    comingSoon: r.stock > 0 && !sellerOnSaleNow(coversOnly, { department: r.department, group: r.group_slug, title: r.title }),
     warrantyMonths: r.warranty_months,
     summary: r.summary,
     highlights: r.highlights ?? [],
@@ -171,11 +172,11 @@ function toPublicProduct(r: VendorProductRow): PublicVendorProduct {
 }
 
 /** The shop item for one live product. `buyable` means "has stock"; out-of-stock items stay listed. */
-function toShopItem(r: JoinedRow): ShopItem | null {
+function toShopItem(r: JoinedRow, coversOnly: boolean): ShopItem | null {
   if (!r.v_slug || !r.v_store_name) return null;
   const inStock = r.stock > 0;
   // 0 stock shows "Out of stock", not Coming soon.
-  const held = inStock && !onSaleNow({ department: r.department, group: r.group_slug, title: r.title });
+  const held = inStock && !sellerOnSaleNow(coversOnly, { department: r.department, group: r.group_slug, title: r.title });
   const href = vendorProductHref(r.v_slug, r.slug);
   const sub = groupName(r.department, r.group_slug);
   const first = r.images?.[0];
@@ -238,7 +239,8 @@ export async function liveVendorItems(opts: { department?: DepartmentSlug; vendo
        WHERE ${where} ORDER BY p.approved_at DESC NULLS LAST, p.created_at DESC LIMIT 500`,
       params,
     );
-    return rows.map(toShopItem).filter((i): i is NonNullable<typeof i> => i !== null);
+    const coversOnly = await sellerCoversOnly();
+    return rows.map((r) => toShopItem(r, coversOnly)).filter((i): i is NonNullable<typeof i> => i !== null);
   });
 }
 
@@ -260,7 +262,7 @@ export async function liveVendorProduct(vendorSlug: string, productSlug: string)
       approved_at: r.v_approved_at,
       onboarding: r.v_onboarding,
     });
-    return seller ? { product: toPublicProduct(r), seller } : null;
+    return seller ? { product: toPublicProduct(r, await sellerCoversOnly()), seller } : null;
   });
 }
 

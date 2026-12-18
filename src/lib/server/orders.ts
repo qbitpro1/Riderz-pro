@@ -13,7 +13,8 @@ import { ApiError } from "./http";
 import { invalidateCatalog, restoreHouseStock, takeHouseStock } from "./catalog";
 import { newId, sha256 } from "./security";
 import { LIVE_PRODUCT_WHERE } from "./vendor-products";
-import { onSaleNow } from "@/lib/catalog/on-sale";
+import { sellerOnSaleNow } from "@/lib/catalog/on-sale";
+import { sellerCoversOnly } from "./site-settings";
 import { audit, notifyVendor, type Actor } from "./vendors";
 import { applyCoupon, recordRedemption } from "./coupons";
 import { onOrderConfirmedMessages } from "./order-emails";
@@ -127,10 +128,11 @@ export async function priceCart(lines: PlaceOrderInput["lines"]) {
         WHERE p.slug = ANY($1) AND ${LIVE_PRODUCT_WHERE}`,
       [vendorWanted.map((w) => w.slug)],
     );
+    const coversOnly = await sellerCoversOnly();
     for (const w of vendorWanted) {
       const p = rows.find((r) => r.slug === w.slug);
       if (!p) throw new ApiError(409, "unavailable_item", "An item in your cart is no longer available.");
-      if (!onSaleNow({ department: p.department, group: p.group_slug, title: p.title })) {
+      if (!sellerOnSaleNow(coversOnly, { department: p.department, group: p.group_slug, title: p.title })) {
         throw new ApiError(409, "unavailable_item", `${p.title} is coming soon and can't be ordered yet.`);
       }
       if (p.stock < w.qty) {
@@ -171,6 +173,7 @@ export async function checkCartLines(lines: { id: string; qty: number }[]): Prom
         [vendorSlugs],
       )
     : [];
+  const coversOnly = vendorSlugs.length ? await sellerCoversOnly() : true;
 
   const byStock = (id: string, stock: number | null, qty: number): CartLineCheck =>
     stock === null || stock >= qty ? { id, state: "ok" } : stock <= 0 ? { id, state: "sold_out" } : { id, state: "short", left: stock };
@@ -180,7 +183,7 @@ export async function checkCartLines(lines: { id: string; qty: number }[]): Prom
       if (isVendorLineSlug(id)) {
         const p = vendorRows.find((r) => r.slug === id.slice(VENDOR_LINE_PREFIX.length));
         if (!p) return { id, state: "gone" };
-        if (!onSaleNow({ department: p.department, group: p.group_slug, title: p.title })) return { id, state: "coming_soon" };
+        if (!sellerOnSaleNow(coversOnly, { department: p.department, group: p.group_slug, title: p.title })) return { id, state: "coming_soon" };
         return byStock(id, p.stock, qty);
       }
       const buyable = await checkBuyable(id);

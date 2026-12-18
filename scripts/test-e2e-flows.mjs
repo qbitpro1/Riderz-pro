@@ -477,6 +477,43 @@ await step("seller products: hidden until approved; edits to a live product wait
   assert.ok((await cust.call("GET", url)).text.includes("PRO MAX"), "approved edit is live");
 });
 
+await step("owner's \"Covers only\" switch: a seller's floor mats are Coming soon until the owner allows all products", async () => {
+  const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "p3.png", "image/png") });
+  const content = {
+    title: `E2E Floor Mats ${RUN}`, brand: "E2E Brand", department: "interior", groupSlug: "floor-mats", partType: "aftermarket",
+    hsn: "5703", gstRate: 18, warrantyMonths: 6, summary: "Test mats", highlights: [], specs: [], fitment: ["universal"], images: [photo.file.id],
+  };
+  const p = (await seller.expect(201, "POST", "/api/vendor/products", { content, commercial: { sku: `E2EMAT-${RUN}`, mrp: 1500, price: 1299, stock: 3, lowStockAt: 1 }, submit: true })).product;
+  await admin.expect(200, "POST", `/api/admin/vendor-products/${p.id}/decision`, { action: "approve" });
+  const url = `/sellers/e2e-store-${RUN}/${p.slug}`;
+  const line = { id: `vendor:${p.slug}`, qty: 1 };
+  const check = async () => (await cust.expect(200, "POST", "/api/cart/check", { lines: [line] })).lines[0].state;
+  // Its own shopper (own address for the per-visitor order limit), so the later steps keep theirs.
+  const shopper = client("covers-only-shopper");
+  const order = () => shopper.call("POST", "/api/orders", { customer: { name: "Test Customer", mobile: mobile(31), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" }, lines: [{ ...line, install: false }], paymentMethod: "online" });
+  const setSwitch = (coversOnly) => admin.expect(200, "PUT", "/api/admin/settings/seller-covers-only", { coversOnly });
+  try {
+    await setSwitch(true);
+    assert.ok((await cust.call("GET", url)).text.includes("Coming soon"), "covers only: the page says Coming soon");
+    assert.equal(await check(), "coming_soon", "covers only: the cart marks it");
+    if (ctx.online) {
+      const refused = await order();
+      assert.equal(refused.status, 409, `covers only: can't be ordered (${refused.text.slice(0, 120)})`);
+    }
+
+    await setSwitch(false);
+    await sleep(1100); // the switch is read again at most once a second
+    assert.ok((await cust.call("GET", url)).text.includes("In stock"), "all products: the page says In stock");
+    assert.equal(await check(), "ok", "all products: the cart is happy");
+    if (ctx.online) assert.equal((await order()).status, 201, "all products: it can be ordered");
+    assert.ok((await admin.expect(200, "GET", "/admin/vendor-products")).includes("All products"), "admin page shows the switch");
+  } finally {
+    await setSwitch(true);
+    await sleep(1100);
+  }
+  assert.equal(await check(), "coming_soon", "switched back: Coming soon again");
+});
+
 await step("customer: order for the seller's product paid online and saved to the account", async () => {
   const addr = (await cust.expect(200, "GET", "/api/account/addresses")).addresses[0];
   const r = await placePaid(cust, {
