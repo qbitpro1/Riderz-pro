@@ -79,7 +79,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "dispatch",
         heading: "Dispatch times",
         body: [
-          "In-stock items ordered before 2 PM on a working day are dispatched the same day. Everything else leaves within 48 hours.",
+          "Every in-stock order is dispatched within 24 hours of being placed, whether it is a Riderzpro product or a seller's. You get the courier and tracking number in My orders as soon as it ships.",
           "Made-to-order items — seat covers, painted spoilers, custom audio enclosures — carry the lead time shown on the product page. They follow the made-to-order terms on the Returns page.",
         ],
       },

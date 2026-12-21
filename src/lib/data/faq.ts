@@ -72,7 +72,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "How long does delivery take?",
-        a: "In-stock items ordered before 2 PM on a working day are dispatched the same day; everything else leaves within 48 hours. Delivery is 2–3 working days to metro cities, 3–6 to tier 2 and 3 cities and 6–10 to the north-east, Jammu & Kashmir, Ladakh and island territories. Oversized freight typically takes 5–9 working days.",
+        a: "Every in-stock order is dispatched within 24 hours. Delivery is 2–3 working days to metro cities, 3–6 to tier 2 and 3 cities and 6–10 to the north-east, Jammu & Kashmir, Ladakh and island territories. Oversized freight typically takes 5–9 working days.",
         href: "/support/shipping#delivery-times",
         hrefLabel: "Delivery estimates",
       },

@@ -1,3 +1,4 @@
+import { DISPATCH_PROMISE } from "@/lib/store/shipping";
 import { withoutHiddenStudio } from "@/lib/data/studio";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -190,8 +191,9 @@ export default async function HomePage() {
       {/* 2 — TRUST STRIP --------------------------------------------------- */}
       <section className="bg-carbon py-6 md:py-8" aria-label="Why shop with us">
         <div className="shell">
-          <ul className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
             {[
+              DISPATCH_PROMISE,
               "Fitment-checked for your car",
               `Free shipping over ${rupees(FREE_SHIPPING_OVER)}`,
               "Installation available",

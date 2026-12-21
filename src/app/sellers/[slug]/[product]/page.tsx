@@ -1,3 +1,4 @@
+import { DISPATCH_PROMISE } from "@/lib/store/shipping";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -144,6 +145,7 @@ export default async function VendorProductPage({ params }: { params: Params }) 
                 <span className={inStock ? "font-semibold" : "text-ash"}>{p.comingSoon ? "Coming soon" : inStock ? "In stock" : "Out of stock"}</span>
                 {lowStock && <span className="text-xs text-gold">{lowStock}</span>}
               </p>
+              {inStock && <p className="mt-1 text-xs text-ash">{DISPATCH_PROMISE} of your order</p>}
 
               <ListingOptions current={p.slug} options={options} />
 

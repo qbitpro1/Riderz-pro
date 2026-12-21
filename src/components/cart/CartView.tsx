@@ -7,7 +7,7 @@ import { useCart } from "./CartContext";
 import { useAccount } from "@/components/account/AccountContext";
 import { rupees } from "@/lib/format";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
-import { FREE_SHIPPING_OVER, shippingFor } from "@/lib/store/shipping";
+import { DISPATCH_PROMISE, FREE_SHIPPING_OVER, shippingFor } from "@/lib/store/shipping";
 import { CartThumb } from "./CartThumb";
 import { CheckoutButton } from "./CheckoutButton";
 import { CheckoutForm, type PlacedOrder } from "./CheckoutForm";
@@ -214,6 +214,7 @@ export function CartView() {
           <Row label={`Subtotal (${count} item${count === 1 ? "" : "s"})`} value={rupees(subtotal)} />
           {installTotal > 0 && <Row label="Installation" value={rupees(installTotal)} />}
           <Row label="Shipping" value={shipping === 0 ? "Free" : rupees(shipping)} />
+          <p className="text-[11px] text-ash">{DISPATCH_PROMISE}, with tracking in My orders.</p>
           {discount > 0 && <Row label={`Coupon ${coupon?.code}`} value={`−${rupees(discount)}`} />}
         </dl>
         <div className="mt-4 flex items-baseline justify-between border-t border-tint/8 pt-4">

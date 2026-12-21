@@ -8,7 +8,7 @@ import { Stars } from "@/components/ui/Section";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 import { rupees } from "@/lib/format";
-import { FREE_SHIPPING_OVER } from "@/lib/store/shipping";
+import { DISPATCH_PROMISE, FREE_SHIPPING_OVER } from "@/lib/store/shipping";
 import { cartLineId, productHref, type ProductDetail } from "@/lib/store/types";
 
 /** Stock is only called out when the source's own number is this low. */
@@ -275,6 +275,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
 
       {/* Trust row, from facts only */}
       <ul className="mt-4 grid gap-2 text-xs text-ash">
+        {canBuy && <TrustItem icon="arrow" text={`${DISPATCH_PROMISE} of your order`} />}
         <TrustItem icon="check" text={`Free shipping on orders over ${rupees(FREE_SHIPPING_OVER)}`} />
         {detail.delivery && <TrustItem icon="arrow" label="Delivery" text={detail.delivery} />}
         {detail.warranty && detail.warranty !== "—" && <TrustItem icon="shield" label="Warranty" text={detail.warranty} />}
