@@ -300,16 +300,19 @@ await step("payments: Razorpay config endpoint answers (enabled only with keys)"
 
 await step("seller: sign-up names the shop, creates a draft account and signs in", async () => {
   const account = {
-    storeName: `E2E Store ${RUN}`, fullName: "Test Seller", businessType: "Proprietorship", email: sellerEmail, mobile: sellerMobile, password: "testpass12345", acceptTerms: true,
+    storeName: `E2E Store ${RUN}`, fullName: "Test Seller", businessType: "Proprietorship", city: "Hyderabad", email: sellerEmail, mobile: sellerMobile, password: "testpass12345", acceptTerms: true,
   };
   const unnamed = await seller.call("POST", "/api/vendor/auth/signup", { ...account, storeName: "" });
   assert.equal(unnamed.status, 400, "a shop name is needed");
+  const noCity = await seller.call("POST", "/api/vendor/auth/signup", { ...account, city: "" });
+  assert.equal(noCity.status, 400, "the city is needed");
   const signup = await seller.expect(201, "POST", "/api/vendor/auth/signup", account);
   assert.equal(signup.next, "/vendor/dashboard", "straight to the shop's dashboard");
   const me = await seller.expect(200, "GET", "/api/vendor/me");
   ctx.vendorId = me.vendor.id;
   assert.equal(me.vendor.status, "draft");
   assert.equal(me.vendor.slug, `e2e-store-${RUN}`, "the shop has its address");
+  assert.equal(me.vendor.city, "Hyderabad", "the city is saved");
   const taken = await client("name-thief").call("POST", "/api/vendor/auth/signup", { ...account, storeName: `e2e store ${RUN}`, email: `other${RUN}@example.test`, mobile: mobile(6) });
   assert.equal(taken.status, 409, "one shop per name");
   assert.ok(taken.json.fields?.storeName, "the message is on the shop name");
@@ -326,7 +329,7 @@ const buy = (pay, qty = 1) => ({ lines: [{ id: ctx.shopProduct.id, qty }], custo
 
 await step("offline shop: registers, adds a product and sees it on its screen with no admin action", async () => {
   const signup = await shop.expect(201, "POST", "/api/vendor/auth/signup", {
-    storeName: `Walk In Cars ${RUN}`, fullName: "Shop Owner", businessType: "Proprietorship", email: shopEmail, mobile: mobile(4), password: "testpass12345", acceptTerms: true,
+    storeName: `Walk In Cars ${RUN}`, fullName: "Shop Owner", businessType: "Proprietorship", city: "Bengaluru", email: shopEmail, mobile: mobile(4), password: "testpass12345", acceptTerms: true,
   });
   assert.equal(signup.next, "/vendor/dashboard");
   ctx.shopId = (await shop.expect(200, "GET", "/api/vendor/me")).vendor.id;
@@ -345,6 +348,7 @@ await step("offline shop: registers, adds a product and sees it on its screen wi
   assert.equal(again.status, "draft", "nor by an edit");
   const bulk = await shop.expect(201, "POST", "/api/vendor/products/import", { products: [{ title: `Walk In Bulk Cover ${RUN}`, sku: `WALKB-${RUN}`, price: 500, mrp: 600, stock: 3, department: "covers-guards", group: "exterior", hsn: "8708", gstRate: 18, summary: "Bulk", images: [photo.file.id] }] });
   assert.deepEqual(bulk.summary, { submitted: 0, draft: 1, failed: 0 }, "nor by a bulk upload");
+  assert.equal((await shop.call("POST", "/api/vendor/products/submit", {})).status, 403, "nor by submit-all");
 
   const signin = await tablet.expect(200, "POST", "/api/vendor/auth/signin", shopLogin);
   assert.equal(signin.next, "/vendor/dashboard");
@@ -590,6 +594,24 @@ await step("seller: product created, submitted, approved by admin, live", async 
   // The same pages that must never show an unapproved shop's products do show this one.
   await sleep(1100);
   assert.deepEqual(await onWebsite(p.product.slug), WEBSITE_PAGES, "an approved seller's live product is on every page checked");
+});
+
+await step("seller: submit-all sends complete drafts for review and lists what the others need", async () => {
+  const photo = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", PNG, "sa.png", "image/png") });
+  const good = (await seller.expect(201, "POST", "/api/vendor/products", {
+    content: { title: `E2E Submit All ${RUN}`, brand: "E2E Brand", department: "covers-guards", groupSlug: "exterior", partType: "aftermarket", hsn: "8708", gstRate: 18, warrantyMonths: 6, summary: "Bulk submit", highlights: [], specs: [], fitment: ["universal"], images: [photo.file.id] },
+    commercial: { sku: `E2ESA-${RUN}`, mrp: 1000, price: 900, stock: 2, lowStockAt: 0 },
+  })).product;
+  const half = (await seller.expect(201, "POST", "/api/vendor/products", { content: { title: `E2E Half Done ${RUN}` }, commercial: { sku: `E2ESB-${RUN}`, mrp: 100, price: 100, stock: 1, lowStockAt: 0 } })).product;
+  const r = await seller.expect(200, "POST", "/api/vendor/products/submit", { ids: [good.id, half.id, ctx.product.id] });
+  assert.deepEqual(r.submitted.map((p) => p.id), [good.id]);
+  assert.equal(r.submitted[0].status, "pending_review");
+  const why = Object.fromEntries(r.skipped.map((x) => [x.id, x.reason]));
+  assert.match(why[half.id], /^Needs: /, "the incomplete draft says what it needs");
+  assert.equal(why[ctx.product.id], "Already live.");
+  await admin.expect(200, "POST", `/api/admin/vendor-products/${good.id}/decision`, { action: "reject", note: "Test only." });
+  await seller.expect(200, "DELETE", `/api/vendor/products/${good.id}`);
+  await seller.expect(200, "DELETE", `/api/vendor/products/${half.id}`);
 });
 
 await step("seller: bulk JSON catalogue goes to review; admin approves one, declines one; customers see only the approved", async () => {

@@ -1,7 +1,11 @@
 # Deploying riderzpro.com (runbook)
 
-Written 18 Oct 2026. Owner of the steps: Hema (`docs/team/Hema_work.md`), with the inputs from the
-other team files. Do it on **staging first**, then production.
+Written 18 Oct 2026, updated 21 Dec 2026 for the AWS server. Do it on **staging first**, then
+production.
+
+**Where it runs today:** AWS in Mumbai (ap-south-1). One EC2 Ubuntu server with an Elastic IP runs
+the app with pm2 (process `riderzpro`, folder `/home/ubuntu/riderzpro`, branch `main`) behind nginx,
+and the database is Postgres on RDS. Port 3000 is closed to the internet; nginx is the only way in.
 
 ## 1. What the app needs
 
@@ -28,11 +32,16 @@ other team files. Do it on **staging first**, then production.
 | `RESEND_API_KEY`, `OTP_EMAIL_FROM`, `ORDERS_EMAIL_FROM` (the sending domain verified in Resend, with its DKIM/SPF records added at GoDaddy) | for email codes and order emails | Amrutha |
 | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `MSG91_TEMPLATE_*` incl. `MSG91_TEMPLATE_STORE_RECEIPT` (or `TWILIO_*`) | for SMS | Amrutha |
 | `ANTHROPIC_API_KEY` | optional: Salesman AI Full mode; Ask AI and Basic mode need no key | Owner (`Owner_work.md`) |
-| `SALESMAN_FULL_AI_SHOPS` | optional: shop slugs that get Full mode (pilot: `indus-enterprises`); empty = all | Owner |
+| `SALESMAN_FULL_AI_SHOPS` | optional: shop slugs that get Full mode (pilot: `indus-enterprises`), `*` = all; empty = none (paid mode is opt-in) | Owner |
 | `WEB_ASSISTANT_ENGINE` | optional: `claude` to answer Ask AI with Claude (needs the key) | Owner |
 | `NEXT_PUBLIC_MAP_TILES_URL`, `ROUTING_BASE_URL` | optional (free defaults) | Viswanath |
 | `SPEECH_TO_TEXT_PROVIDER`, `SARVAM_API_KEY` | optional: mic on shop screens whose browser has no speech recognition (see `.env.example`) | Owner |
 | `CSP_MODE` | optional: `report-only` (default), `enforce` after the week of checking, `off`; build time (section 11) | Sathwik |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional: "Continue with Google" on customer sign-in. A Web OAuth client whose redirect URI is `https://riderzpro.com/api/auth/google/callback` | Owner |
+| `ALERT_EMAIL` | strongly: who is emailed about server errors (one email, then a summary every 15 minutes at most). Needs Resend | Owner |
+| `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | **yes** before opening: shown on the Privacy and Terms pages with the company details from `INVOICE_*`; build time | Owner |
+| `GEO_CONTACT_EMAIL` | yes: the contact OpenStreetMap's map services ask for | Owner |
+| `NEXT_PUBLIC_STUDIO_SERVICES_LIVE` | `true` only once the studio takes PPF, audio and interiors bookings; until then those pages are left out of menus, search and the sitemap; build time | Owner |
 
 `NEXT_PUBLIC_*` values are built into the site: after changing one, run `npm run build` again, a
 restart alone isn't enough.
@@ -101,25 +110,35 @@ else the last `x-forwarded-for` entry. On a host that is not Vercel, make sure i
 - Watch the host's logs for `[error]` lines (one per server error, without personal data) and for
   `[config]` warnings after each deploy.
 
-## 6. Redeploying the live server (stage)
+## 6. Redeploying the live server (main)
 
-riderzpro.com runs from the `stage` branch on our Ubuntu server behind nginx (it was called
-`old-deploy` until 19 Nov 2026; a server still on `old-deploy` switches once with
-`git fetch origin && git checkout -B stage origin/stage`). Fill in the real
-folder and process name here the first time you run this: `/path/to/riderzpro` and `riderzpro` are
-placeholders, and use whichever of pm2 or systemd the server already uses.
+The server runs the `main` branch. Changes go into `stage` first (pull requests), are tested there,
+and `main` is moved up to `stage` when they are ready.
+
+The quick way is the script on the server, which keeps the previous build and puts it back by itself
+if the new one doesn't start:
+
+```bash
+ssh ubuntu@<server address>
+pg_dump "$DATABASE_URL" -Fc -f ~/db-backups/before-$(date +%F).dump   # snapshot first
+~/deploy-main.sh          # fetches main, builds, restarts, checks /api/health; rolls back on failure
+tail -1 ~/deploy-main.log # RESULT ok <commit> or RESULT rolled-back
+```
+
+The script doesn't run `npm ci`: when `package-lock.json` changed, run `npm ci --include=dev` in the
+app folder first. By hand, step by step:
 
 Settings live in a `.env` file in the app folder (`chmod 600`, never committed).
 
 ```bash
-cd /path/to/riderzpro
+cd /home/ubuntu/riderzpro
 
 # Note what is running, for a rollback
 git rev-parse --short HEAD | tee ~/riderzpro-last-deploy
 
 git fetch origin
-git checkout stage
-git pull --ff-only origin stage
+git checkout main
+git pull --ff-only origin main
 
 # The build needs the dev packages, even if the shell has NODE_ENV=production
 npm ci --include=dev

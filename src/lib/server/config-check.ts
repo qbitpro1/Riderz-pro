@@ -16,7 +16,7 @@ const env = (k: string) => process.env[k]?.trim() || "";
 export type ConfigReport = {
   problems: string[];
   warnings: string[];
-  features: { payments: boolean; paymentWebhook: boolean; email: boolean; sms: boolean; assistant: boolean; speechToText: boolean; cron: boolean };
+  features: { payments: boolean; paymentWebhook: boolean; email: boolean; sms: boolean; assistant: boolean; speechToText: boolean; cron: boolean; googleSignIn: boolean; errorAlerts: boolean };
 };
 
 export function checkConfig(): ConfigReport {
@@ -38,6 +38,8 @@ export function checkConfig(): ConfigReport {
 
   const features = {
     payments: Boolean(env("RAZORPAY_KEY_ID") && env("RAZORPAY_KEY_SECRET")),
+    googleSignIn: Boolean(env("GOOGLE_CLIENT_ID") && env("GOOGLE_CLIENT_SECRET")),
+    errorAlerts: Boolean(env("ALERT_EMAIL")),
     paymentWebhook: Boolean(env("RAZORPAY_WEBHOOK_SECRET")),
     email: Boolean(env("RESEND_API_KEY") && (env("OTP_EMAIL_FROM") || env("RESEND_FROM"))),
     sms: Boolean((env("MSG91_AUTH_KEY") && env("MSG91_OTP_TEMPLATE_ID")) || (env("TWILIO_ACCOUNT_SID") && env("TWILIO_AUTH_TOKEN") && env("TWILIO_FROM"))),
@@ -69,6 +71,8 @@ export function checkConfig(): ConfigReport {
   const missingInvoice = ["INVOICE_LEGAL_NAME", "INVOICE_GSTIN", "INVOICE_ADDRESS"].filter((k) => !env(k));
   if (missingInvoice.length) warnings.push(`${missingInvoice.join(", ")} not set: GST invoices print placeholder seller details. Set the registered company name, its GSTIN and registered office before taking orders.`);
   else if (gstinProblem(env("INVOICE_GSTIN").toUpperCase())) warnings.push(`INVOICE_GSTIN looks wrong: ${gstinProblem(env("INVOICE_GSTIN").toUpperCase())}`);
+  if (!env("ALERT_EMAIL")) warnings.push("ALERT_EMAIL not set: nobody is emailed when the server hits errors.");
+  if (!env("GRIEVANCE_OFFICER_NAME")) warnings.push("GRIEVANCE_OFFICER_NAME not set: the Privacy and Terms pages name no Grievance Officer. Set it and rebuild before opening to customers.");
   if (!features.cron) warnings.push("CRON_SECRET not set: schedule /api/cron/housekeeping hourly (see docs/DEPLOY.md); until then it only runs when the site is busy.");
   return { problems, warnings, features };
 }

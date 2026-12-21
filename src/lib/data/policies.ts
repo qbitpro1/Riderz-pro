@@ -20,6 +20,52 @@ export type Policy = {
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
+const env = (k: string) => (process.env[k] ?? "").trim();
+
+/**
+ * Who runs the website, as the Consumer Protection (E-Commerce) Rules, 2020 ask us to show. Read from
+ * the same server settings as the invoice (INVOICE_LEGAL_NAME, INVOICE_GSTIN, INVOICE_ADDRESS) and
+ * GRIEVANCE_OFFICER_NAME / _EMAIL / _PHONE, at build time, so the pages change with a rebuild and no
+ * code change. Lines whose setting is empty are left out rather than filled with a guess.
+ */
+export function businessDetails() {
+  return {
+    legalName: env("INVOICE_LEGAL_NAME") || SITE.legalName,
+    gstin: env("INVOICE_GSTIN").toUpperCase() || SITE.gstin,
+    address: env("INVOICE_ADDRESS") || SITE.registeredOffice,
+    officer: {
+      name: env("GRIEVANCE_OFFICER_NAME"),
+      email: env("GRIEVANCE_OFFICER_EMAIL") || SITE.email,
+      phone: env("GRIEVANCE_OFFICER_PHONE") || SITE.phone,
+    },
+  };
+}
+
+function companySection(): PolicySection {
+  const b = businessDetails();
+  return {
+    id: "who-we-are",
+    heading: "Who we are",
+    body: [
+      `This website is run by ${b.legalName}${b.gstin ? ` (GSTIN ${b.gstin})` : ""}.`,
+      ...(b.address ? [`Registered office: ${b.address}.`] : []),
+      `Customer care: ${SITE.phone} or ${SITE.email}, ${SITE.hours}.`,
+    ],
+  };
+}
+
+function grievanceSection(): PolicySection {
+  const { officer } = businessDetails();
+  return {
+    id: "grievance-officer",
+    heading: "Grievance Officer",
+    body: [
+      `${officer.name ? `${officer.name}, Grievance Officer` : "Our Grievance Officer"}, ${businessDetails().legalName}. Email ${officer.email}, phone ${officer.phone}.`,
+      "We acknowledge every complaint within 48 hours and resolve it within one month of receiving it. Give your order number if the complaint is about an order.",
+    ],
+  };
+}
+
 
 export const SUPPORT_POLICIES: Policy[] = [
   {
@@ -312,6 +358,8 @@ export const LEGAL_POLICIES: Policy[] = [
           `Write to ${SITE.email} and we respond within 30 days.`,
         ],
       },
+      grievanceSection(),
+      companySection(),
     ],
   },
   {
@@ -365,6 +413,8 @@ export const LEGAL_POLICIES: Policy[] = [
           "These terms are governed by the laws of India. Disputes are subject to the exclusive jurisdiction of the courts of Bengaluru, Karnataka.",
         ],
       },
+      grievanceSection(),
+      companySection(),
     ],
   },
 ];

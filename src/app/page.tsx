@@ -1,3 +1,4 @@
+import { withoutHiddenStudio } from "@/lib/data/studio";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Photo } from "@/components/ui/Photo";
@@ -88,11 +89,11 @@ const SLIDES: {
   },
 ];
 
-const SERVICES = [
+const SERVICES = withoutHiddenStudio([
   { href: "/ppf", label: "Paint protection film" },
   { href: "/audio", label: "Audio installation" },
   { href: "/body-kits", label: "Body kits" },
-];
+]);
 
 const WHY = [
   {
@@ -145,6 +146,12 @@ export default async function HomePage() {
       return true;
     })
     .slice(0, 8);
+
+  // What can be bought today (while only covers are on sale, the covers), at the top of the page.
+  const onSale = sortItems(
+    CATALOG.filter((i) => i.buyable && i.price !== null),
+    "popular",
+  ).slice(0, 12);
 
   const bestsellers = sortItems(
     CATALOG.filter((i) => i.bestseller),
@@ -199,6 +206,21 @@ export default async function HomePage() {
       </section>
 
       {/* 3 — SHOP BY DEPARTMENT ------------------------------------------- */}
+      {onSale.length > 0 && (
+        <section className="section bg-carbon">
+          <div className="shell">
+            <SectionHead eyebrow="In stock now" title="Ready to order" href={departmentHref("covers-guards")} hrefLabel="View all" />
+            <ul className="rail -mx-4 px-4 pb-2 md:mx-0 md:px-0">
+              {onSale.map((item) => (
+                <li key={item.id} className="w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
+                  <CatalogCard item={item} sizes="(min-width:1024px) 22vw, (min-width:768px) 28vw, 62vw" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
       <section className="section bg-void">
         <div className="shell">
           <SectionHead eyebrow="Shop" title="Shop by department" href="/shop" hrefLabel="View all" />

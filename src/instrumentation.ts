@@ -28,5 +28,11 @@ async function checkSettings() {
 /** Server errors in one line each, without request bodies or personal data. */
 export async function onRequestError(err: unknown, request: { path: string; method: string }, context: { routeType: string }) {
   const e = err as { message?: string; digest?: string };
-  console.error(`[error] ${request.method} ${request.path} (${context.routeType}) ${e?.digest ?? ""} ${e?.message ?? String(err)}`.slice(0, 500));
+  const line = `${request.method} ${request.path} (${context.routeType}) ${e?.digest ?? ""} ${e?.message ?? String(err)}`.slice(0, 500);
+  console.error(`[error] ${line}`);
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.ALERT_EMAIL) {
+    // Strip query strings: they can carry codes or tokens.
+    const { alertServerError } = await import("./lib/server/error-alerts");
+    alertServerError(line.replace(/\?\S*/, ""));
+  }
 }

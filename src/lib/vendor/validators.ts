@@ -113,6 +113,8 @@ export const signUpSchema = z.object({
   storeName: storeNameSchema,
   fullName: trimmed(2, 80, "Full name"),
   businessType: z.enum(BUSINESS_TYPES),
+  /** Where the shop is. */
+  city: trimmed(2, 60, "City"),
   email: emailSchema,
   mobile: mobileSchema,
   password: passwordSchema,

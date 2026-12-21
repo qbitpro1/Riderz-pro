@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileSpreadsheet, FolderOpen, Upload } from "lucide-react";
 import { api, uploadFile } from "@/lib/vendor/client";
+import { unzip } from "@/lib/vendor/unzip";
 import { ALL_MODELS } from "@/lib/data/vehicles";
 import { DEPARTMENTS } from "@/lib/data/taxonomy";
 import {
@@ -90,6 +91,31 @@ export function SheetImport({ readOnly, offlineOnly, storeName }: { readOnly: bo
     }
   }
 
+  async function pickZip(file: File | undefined) {
+    if (!file) return;
+    setProblem(null);
+    setReading(true);
+    try {
+      const entries = await unzip(file, (path) => /\.(jpe?g|png|webp)$/i.test(path));
+      if (!entries.length) {
+        setProblem("No JPG, PNG or WebP photos were found in that zip.");
+        return;
+      }
+      setPhotos(
+        entries.map(({ path, data }) => {
+          const name = path.split("/").pop() ?? path;
+          const type = /\.png$/i.test(name) ? "image/png" : /\.webp$/i.test(name) ? "image/webp" : "image/jpeg";
+          const f = new File([data], name, { type });
+          return { path, file: f, url: URL.createObjectURL(f) };
+        }),
+      );
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : "That zip could not be read.");
+    } finally {
+      setReading(false);
+    }
+  }
+
   function pickPhotos(list: FileList | null) {
     if (!list?.length) return;
     setPhotos(
@@ -131,22 +157,28 @@ export function SheetImport({ readOnly, offlineOnly, storeName }: { readOnly: bo
     const mark = (line: number, o: Outcome) => setOutcomes((m) => new Map(m).set(line, o));
     todo.forEach((r) => mark(r.p.line, { state: "saving" }));
 
-    // 1. Photos from the folder, each uploaded once even when rows share it.
+    // 1. Photos from the folder, each uploaded once even when rows share it, four at a time.
     const ids = new Map<Photo, Promise<string>>();
     const need = [...new Set(todo.flatMap((r) => r.pics))];
     let done = 0;
+    let next = 0;
     const failedPhotos = new Map<Photo, string>();
-    for (const pic of need) {
-      setRunning(`Uploading photos ${done + 1} of ${need.length}…`);
-      const id = uploadFile("product_image", pic.file).then((f) => f.id);
-      ids.set(pic, id);
-      try {
-        await id;
-      } catch (err) {
-        failedPhotos.set(pic, failureMessage(err));
+    setRunning(`Uploading photos 0 of ${need.length}…`);
+    const worker = async () => {
+      while (next < need.length) {
+        const pic = need[next++];
+        const id = uploadFile("product_image", pic.file).then((f) => f.id);
+        ids.set(pic, id);
+        try {
+          await id;
+        } catch (err) {
+          failedPhotos.set(pic, failureMessage(err));
+        }
+        done++;
+        setRunning(`Uploading photos ${done} of ${need.length}…`);
       }
-      done++;
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, need.length) }, worker));
 
     // 2. The products, in parts.
     let added = 0;
@@ -224,7 +256,7 @@ export function SheetImport({ readOnly, offlineOnly, storeName }: { readOnly: bo
         </section>
 
         <section className="card space-y-3 p-5">
-          <p className="eyebrow">3 · Photos folder (optional)</p>
+          <p className="eyebrow">3 · Photos folder or zip (optional)</p>
           <p className="text-sm text-ash">
             Name the photos in the Photos column, or put each product&apos;s photos in a folder named after its SKU (SC-01/1.jpg) or name them
             after it (SC-01.jpg, SC-01-2.jpg). Photo links in the sheet work too.
@@ -256,6 +288,20 @@ export function SheetImport({ readOnly, offlineOnly, storeName }: { readOnly: bo
                 disabled={readOnly || busy}
                 onChange={(e) => {
                   pickPhotos(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <label className={`text-xs text-accent underline underline-offset-4 ${readOnly || busy ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
+              or choose a zip
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                className="sr-only"
+                aria-label="Photos zip"
+                disabled={readOnly || busy}
+                onChange={(e) => {
+                  void pickZip(e.target.files?.[0]);
                   e.target.value = "";
                 }}
               />

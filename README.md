@@ -75,11 +75,11 @@ Sellers' products have their own switch under Admin → Product approvals.
 
 - [ ] Point riderzpro.com at the new server and turn on HTTPS
 - [ ] Switch on Razorpay, then make one real payment and refund it
-- [ ] Switch on email and SMS codes, and add Google sign-in
+- [ ] Switch on email and SMS codes, and add the Google keys (the sign-in button is built and appears once they're set)
 - [ ] Import the covers and check their prices, photos and stock
 - [ ] Add the company's name, GSTIN and address to invoices, with the right HSN and GST rates
-- [ ] Finish the policy pages, and review the PPF, audio and interiors pages
-- [ ] Set up the hourly job, daily backups and alerts if the site goes down
+- [ ] Name the grievance officer for the policy pages. PPF, audio and interiors stay out of the menus until the studio takes bookings
+- [ ] Set up the hourly job, daily backups, an uptime check and the error-alert email
 - [ ] Try a full customer order and a full seller sign-up on the live site
 
 ## Working on the code

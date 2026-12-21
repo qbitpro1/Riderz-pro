@@ -1,3 +1,4 @@
+import { studioHidden } from "@/lib/data/studio";
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/data/site";
 import { CATEGORIES } from "@/lib/data/products";
@@ -32,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] = "weekly",
   ) => ({ url: url(path), lastModified: now, changeFrequency, priority });
 
-  return [
+  const all = [
     entry("/", 1),
     entry("/autoform", 0.85),
     entry("/ppf/quote", 0.85),
@@ -84,4 +85,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...SUPPORT_POLICIES.map((p) => entry(`/support/${p.slug}`, 0.4, "monthly")),
     ...LEGAL_POLICIES.map((p) => entry(`/legal/${p.slug}`, 0.3, "yearly")),
   ];
+  return all.filter((e) => !studioHidden(e.url));
 }

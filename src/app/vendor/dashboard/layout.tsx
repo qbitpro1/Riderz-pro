@@ -31,6 +31,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <DashboardShell
       storeName={vendor.storeName ?? "Your store"}
+      city={vendor.city}
       slug={vendor.slug}
       tier={vendor.tier}
       status={frozen ? "suspended" : isOfflineOnly(vendor.status) ? "offline" : "approved"}

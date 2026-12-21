@@ -28,6 +28,7 @@ export type VendorRow = {
   mobile_verified_at: Date | null;
   store_name: string | null;
   slug: string | null;
+  city: string | null;
   onboarding: VendorOnboarding;
   current_step: number;
   completed_steps: number[];
@@ -58,6 +59,7 @@ export function toVendorSelf(r: VendorRow): VendorSelf {
     mobileVerified: Boolean(r.mobile_verified_at),
     storeName: r.store_name,
     slug: r.slug,
+    city: r.city ?? null,
     onboarding: r.onboarding ?? {},
     currentStep: r.current_step,
     completedSteps: r.completed_steps ?? [],

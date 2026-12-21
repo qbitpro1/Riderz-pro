@@ -677,3 +677,50 @@ export async function vendorOverview(vendorId: string, commissionRate: number | 
 }
 
 export type { GstRate, VendorProductCommercial };
+
+/* ------------------------------------------------------- bulk submit */
+
+export const bulkSubmitSchema = z.object({
+  /** Products to send for website review; omitted = every draft, rejected or changes-requested product. */
+  ids: z.array(z.string().min(1).max(80)).max(1000).optional(),
+});
+
+export type BulkSubmitResult = {
+  submitted: VendorProduct[];
+  /** Products left as they were, with what to fix. */
+  skipped: { id: string; title: string; sku: string; reason: string }[];
+};
+
+const FIELD_NAMES: Record<string, string> = {
+  title: "title", brand: "brand", department: "department", groupSlug: "category", images: "photos",
+  hsn: "HSN code", gstRate: "GST rate", fitment: "fitting cars", summary: "description", warrantyMonths: "warranty",
+};
+
+/**
+ * Sends many saved products for website review at once. Each is checked on its own, exactly as a
+ * single submit is (updateProduct), so one incomplete product never holds back the rest.
+ */
+export async function submitProducts(vendorId: string, ids?: string[]): Promise<BulkSubmitResult> {
+  const rows = await sql<{ id: string; title: string | null; sku: string; status: VendorProductStatus }>(
+    ids?.length
+      ? "SELECT id, title, sku, status FROM vendor_products WHERE vendor_id = $1 AND id = ANY($2::text[]) ORDER BY created_at"
+      : "SELECT id, title, sku, status FROM vendor_products WHERE vendor_id = $1 AND status = ANY($2::text[]) ORDER BY created_at",
+    [vendorId, ids?.length ? ids : EDITABLE],
+  );
+  const out: BulkSubmitResult = { submitted: [], skipped: [] };
+  for (const r of rows) {
+    const label = { id: r.id, title: r.title ?? "", sku: r.sku };
+    if (!EDITABLE.includes(r.status)) {
+      out.skipped.push({ ...label, reason: r.status === "pending_review" ? "Already waiting for review." : r.status === "live" ? "Already live." : "Archived. Restore it first." });
+      continue;
+    }
+    try {
+      out.submitted.push(await updateProduct(vendorId, r.id, { submit: true }));
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      const missing = Object.keys(err.fields ?? {}).map((k) => FIELD_NAMES[k] ?? k);
+      out.skipped.push({ ...label, reason: missing.length ? `Needs: ${missing.join(", ")}.` : err.message });
+    }
+  }
+  return out;
+}

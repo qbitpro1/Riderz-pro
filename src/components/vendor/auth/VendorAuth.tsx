@@ -245,6 +245,7 @@ function SignUp({ onSwitch }: { onSwitch: () => void }) {
       storeName: String(fd.get("storeName") ?? ""),
       fullName: String(fd.get("fullName") ?? ""),
       businessType: String(fd.get("businessType") ?? ""),
+      city: String(fd.get("city") ?? ""),
       email: String(fd.get("email") ?? ""),
       mobile: String(fd.get("mobile") ?? ""),
       password,
@@ -295,6 +296,7 @@ function SignUp({ onSwitch }: { onSwitch: () => void }) {
           </option>
         ))}
       </SelectField>
+      <TextField id="city" label="City" autoComplete="address-level2" error={errors.city} />
       <TextField id="email" label="Email" type="email" autoComplete="email" error={errors.email} />
       <div>
         <label htmlFor="mobile" className="label">Mobile</label>

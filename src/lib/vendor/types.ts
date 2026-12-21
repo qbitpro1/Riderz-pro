@@ -133,6 +133,8 @@ export type VendorSelf = {
   mobileVerified: boolean;
   storeName: string | null;
   slug: string | null;
+  /** Asked at sign-up; null for shops from before. */
+  city: string | null;
   onboarding: VendorOnboarding;
   currentStep: number;
   completedSteps: number[];

@@ -51,6 +51,7 @@ export type VendorListItem = {
   email: string;
   mobile: string;
   businessType: string;
+  city: string | null;
   status: VendorStatus;
   submittedAt: string | null;
   createdAt: string;
@@ -102,6 +103,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
     email: string;
     mobile: string;
     business_type: string;
+    city: string | null;
     status: VendorStatus;
     submitted_at: Date | null;
     created_at: Date;
@@ -111,7 +113,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
     screen_products: string;
     slug: string | null;
   }>(
-    `SELECT v.id, v.store_name, v.full_name, v.email, v.mobile, v.business_type, v.status, v.submitted_at, v.created_at,
+    `SELECT v.id, v.store_name, v.full_name, v.email, v.mobile, v.business_type, v.city, v.status, v.submitted_at, v.created_at,
             v.email_verified_at, v.mobile_verified_at,
             (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND p.status = 'live') AS live_products,
             (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND ${SCREEN_PRODUCT_WHERE} AND p.stock > 0) AS screen_products, v.slug
@@ -138,6 +140,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
       email: r.email,
       mobile: r.mobile,
       businessType: r.business_type,
+      city: r.city,
       status: r.status,
       submittedAt: iso(r.submitted_at),
       createdAt: iso(r.created_at)!,

@@ -1,3 +1,4 @@
+import { studioHidden, withoutHiddenStudio } from "./studio";
 import type { Metadata } from "next";
 import type { MediaKey } from "@/lib/media";
 import { SITE } from "@/lib/data/site";
@@ -113,7 +114,7 @@ export type SeoLanding = {
   store?: boolean;
 };
 
-export const SEO_LANDINGS: SeoLanding[] = [
+const ALL_SEO_LANDINGS: SeoLanding[] = [
   {
     slug: "car-modification",
     eyebrow: "Car modification",
@@ -241,6 +242,13 @@ export const SEO_LANDINGS: SeoLanding[] = [
     ],
   },
 ];
+
+/** The landings with links to hidden studio pages (src/lib/data/studio.ts) taken out. */
+export const SEO_LANDINGS: SeoLanding[] = ALL_SEO_LANDINGS.map((l) => ({
+  ...l,
+  links: withoutHiddenStudio(l.links),
+  secondary: l.secondary && studioHidden(l.secondary.href) ? undefined : l.secondary,
+}));
 
 export function findLanding(slug: string): SeoLanding | undefined {
   return SEO_LANDINGS.find((l) => l.slug === slug);

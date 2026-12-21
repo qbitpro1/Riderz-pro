@@ -27,13 +27,15 @@ export type StoreAction =
 const MAX_RESULTS = 8;
 
 /**
- * Full mode (Claude) for this shop: the key is set and, when SALESMAN_FULL_AI_SHOPS lists shop
- * slugs (comma-separated), the shop is one of them. Every other shop runs Basic mode (store-local.ts).
+ * Full mode (Claude) for this shop: the key is set and SALESMAN_FULL_AI_SHOPS (comma-separated shop
+ * slugs, or "*" for every shop) lists it. The paid model is opt-in: an empty list means no shop gets
+ * it. Every other shop runs Basic mode (store-local.ts), which costs nothing.
  */
 export function fullSalesmanFor(slug: string | null): boolean {
   if (!assistantEnabled()) return false;
   const only = (process.env.SALESMAN_FULL_AI_SHOPS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return only.length === 0 || (slug !== null && only.includes(slug.toLowerCase()));
+  if (only.includes("*")) return true;
+  return slug !== null && only.includes(slug.toLowerCase());
 }
 
 function brief(p: ScreenProduct, car: string | null) {

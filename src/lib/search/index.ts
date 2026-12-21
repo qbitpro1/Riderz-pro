@@ -1,3 +1,4 @@
+import { studioHidden } from "@/lib/data/studio";
 import "server-only";
 
 import { DEPARTMENTS, departmentHref } from "@/lib/data/taxonomy";
@@ -25,10 +26,10 @@ const PPF_PAGE_ANCHORS = new Set(
 function productEntry(i: CatalogItem): SearchEntry {
   const price = i.availability === "coming-soon" ? "Coming soon" : i.price !== null ? `${i.priceFrom ? "From " : ""}${rupees(i.price)}` : "Price on request";
   if (i.brand === "recoil") {
-    return { id: `recoil-${i.slug}`, kind: "RECOIL", title: i.code ? `${i.code} — ${i.title}` : i.title, meta: `${price} · ${i.sub}`, href: productHref(i.slug), keywords: norm(`recoil ${i.code ?? ""} ${i.keywords} car audio`) };
+    return { id: `recoil-${i.slug}`, kind: "RECOIL", title: i.code ? `${i.code} — ${i.title}` : i.title, meta: `${price} · ${i.sub}`, href: productHref(i.slug), keywords: norm(`recoil ${i.code ?? ""} ${i.keywords} car audio`), buyable: i.buyable };
   }
   if (i.id.startsWith("autoform:design-")) {
-    return { id: `autoform-${i.slug}`, kind: "Autoform", title: i.title, meta: `${price} · ${i.sub}`, href: productHref(i.slug), keywords: norm(`autoform ${i.code ?? ""} ${i.keywords} seat cover seat covers interior`) };
+    return { id: `autoform-${i.slug}`, kind: "Autoform", title: i.title, meta: `${price} · ${i.sub}`, href: productHref(i.slug), keywords: norm(`autoform ${i.code ?? ""} ${i.keywords} seat cover seat covers interior`), buyable: i.buyable };
   }
   // Expand fitment slugs into brand + model names so "BMW ambient lighting" finds a part listed only against the 3 Series and GLC.
   const fitment = i.fitment
@@ -37,7 +38,7 @@ function productEntry(i: CatalogItem): SearchEntry {
       return model ? `${model.brand} ${model.name}` : slug;
     })
     .join(" ");
-  return { id: `product-${i.slug}`, kind: "Product", title: i.title, meta: `${price} · ${i.sub}`, href: productHref(i.slug), keywords: norm(`${i.keywords} ${i.brandName} ${fitment} accessories`) };
+  return { id: `product-${i.slug}`, kind: "Product", title: i.title, meta: `${price} · ${i.sub}`, href: productHref(i.slug), keywords: norm(`${i.keywords} ${i.brandName} ${fitment} accessories`), buyable: i.buyable };
 }
 
 /** The whole search index, built from the database (products) and the site's own pages. */
@@ -61,6 +62,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
         meta: `${price} · ${d.variant?.familyName ?? d.brandName}`,
         href: productHref(d.slug),
         keywords: norm(`${d.title} ${car} ${d.variant?.familyName ?? ""} ${d.code ?? ""} ${d.groupName} cover covers`),
+        buyable: d.availability !== "coming-soon" && d.price !== null,
       });
     }
   }
@@ -178,5 +180,5 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     count: CATALOG_BY_BRAND[b.slug]?.length ?? 0,
   }));
 
-  return { entries: SEARCH_INDEX, brands: SEARCH_BRANDS };
+  return { entries: SEARCH_INDEX.filter((e) => !studioHidden(e.href)), brands: SEARCH_BRANDS };
 }

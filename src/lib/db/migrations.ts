@@ -1279,4 +1279,11 @@ ALTER TABLE vendor_products ADD COLUMN variant jsonb;
 CREATE INDEX vendor_products_family_idx ON vendor_products (vendor_id, (variant->>'family')) WHERE variant IS NOT NULL;
 `,
   },
+  {
+    // The shop's city, asked at sign-up. NULL for shops that signed up before it was asked.
+    id: "027_vendor_city",
+    sql: `
+ALTER TABLE vendors ADD COLUMN city text;
+`,
+  },
 ];

@@ -20,7 +20,8 @@ export const POST = route(async (req: Request) => {
   const form = await req.formData();
   const kind = String(form.get("kind") ?? "") as FileKind;
   // Product photos have their own, larger allowance: a catalogue upload brings a folder of them.
-  if (kind === "product_image") await rateLimit(`upload-photo:${vendor.id}`, 1000, 60 * 60);
+  // A 500-product sheet with up to 8 photos each fits in one hour.
+  if (kind === "product_image") await rateLimit(`upload-photo:${vendor.id}`, 5000, 60 * 60);
   else await rateLimit(`upload:${vendor.id}`, 120, 60 * 60);
   const file = form.get("file");
   if (!FILE_KINDS.includes(kind)) throw new ApiError(400, "bad_kind", "Unknown file type.");

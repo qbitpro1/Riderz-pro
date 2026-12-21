@@ -144,6 +144,9 @@ function byPrice(dir: 1 | -1) {
   };
 }
 
+/** Products that can be added to the cart now come before "Coming soon" and unpriced ones. */
+const buyableFirst = (a: ShopItem, b: ShopItem) => Number(b.buyable && b.price !== null) - Number(a.buyable && a.price !== null);
+
 export function sortItems<T extends ShopItem>(items: T[], sort: SortKey): T[] {
   const out = [...items];
   switch (sort) {
@@ -152,14 +155,16 @@ export function sortItems<T extends ShopItem>(items: T[], sort: SortKey): T[] {
     case "price-desc":
       return out.sort(byPrice(-1));
     case "rating":
-      return out.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || (b.reviews ?? 0) - (a.reviews ?? 0));
+      return out.sort((a, b) => buyableFirst(a, b) || (b.rating ?? -1) - (a.rating ?? -1) || (b.reviews ?? 0) - (a.reviews ?? 0));
     case "discount":
-      return out.sort((a, b) => discountPct(b) - discountPct(a));
+      return out.sort((a, b) => buyableFirst(a, b) || discountPct(b) - discountPct(a));
     default:
-      // Bestsellers, then genuinely reviewed products, then everything else in
-      // catalogue order — which keeps each brand's own ordering intact.
+      // What can be bought today first (while only covers are on sale, the covers lead), then
+      // bestsellers, then genuinely reviewed products, then everything else in catalogue order,
+      // which keeps each brand's own ordering intact.
       return out.sort(
         (a, b) =>
+          buyableFirst(a, b) ||
           Number(b.bestseller) - Number(a.bestseller) ||
           Number(a.availability === "coming-soon") - Number(b.availability === "coming-soon") ||
           (b.reviews ?? 0) - (a.reviews ?? 0),

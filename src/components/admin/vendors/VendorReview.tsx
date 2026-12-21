@@ -159,7 +159,7 @@ export default function VendorReview({ review, holdMessages }: { review: Review;
           <p className="eyebrow mb-2">Seller application · internal</p>
           <h1 className="display-3 break-words">{vendor.storeName ?? vendor.fullName}</h1>
           <p className="mt-2 text-sm text-ash">
-            {vendor.fullName} · {vendor.businessType} · {vendor.email} · {vendor.mobile}
+            {vendor.fullName} · {vendor.businessType}{vendor.city ? ` · ${vendor.city}` : ""} · {vendor.email} · {vendor.mobile}
           </p>
         </div>
         <div className="text-right">
@@ -189,6 +189,7 @@ export default function VendorReview({ review, holdMessages }: { review: Review;
           <Section id="account" title="1 · Account" flagged={flagged.has("account")}>
             <KV label="Full name">{vendor.fullName}</KV>
             <KV label="Business type">{vendor.businessType}</KV>
+            <KV label="City">{vendor.city ?? "Not given"}</KV>
             <KV label="Email">{vendor.email} {vendor.emailVerified ? <span className="text-xs text-accent">verified</span> : <span className="text-xs text-gold">not verified</span>}</KV>
             <KV label="Mobile">{vendor.mobile} {vendor.mobileVerified ? <span className="text-xs text-accent">verified</span> : <span className="text-xs text-gold">not verified</span>}</KV>
           </Section>

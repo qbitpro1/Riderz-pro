@@ -36,9 +36,9 @@ export const POST = route(async (req: Request) => {
   const slug = await freeSlugForNewShop(id, body.storeName);
   try {
     await sql(
-      `INSERT INTO vendors (id, email, mobile, password_hash, full_name, business_type, store_name, slug)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [id, body.email, body.mobile, await hashPassword(body.password), body.fullName, body.businessType, body.storeName, slug],
+      `INSERT INTO vendors (id, email, mobile, password_hash, full_name, business_type, store_name, slug, city)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, body.email, body.mobile, await hashPassword(body.password), body.fullName, body.businessType, body.storeName, slug, body.city],
     );
   } catch (err) {
     // Two sign-ups racing for the same shop name, email or mobile: the unique indexes decide.

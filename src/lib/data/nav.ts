@@ -8,6 +8,7 @@
  * Client-safe: imports no server-only modules.
  */
 
+import { withoutHiddenStudio } from "./studio";
 import { BRANDS } from "@/lib/catalog/brands";
 import { DEPARTMENTS, departmentHref, groupHref, oeHref, type Department, type DepartmentSlug } from "@/lib/data/taxonomy";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
@@ -74,7 +75,7 @@ export const BRANDS_NAV: NavSection = {
 export const SERVICES_NAV: NavSection = {
   id: "services",
   title: "Services",
-  links: [
+  links: withoutHiddenStudio([
     { label: "Installation", href: "/garage" },
     { label: "PPF & Detailing", href: "/ppf" },
     { label: "Audio Builds", href: "/audio" },
@@ -83,7 +84,7 @@ export const SERVICES_NAV: NavSection = {
     { label: "Custom Interiors", href: "/interiors" },
     { label: "Performance", href: "/performance" },
     { label: "Build Your Car", href: "/build" },
-  ],
+  ]),
 };
 
 /** Partner programmes: sellers and delivery riders who work with Riderzpro. */

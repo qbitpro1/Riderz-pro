@@ -87,7 +87,7 @@ export default async function VendorsAdminPage({ searchParams }: { searchParams:
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="break-words font-display text-base font-extrabold uppercase">{v.storeName ?? "(no store name yet)"}</p>
-                      <p className="mt-0.5 text-sm text-ash">{v.fullName} · {v.businessType}</p>
+                      <p className="mt-0.5 text-sm text-ash">{v.fullName} · {v.businessType}{v.city ? ` · ${v.city}` : ""}</p>
                     </div>
                     <StatusBadge status={v.status} label={v.status === "rejected" ? "declined" : undefined} />
                   </div>

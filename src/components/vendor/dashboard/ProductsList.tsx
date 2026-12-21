@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Archive, ArchiveRestore, Copy, FileSpreadsheet, FolderTree, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FileSpreadsheet, FolderTree, Pencil, Plus, Search, Send, Trash2 } from "lucide-react";
 import { api } from "@/lib/vendor/client";
 import { PRODUCT_STATUSES, type VendorProduct, type VendorProductStatus } from "@/lib/vendor/types";
 import { rupees } from "@/lib/format";
@@ -18,6 +18,24 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const { show, node } = useFlash();
+  const [skipped, setSkipped] = useState<{ id: string; title: string; sku: string; reason: string }[]>([]);
+  const waiting = products.filter((p) => p.status === "draft" || p.status === "rejected" || p.status === "changes_requested").length;
+
+  async function submitAll() {
+    if (!window.confirm(`Send ${waiting} saved product${waiting === 1 ? "" : "s"} for website review? Products with missing details stay as they are, and we list what each needs.`)) return;
+    setBusy("submit-all");
+    try {
+      const res = await api<{ submitted: VendorProduct[]; skipped: { id: string; title: string; sku: string; reason: string }[] }>("/api/vendor/products/submit", { body: {} });
+      const sent = new Map(res.submitted.map((p) => [p.id, p]));
+      setProducts((list) => list.map((x) => sent.get(x.id) ?? x));
+      setSkipped(res.skipped);
+      show(res.submitted.length ? "ok" : "error", `${res.submitted.length} sent for review${res.skipped.length ? `, ${res.skipped.length} need details first` : ""}.`);
+    } catch (err) {
+      show("error", failureMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: products.length };
@@ -136,6 +154,11 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
             </>
           ) : (
             <>
+              {!offlineOnly && waiting > 0 && (
+                <button type="button" className="btn btn-outline" disabled={busy === "submit-all"} onClick={submitAll}>
+                  <Send size={16} aria-hidden /> {busy === "submit-all" ? "Sending…" : `Submit ${waiting} for review`}
+                </button>
+              )}
               <Link href={`${base}/import`} className="btn btn-outline">
                 <FileSpreadsheet size={16} aria-hidden /> Bulk upload
               </Link>
@@ -148,6 +171,23 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
       </div>
 
       {readOnly && <ReadOnlyNotice />}
+
+      {skipped.length > 0 && (
+        <div className="rounded-[2px] border border-gold/30 bg-gold/10 p-3 text-sm text-chalk" role="status">
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-semibold">Not sent yet: {skipped.length} product{skipped.length === 1 ? "" : "s"} need details</p>
+            <button type="button" className="text-xs underline" onClick={() => setSkipped([])}>Hide</button>
+          </div>
+          <ul className="mt-2 space-y-1">
+            {skipped.slice(0, 50).map((s) => (
+              <li key={s.id}>
+                <Link href={`${base}/${s.id}`} className="font-semibold underline">{s.title || s.sku}</Link> <span className="text-ash">{s.reason}</span>
+              </li>
+            ))}
+          </ul>
+          {skipped.length > 50 && <p className="mt-1 text-xs text-ash">and {skipped.length - 50} more.</p>}
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="rail -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0" role="group" aria-label="Filter by status">

@@ -20,7 +20,8 @@ import type { DetectedLocation, LatLng } from "@/lib/tracking/geo";
  */
 
 const NOMINATIM = "https://nominatim.openstreetmap.org";
-const USER_AGENT = "Riderzpro/1.0 (contact: TBD)";
+/** Nominatim's policy asks for a contact in the user agent. Set GEO_CONTACT_EMAIL on the server. */
+const USER_AGENT = `Riderzpro/1.0 (${process.env.GEO_CONTACT_EMAIL || process.env.NEXT_PUBLIC_SITE_URL || "https://riderzpro.com"})`;
 const ROUTING = (process.env.ROUTING_BASE_URL || "https://router.project-osrm.org").replace(/\/+$/, "");
 const GEOCODE_TIMEOUT_MS = 6_000;
 const ROUTE_TIMEOUT_MS = 2_500;

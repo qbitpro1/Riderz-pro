@@ -24,6 +24,8 @@ export type SearchEntry = {
   meta: string;
   href: string;
   keywords: string;
+  /** A product that can be bought now; ranks above "Coming soon" ones that match as well. */
+  buyable?: boolean;
 };
 
 /** Brand shortcuts for the search panel — name, destination and product count. */
@@ -36,6 +38,8 @@ export function norm(s: string) {
 }
 
 export const SEARCH_SUGGESTIONS = [
+  "Car cover",
+  "Bike cover",
   "Thar accessories",
   "Creta facelift",
   "Fortuner lift kit",
@@ -46,7 +50,6 @@ export const SEARCH_SUGGESTIONS = [
   "BMW ambient lighting",
   "7D mats",
   "Sound deadening",
-  "Car cover",
 ];
 
 export function searchAll(index: SearchEntry[], query: string, limit = 8): SearchEntry[] {
@@ -64,6 +67,7 @@ export function searchAll(index: SearchEntry[], query: string, limit = 8): Searc
     // Nudge shopping intent above listings when both match equally, and let an
     // exact model number outrank everything.
     if (entry.kind === "My Car") score += 2;
+    if (entry.buyable) score += 3;
     if (entry.kind === "Category") score += 1;
     // A brand name should land on the brand, not on the first of its 250 SKUs.
     if (entry.kind === "Brand") score += 3;

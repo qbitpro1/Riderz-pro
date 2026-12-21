@@ -29,6 +29,8 @@ import { FrozenAccountLock, type HoldMessageView } from "@/components/vendor/hol
 
 type Props = {
   storeName: string;
+  /** The shop's city, shown under its name. */
+  city?: string | null;
   slug: string | null;
   tier: string | null;
   /** "offline": the shop is open but not approved for the website, so online orders, payouts and the online store are hidden. */
@@ -44,7 +46,7 @@ type Props = {
 
 type Item = { href: string; label: string; icon: LucideIcon; badge?: number };
 
-export function DashboardShell({ storeName, slug, tier, status, kyc, unreadNotifications, newOrders, holdMessages, children }: Props) {
+export function DashboardShell({ storeName, city, slug, tier, status, kyc, unreadNotifications, newOrders, holdMessages, children }: Props) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -149,6 +151,7 @@ export function DashboardShell({ storeName, slug, tier, status, kyc, unreadNotif
             <p className="mt-1 truncate font-display text-base font-extrabold text-chalk" title={storeName}>
               {storeName}
             </p>
+            {city && <p className="truncate text-xs text-ash">{city}</p>}
             {offlineStore && <div className="mt-3">{offlineStore}</div>}
             {onlineStore && <div className="mt-1">{onlineStore}</div>}
           </div>

@@ -186,6 +186,35 @@ export async function signInWithCode(id: Identifier, code: string, userAgent: st
   return { created };
 }
 
+/**
+ * Signs in with an email Google has verified (src/lib/server/google-auth.ts): the account with that
+ * email, or a new one. Google's name fills the account's name only when it has none.
+ */
+export async function signInWithGoogle(email: string, name: string | null, userAgent: string | null): Promise<{ created: boolean }> {
+  const { customerId, created } = await transaction(async (q) => {
+    const existing = (await q<{ id: string }>("SELECT id FROM customers WHERE lower(email) = $1 FOR UPDATE", [email]))[0];
+    if (existing) {
+      await q(
+        `UPDATE customers SET email_verified_at = COALESCE(email_verified_at, now()), name = COALESCE(name, $2),
+                last_login_at = now(), updated_at = now() WHERE id = $1`,
+        [existing.id, name],
+      );
+      return { customerId: existing.id, created: false };
+    }
+    const id = newId("cus");
+    const rows = await q<{ id: string }>(
+      `INSERT INTO customers (id, email, email_verified_at, name, last_login_at) VALUES ($1, $2, now(), $3, now())
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [id, email, name],
+    );
+    if (!rows[0]) throw new ApiError(409, "retry", "Please try signing in again.");
+    return { customerId: id, created: true };
+  });
+  await startSession(customerId, userAgent);
+  await audit(actor(customerId), created ? "customer.signup" : "customer.signin", { detail: { channel: "google" } }).catch(() => {});
+  return { created };
+}
+
 /** Guest orders placed with this (now verified) mobile join the account. */
 async function claimGuestOrders(customerId: string, mobile: string): Promise<void> {
   await sql("UPDATE orders SET customer_id = $1 WHERE customer_id IS NULL AND customer_phone = $2", [customerId, mobile]);
