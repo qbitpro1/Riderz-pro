@@ -203,6 +203,36 @@ sudo nginx -t && sudo systemctl reload nginx
   `SELECT key FROM rate_limits WHERE key LIKE 'order:%' ORDER BY window_start DESC LIMIT 5;`. It should
   show the phone's public address, not `127.0.0.1`.
 
+### Maintenance page during a deploy
+
+While the app restarts for an update, nginx can't reach it. Instead of an error, visitors see
+`deploy/maintenance/index.html` ("We'll be back in under 15 minutes") with a 503 status and
+`Retry-After: 900`, so search engines come back later. The page checks `/api/health` every 15
+seconds and reloads itself when the site is back. It only shows when the app is unreachable, never
+for the app's own error pages. Set up once (already done on the live server):
+
+```bash
+# from the repo, on your machine
+scp deploy/maintenance/index.html deploy/maintenance/logo.png ubuntu@<server address>:/tmp/
+# on the server
+sudo mkdir -p /var/www/riderzpro-maintenance
+sudo install -m 644 /tmp/index.html /tmp/logo.png /var/www/riderzpro-maintenance/
+```
+
+and in the nginx `server { }` block, before `location / { … }`:
+
+```nginx
+error_page 502 504 =503 /__maintenance/index.html;
+location ^~ /__maintenance/ {
+    alias /var/www/riderzpro-maintenance/;
+    add_header Cache-Control "no-store" always;
+    add_header Retry-After "900" always;
+}
+```
+
+Then `sudo nginx -t && sudo systemctl reload nginx`. To change the wording, edit the file in the
+repo and copy it to the server again; no rebuild or restart is needed.
+
 ## 8. Hourly cleanup job
 
 We are not on Vercel, so `vercel.json` doesn't schedule this. The job releases unpaid and uncollected

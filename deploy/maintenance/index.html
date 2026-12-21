@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Riderzpro · Back in a few minutes</title>
+<!--
+  Shown by nginx while the app restarts for an update (docs/DEPLOY.md, "Maintenance page").
+  Self-contained: no fonts, scripts or styles from the app, which is down when this shows.
+-->
+<style>
+  :root { --void:#050607; --carbon:#0a0c0e; --chalk:#f4f5f6; --ash:#9aa1aa; --dim:#6b727b; --accent:#ff4d4d; }
+  @media (prefers-color-scheme: light) {
+    :root { --void:#ffffff; --carbon:#f5f6f8; --chalk:#0a0c0f; --ash:#4b525b; --dim:#6b727b; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--void); color: var(--chalk);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: grid; place-items: center; padding: 24px;
+  }
+  main { width: 100%; max-width: 480px; text-align: center; }
+  .logo { width: 96px; height: 96px; display: block; margin: 0 auto 28px; border-radius: 12px; }
+  .eyebrow { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; margin: 0 0 10px; }
+  h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.1; font-weight: 900; letter-spacing: -.02em; margin: 0 0 14px; text-transform: uppercase; }
+  p { color: var(--ash); margin: 0 0 12px; }
+  .card { background: var(--carbon); border: 1px solid color-mix(in srgb, var(--chalk) 10%, transparent); border-radius: 4px; padding: 16px 18px; margin: 24px 0 0; font-size: 14px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); margin-top: 22px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  a { color: var(--chalk); font-weight: 600; }
+  button { margin-top: 18px; background: var(--chalk); color: var(--void); border: 0; border-radius: 2px; padding: 12px 22px; font: 700 13px/1 inherit; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/__maintenance/logo.png" alt="Riderzpro" width="96" height="96">
+  <p class="eyebrow">Under maintenance</p>
+  <h1>We'll be back in under 15 minutes</h1>
+  <p>We're updating Riderzpro to make it better. Your cart and account are safe, and nothing you ordered is affected.</p>
+  <p>This page reloads by itself as soon as we're back.</p>
+  <div class="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="state">Checking every 15 seconds…</span></div>
+  <div><button type="button" onclick="location.reload()">Try again now</button></div>
+  <div class="card">
+    Need help with an order? Call <a href="tel:+919811886661">+91 98118 86661</a> or email
+    <a href="mailto:admin@riderzpro.com">admin@riderzpro.com</a>.
+  </div>
+</main>
+<script>
+  // Reload when the app answers its health check again.
+  (function () {
+    var state = document.getElementById("state");
+    var tries = 0;
+    function check() {
+      tries++;
+      fetch("/api/health", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (j && j.ok) { state.textContent = "We're back. Loading…"; location.reload(); }
+          else schedule();
+        })
+        .catch(schedule);
+    }
+    function schedule() {
+      state.textContent = tries > 60 ? "Taking longer than usual. Please try again shortly." : "Checking every 15 seconds…";
+      setTimeout(check, 15000);
+    }
+    setTimeout(check, 15000);
+  })();
+</script>
+</body>
+</html>
