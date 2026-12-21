@@ -892,10 +892,16 @@ await step("seller: support ticket saved, admin replies, seller sees the reply",
   assert.ok(mine.tickets.some((x) => x.id === id && JSON.stringify(x).includes("every Monday")));
 });
 
-await step("cash on delivery: order placed without payment, in the account, Admin and the seller's orders; limit kept", async () => {
+await step("cash on delivery: refused to guests; order placed without payment, in the account, Admin and the seller's orders; limit kept", async () => {
   // Its own shopper (own address and mobile), so the other order tests keep their rate-limit room.
   const buyer = client("cod-buyer");
   const codMobile = mobile(41);
+  const guest = await client("cod-guest").call("POST", "/api/orders", {
+    customer: { name: "Guest", mobile: mobile(42), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" },
+    lines: [{ id: "all-weather-body-cover", qty: 1, install: false }], paymentMethod: "cod",
+  });
+  assert.equal(guest.status, 401, "no cash on delivery without signing in");
+  assert.equal(guest.json.error, "sign_in_for_cod");
   const from = logLines();
   await buyer.expect(200, "POST", "/api/account/code/send", { identifier: codMobile });
   await buyer.expect(200, "POST", "/api/account/code/verify", { identifier: codMobile, code: await codeFor(codMobile, from) });

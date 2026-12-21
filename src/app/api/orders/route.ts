@@ -26,6 +26,11 @@ export const POST = route(async (req: Request) => {
   if (input.paymentMethod === "cod" && !codEnabled()) {
     throw new ApiError(409, "cod_unavailable", "Cash on delivery isn't available right now. Please pay online.");
   }
+  const me = await currentCustomer();
+  // Cash on delivery only for signed-in customers: a verified mobile or email stands behind the order.
+  if (input.paymentMethod === "cod" && !me) {
+    throw new ApiError(401, "sign_in_for_cod", "Please sign in to use cash on delivery.");
+  }
   if (input.paymentMethod === "online" && !onlinePaymentsEnabled()) {
     throw new ApiError(503, "payments_unavailable", "Online payment isn't available right now. Please try again in a few minutes.");
   }
@@ -33,7 +38,6 @@ export const POST = route(async (req: Request) => {
   releaseUnpaidOrdersSoon();
   housekeeping();
 
-  const me = await currentCustomer();
   const order = await placeOrder(input, me?.id ?? null);
   const summary = { number: order.number, total: order.total };
   if (input.paymentMethod === "cod") return ok({ order: summary, payment: null }, 201);

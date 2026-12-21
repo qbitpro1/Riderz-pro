@@ -282,7 +282,9 @@ export function CheckoutForm({
 
   const codTooBig = cod.max > 0 && totals.total > cod.max;
   // A COD choice whose cart has grown past the limit falls back to online payment.
-  const payWith = method === "cod" && codTooBig && onlineEnabled ? "online" : method;
+  // Cash on delivery needs a signed-in account (the server checks this too).
+  const codBlocked = codTooBig || !customer;
+  const payWith = method === "cod" && codBlocked ? (onlineEnabled ? "online" : null) : method;
 
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
   // An order already placed (payment retry) holds its own stock, which the cart check counts as
@@ -443,12 +445,20 @@ export function CheckoutForm({
             </span>
           </label>
           {cod.enabled && (
-            <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "cod" ? "border-accent" : "border-tint/10"} ${codTooBig ? "cursor-not-allowed opacity-60" : ""}`}>
-              <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "cod"} disabled={codTooBig || Boolean(pending)} onChange={() => setMethod("cod")} />
+            <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "cod" ? "border-accent" : "border-tint/10"} ${codBlocked ? "cursor-not-allowed opacity-60" : ""}`}>
+              <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "cod"} disabled={codBlocked || Boolean(pending)} onChange={() => setMethod("cod")} />
               <span>
                 <span className="font-semibold text-chalk">Cash on delivery</span>
                 <span className="mt-0.5 block text-ash">
-                  {codTooBig ? `For orders up to ${rupees(cod.max)}.` : "Pay in cash or UPI when your order arrives. We may call to confirm it."}
+                  {!customer ? (
+                    <>
+                      <Link href="/account/sign-in?next=/cart" className="font-semibold text-accent underline underline-offset-2">Sign in</Link> to use cash on delivery.
+                    </>
+                  ) : codTooBig ? (
+                    `For orders up to ${rupees(cod.max)}.`
+                  ) : (
+                    "Pay in cash or UPI when your order arrives. We may call to confirm it."
+                  )}
                 </span>
               </span>
             </label>
@@ -482,7 +492,7 @@ export function CheckoutForm({
           Remove the {unavailable === 1 ? "item" : `${unavailable} items`} marked in your cart to pay.
         </p>
       )}
-      <button type="submit" disabled={payBusy || blocked || (payWith === "cod" ? codTooBig : onlineEnabled !== true)} aria-busy={payBusy} className="btn btn-primary btn-block">
+      <button type="submit" disabled={payBusy || blocked || payWith === null || (payWith === "cod" ? codBlocked : onlineEnabled !== true)} aria-busy={payBusy} className="btn btn-primary btn-block">
         <Icon name="shield" size={16} />
         {payWith === "cod" && !pending
           ? phase === "creating"
