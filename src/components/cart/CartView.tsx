@@ -57,7 +57,9 @@ export function CartView() {
 
   if (placed) {
     const heading =
-      placed.payment === "paid"
+      placed.payment === "cod"
+        ? "Order placed · cash on delivery"
+        : placed.payment === "paid"
         ? "Payment received · order confirmed"
         : placed.payment === "confirming"
           ? "Payment received · confirming"
@@ -70,6 +72,9 @@ export function CartView() {
         <p className="mt-2 text-sm text-ash">
           {placed.payment === "paid" && (
             <>Paid {rupees(placed.total)}, inclusive of GST. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
+          )}
+          {placed.payment === "cod" && (
+            <>Pay {rupees(placed.total)}, inclusive of GST, when it arrives. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
           )}
           {placed.payment === "confirming" && (
             <>
@@ -238,7 +243,7 @@ export function CartView() {
           <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={setPlaced} />
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-dim">
-          Pay securely online by UPI, card, netbanking or wallet. See the{" "}
+          Pay securely online by UPI, card, netbanking or wallet, or choose cash on delivery where it is offered. See the{" "}
           <Link href="/support/payments" className="underline hover:text-accent">
             payments page
           </Link>{" "}

@@ -260,6 +260,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         body: [
           "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through, and your tax invoice is in My orders.",
           "If an online payment isn't completed within 30 minutes, the order is cancelled and nothing is charged. If money left your account anyway, it is refunded.",
+          "Cash on delivery: on orders up to ₹10,000 you can choose to pay in cash or by UPI when the order arrives. We may call to confirm a cash on delivery order before it ships. A refund on a cash on delivery order is paid to your bank account or UPI.",
         ],
       },
       {
@@ -273,7 +274,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "refund-method",
         heading: "Refunds",
         body: [
-          "Refunds go back to the original payment method within 5 working days of the item reaching us. For online payments, your bank may take a few more working days to show the refund.",
+          "Refunds go back to the original payment method (for cash on delivery, your bank account or UPI) within 5 working days of the item reaching us. For online payments, your bank may take a few more working days to show the refund.",
         ],
       },
     ],

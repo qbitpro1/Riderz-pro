@@ -1091,7 +1091,7 @@ export async function adminCounts(): Promise<{ kyc: number; products: number; ch
          (SELECT count(*) FROM support_tickets WHERE status = 'open') AS tickets,
          -- Paid online, a seller has cancelled their part, and no refund has been started yet.
          (SELECT count(*) FROM orders o
-           WHERE o.payment_status = 'paid'
+           WHERE o.payment_method = 'online' AND o.payment_status = 'paid'
              AND EXISTS (SELECT 1 FROM vendor_orders vo WHERE vo.order_id = o.id AND vo.status = 'cancelled')
              AND NOT EXISTS (SELECT 1 FROM refunds rf WHERE rf.order_id = o.id)) AS refunds`,
     );

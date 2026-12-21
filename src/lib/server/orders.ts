@@ -18,6 +18,7 @@ import { sellerCoversOnly } from "./site-settings";
 import { audit, notifyVendor, type Actor } from "./vendors";
 import { applyCoupon, recordRedemption } from "./coupons";
 import { onOrderConfirmedMessages } from "./order-emails";
+import { codMaxTotal } from "./cod";
 import type { PaymentMethod, PaymentStatus } from "@/lib/payments/types";
 
 /**
@@ -205,13 +206,16 @@ export async function placeOrder(
   customerId: string | null = null,
 ): Promise<PlacedOrderRecord> {
   const { customer } = input;
-  const method = "online";
+  const method = input.paymentMethod;
 
   /* ---- 1. price every line from the server's own data ---- */
   const { items, commissions, subtotal, shipping: listShipping, houseItems } = await priceCart(input.lines);
   let shipping = listShipping;
   let discount = 0;
   let total = subtotal + shipping;
+  if (method === "cod" && total > codMaxTotal()) {
+    throw new ApiError(409, "cod_limit", `Cash on delivery is for orders up to ₹${codMaxTotal().toLocaleString("en-IN")}. Please pay online for this order.`);
+  }
 
   /* ---- 2. write everything at once ---- */
   const orderId = newId("ord");
@@ -302,7 +306,8 @@ export async function placeOrder(
 
   /* ---- 3. after commit: tell the sellers; failures here must not undo the order ---- */
   try {
-    // An online order reaches its sellers only once paid (notifySellersOfOrder, from payments.ts).
+    // An online order reaches its sellers only once paid (notifySellersOfOrder, from payments.ts);
+    // a cash-on-delivery order reaches them now.
     if (method !== "online") {
       for (const p of placed) {
         await notifyVendor(p.vendorId, {
@@ -913,6 +918,10 @@ export async function adminChangeOrderStatus(actor: string, orderId: string, to:
       }
     }
     await q("UPDATE orders SET status = $2, updated_at = now() WHERE id = $1", [orderId, to]);
+    // Cash on delivery: the money was collected at the door, so a completed COD order counts as paid.
+    if (to === "completed" && row.payment_method === "cod") {
+      await q("UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, now()) WHERE id = $1", [orderId]);
+    }
     if (to === "cancelled") await restoreHouseStock(q, orderId);
     // Cancelling a paid online order does not move money by itself: the admin order page then shows
     // the refundable amount and the refund form (payments.ts adminRefund). The audit row records it.

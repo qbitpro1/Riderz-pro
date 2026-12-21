@@ -668,7 +668,9 @@ export async function customerOrderPayment(customerId: string, number: string): 
   let label: string;
   if (o.payment_method !== "online") {
     label =
-      o.payment_status === "paid" ? "Paid" : o.payment_method === "counter" ? "Pay at the shop counter" : "Pay later: we confirm payment with you";
+      o.payment_status === "paid"
+        ? o.payment_method === "cod" ? "Paid on delivery" : "Paid"
+        : o.payment_method === "counter" ? "Pay at the shop counter" : o.payment_method === "cod" ? "Cash on delivery: pay when it arrives" : "Pay later: we confirm payment with you";
   } else if (o.payment_status === "paid") {
     label = o.paid_at ? `Paid online on ${dayFmt.format(new Date(o.paid_at))}` : "Paid online";
   } else if (o.payment_status === "refunded") {

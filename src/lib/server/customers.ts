@@ -443,7 +443,7 @@ export async function listCustomerOrders(customerId: string): Promise<AccountOrd
   );
   const rows = await sql<{ number: string; status: OrderStatus; created_at: Date; total: number; item_count: string; first_item: string | null }>(
     `SELECT o.number, o.status, o.created_at, o.total,
-            (SELECT coalesce(sum(qty), 0) FROM order_items i WHERE i.order_id = o.id) AS item_count,
+            (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) AS item_count,
             (SELECT title FROM order_items i WHERE i.order_id = o.id ORDER BY i.id LIMIT 1) AS first_item
        FROM orders o WHERE o.customer_id = $1 ORDER BY o.created_at DESC LIMIT 100`,
     [customerId],

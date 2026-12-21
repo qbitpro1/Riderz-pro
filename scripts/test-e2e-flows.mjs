@@ -892,6 +892,44 @@ await step("seller: support ticket saved, admin replies, seller sees the reply",
   assert.ok(mine.tickets.some((x) => x.id === id && JSON.stringify(x).includes("every Monday")));
 });
 
+await step("cash on delivery: order placed without payment, in the account, Admin and the seller's orders; limit kept", async () => {
+  // Its own shopper (own address and mobile), so the other order tests keep their rate-limit room.
+  const buyer = client("cod-buyer");
+  const codMobile = mobile(41);
+  const from = logLines();
+  await buyer.expect(200, "POST", "/api/account/code/send", { identifier: codMobile });
+  await buyer.expect(200, "POST", "/api/account/code/verify", { identifier: codMobile, code: await codeFor(codMobile, from) });
+  const cfg = await buyer.expect(200, "GET", "/api/payments/razorpay/config");
+  assert.equal(cfg.cod, true, "COD is on by default");
+  const who = { name: "Cod Buyer", mobile: codMobile, address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+  const big = await buyer.call("POST", "/api/orders", { customer: who, lines: [{ id: "all-weather-body-cover", qty: 20, install: false }], paymentMethod: "cod" });
+  assert.equal(big.status, 409, `over the COD limit: ${big.text.slice(0, 200)}`);
+  assert.equal(big.json.error, "cod_limit");
+  const r = await buyer.expect(201, "POST", "/api/orders", {
+    customer: who, lines: [{ id: "all-weather-body-cover", qty: 1, install: false }, { id: `vendor:${ctx.product.slug}`, qty: 1, install: false }], paymentMethod: "cod",
+  });
+  assert.equal(r.payment, null, "no payment step");
+  const number = r.order.number;
+  // The customer's order list and the order page.
+  const mine = await buyer.expect(200, "GET", "/api/account/orders");
+  assert.ok(JSON.stringify(mine).includes(number), "in the customer's orders");
+  const page = await buyer.expect(200, "GET", `/account/orders/${number}`);
+  assert.ok(page.includes("Cash on delivery"), "the order page says cash on delivery");
+  // Admin: listed, and confirming it by hand is allowed (no payment to wait for).
+  const list = await admin.expect(200, "GET", `/api/admin/orders?q=${number}`);
+  const o = (list.orders ?? list.items ?? []).find((x) => x.number === number);
+  assert.ok(o, "in the admin order list");
+  assert.equal(o.paymentMethod, "cod");
+  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "confirmed" });
+  // The seller sees their part straight away.
+  const part = (await seller.expect(200, "GET", "/api/vendor/orders")).orders.find((x) => JSON.stringify(x).includes(number));
+  assert.ok(part, "the seller's part is in their orders without waiting for a payment");
+  // Clean up: cancel it, stock goes back.
+  await admin.expect(200, "POST", `/api/admin/orders/${part.id}/status`, { to: "cancelled", reason: "Test order" });
+  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "cancelled" });
+  assert.equal((await buyer.expect(200, "GET", `/api/account/orders/${number}`)).order.status, "cancelled");
+});
+
 await step("coupon: admin creates it, checkout applies it, redemption recorded", async () => {
   const code = `E2E${RUN}`;
   await admin.expect(201, "POST", "/api/admin/coupons", { code, title: "E2E flat 200 off", kind: "flat", value: 200, minOrder: 1000, perCustomer: 1, public: false });

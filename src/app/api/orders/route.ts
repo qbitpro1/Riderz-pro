@@ -3,6 +3,7 @@ import { placeOrder } from "@/lib/server/orders";
 import { housekeeping } from "@/lib/server/housekeeping";
 import { onlinePaymentsEnabled, releaseUnpaidOrdersSoon, startOnlinePayment } from "@/lib/server/payments";
 import { currentCustomer } from "@/lib/server/customers";
+import { codEnabled } from "@/lib/server/cod";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +13,8 @@ export const dynamic = "force-dynamic";
  * every price, the shipping and the total are worked out here. A signed-in customer's
  * order joins their account (from the session).
  *
- *   Online payment only (Razorpay).
- *   The Razorpay order is created here for the server's total, in paise; the browser only
+ *   Online payment (Razorpay) or cash on delivery (src/lib/server/cod.ts).
+ *   For online payment the Razorpay order is created here for the server's total, in paise; the browser only
  *   opens Checkout with it. Unpaid orders are released after UNPAID_HOLD_MINUTES.
  */
 export const POST = route(async (req: Request) => {
@@ -22,7 +23,10 @@ export const POST = route(async (req: Request) => {
   const input = await readJson(req, placeOrderSchema, 32 * 1024);
   await rateLimit(`order-mobile:${input.customer.mobile}`, 10, 60 * 60);
 
-  if (!onlinePaymentsEnabled()) {
+  if (input.paymentMethod === "cod" && !codEnabled()) {
+    throw new ApiError(409, "cod_unavailable", "Cash on delivery isn't available right now. Please pay online.");
+  }
+  if (input.paymentMethod === "online" && !onlinePaymentsEnabled()) {
     throw new ApiError(503, "payments_unavailable", "Online payment isn't available right now. Please try again in a few minutes.");
   }
 
@@ -32,6 +36,7 @@ export const POST = route(async (req: Request) => {
   const me = await currentCustomer();
   const order = await placeOrder(input, me?.id ?? null);
   const summary = { number: order.number, total: order.total };
+  if (input.paymentMethod === "cod") return ok({ order: summary, payment: null }, 201);
   const payment = await startOnlinePayment(order);
   return ok({ order: summary, payment }, 201);
 });

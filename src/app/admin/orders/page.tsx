@@ -75,6 +75,11 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                     {o.paymentMethod === "online" && (
                       <span className={`chip mt-1 ml-1 bg-transparent ${PAYMENT_TONE[o.paymentStatus]}`}>{PAYMENT_STATUS_LABELS[o.paymentStatus]}</span>
                     )}
+                    {o.paymentMethod === "cod" && (
+                      <span className={`chip mt-1 ml-1 bg-transparent ${o.paymentStatus === "paid" ? PAYMENT_TONE.paid : "border-gold/40 text-gold"}`}>
+                        {o.paymentStatus === "paid" ? "COD · paid" : "Cash on delivery"}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <ul className="mt-3 flex flex-wrap gap-2 border-t border-tint/8 pt-3 text-xs">

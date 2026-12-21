@@ -24,7 +24,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How do I place an order?",
-        a: "Add products to your cart, fill in your delivery details, then pay online with Razorpay. Your order is confirmed as soon as the payment goes through, and we send the confirmation by SMS, and by email if you gave us one.",
+        a: "Add products to your cart, fill in your delivery details, then pay online with Razorpay or choose cash on delivery (orders up to ₹10,000). An online order is confirmed as soon as the payment goes through, and we send the confirmation by SMS, and by email if you gave us one.",
         href: "/support/payments#how-to-pay",
         hrefLabel: "How to pay",
       },
@@ -150,7 +150,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How do I pay?",
-        a: "Pay online at checkout with Razorpay: UPI, cards, netbanking or wallets. An order not paid within 30 minutes is cancelled and nothing is charged; refunds go back to the original payment method.",
+        a: "Pay online at checkout with Razorpay (UPI, cards, netbanking or wallets), or choose cash on delivery on orders up to ₹10,000. An online order not paid within 30 minutes is cancelled and nothing is charged; refunds go back to the original payment method.",
         href: "/support/payments#how-to-pay",
         hrefLabel: "How to pay",
       },

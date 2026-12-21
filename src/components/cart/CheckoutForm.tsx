@@ -22,11 +22,12 @@ import type { LatLng } from "@/lib/tracking/geo";
  * payment: "paid"       paid online and confirmed
  *          "confirming" Razorpay reported success but our confirmation didn't answer (the webhook will settle it)
  *          "refund_due" the money arrived after the order had expired; it will be refunded
+ *          "cod"        cash on delivery: placed, paid at the door
  */
 export type PlacedOrder = {
   number: string;
   total: number;
-  payment: "paid" | "confirming" | "refund_due";
+  payment: "paid" | "confirming" | "refund_due" | "cod";
 };
 
 type PayPhase = "idle" | "creating" | "open" | "verifying" | "dismissed";
@@ -47,7 +48,7 @@ type Values = {
 const EMPTY: Values = { name: "", mobile: "", email: "", address: "", city: "", state: "", pincode: "", notes: "" };
 
 /**
- * Delivery details, then POST /api/orders. Online payment is the only way to order.
+ * Delivery details, then POST /api/orders. Online payment, or cash on delivery when it is on.
  *
  * The server prices the order and creates a Razorpay order; Razorpay Checkout
  * (loaded only now) takes the payment; /api/payments/razorpay/verify confirms it; then the cart
@@ -151,16 +152,20 @@ export function CheckoutForm({
 
   /* ---- payment ---- */
   const [onlineEnabled, setOnlineEnabled] = useState<boolean | null>(null);
+  const [cod, setCod] = useState<{ enabled: boolean; max: number }>({ enabled: false, max: 0 });
+  const [method, setMethod] = useState<"online" | "cod" | null>(null);
   const [phase, setPhase] = useState<PayPhase>("idle");
   const [pending, setPending] = useState<PendingPayment | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    api<{ enabled: boolean }>("/api/payments/razorpay/config")
-      .then(({ enabled }) => {
+    api<{ enabled: boolean; cod?: boolean; codMax?: number }>("/api/payments/razorpay/config")
+      .then(({ enabled, cod: codOn, codMax }) => {
         if (!alive) return;
         setOnlineEnabled(enabled);
+        setCod({ enabled: Boolean(codOn), max: codMax ?? 0 });
+        setMethod((m) => m ?? (enabled ? "online" : codOn ? "cod" : null));
       })
       .catch(() => alive && setOnlineEnabled(false));
     return () => {
@@ -215,6 +220,30 @@ export function CheckoutForm({
     }
   }
 
+  async function placeCod(details: CustomerDetails) {
+    const cartLines = lines.map((l) => ({ id: l.id, qty: l.qty, install: Boolean(l.install) }));
+    setPhase("creating");
+    try {
+      const res = await api<{ order: { number: string; total: number } }>("/api/orders", {
+        body: { customer: values, lines: cartLines, paymentMethod: "cod", deliveryPoint: point ?? undefined, couponCode: totals.couponCode },
+      });
+      clear();
+      rememberAddress(details);
+      setPhase("idle");
+      onPlaced({ number: res.order.number, total: res.order.total, payment: "cod" });
+    } catch (err) {
+      setPhase("idle");
+      if (err instanceof ApiFailure && err.status !== 503) {
+        const next: Record<string, string> = {};
+        for (const [k, v] of Object.entries(err.fields)) next[k.replace(/^customer\./, "")] = v;
+        setErrors(next);
+        setFormError(err.message);
+      } else {
+        setFormError("We couldn't place your order just now. Please try again in a few minutes.");
+      }
+    }
+  }
+
   async function confirmPayment(p: PendingPayment, res: RazorpaySuccess, details: CustomerDetails) {
     setPhase("verifying");
     setPayError(null);
@@ -251,6 +280,10 @@ export function CheckoutForm({
     setValues((v) => ({ ...v, [k]: e.target.value }));
   };
 
+  const codTooBig = cod.max > 0 && totals.total > cod.max;
+  // A COD choice whose cart has grown past the limit falls back to online payment.
+  const payWith = method === "cod" && codTooBig && onlineEnabled ? "online" : method;
+
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
   // An order already placed (payment retry) holds its own stock, which the cart check counts as
   // taken, so a retry is never blocked by it.
@@ -272,7 +305,8 @@ export function CheckoutForm({
       return;
     }
     setErrors({});
-    await payOnline(parsed.data);
+    if (payWith === "cod") await placeCod(parsed.data);
+    else await payOnline(parsed.data);
   }
 
   const field = (k: keyof Values, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -389,20 +423,36 @@ export function CheckoutForm({
 
       <div className="pt-1">
         <p className="label">Payment</p>
-        <div className={`rounded-sm border p-3 text-xs ${onlineEnabled === false ? "border-tint/10" : "border-accent"}`}>
-          <span className="flex items-center gap-1.5 font-semibold text-chalk">
-            <Icon name="shield" size={14} />
-            Pay online now
-          </span>
-          <span className="mt-0.5 block text-ash">
-            {onlineEnabled === null
-              ? "Checking…"
-              : onlineEnabled
-                ? "UPI, cards, netbanking and wallets, secured by Razorpay."
-                : DEV
-                  ? "Online payment not configured (set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)."
-                  : "Online payment isn't available right now. Please try again in a few minutes."}
-          </span>
+        <div className="space-y-2" role="radiogroup" aria-label="Payment method">
+          <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "online" ? "border-accent" : "border-tint/10"} ${onlineEnabled === false ? "cursor-not-allowed opacity-60" : ""}`}>
+            <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "online"} disabled={onlineEnabled !== true || Boolean(pending)} onChange={() => setMethod("online")} />
+            <span>
+              <span className="flex items-center gap-1.5 font-semibold text-chalk">
+                <Icon name="shield" size={14} />
+                Pay online now
+              </span>
+              <span className="mt-0.5 block text-ash">
+                {onlineEnabled === null
+                  ? "Checking…"
+                  : onlineEnabled
+                    ? "UPI, cards, netbanking and wallets, secured by Razorpay."
+                    : DEV
+                      ? "Online payment not configured (set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)."
+                      : "Online payment isn't available right now."}
+              </span>
+            </span>
+          </label>
+          {cod.enabled && (
+            <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "cod" ? "border-accent" : "border-tint/10"} ${codTooBig ? "cursor-not-allowed opacity-60" : ""}`}>
+              <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "cod"} disabled={codTooBig || Boolean(pending)} onChange={() => setMethod("cod")} />
+              <span>
+                <span className="font-semibold text-chalk">Cash on delivery</span>
+                <span className="mt-0.5 block text-ash">
+                  {codTooBig ? `For orders up to ${rupees(cod.max)}.` : "Pay in cash or UPI when your order arrives. We may call to confirm it."}
+                </span>
+              </span>
+            </label>
+          )}
         </div>
       </div>
 
@@ -432,9 +482,13 @@ export function CheckoutForm({
           Remove the {unavailable === 1 ? "item" : `${unavailable} items`} marked in your cart to pay.
         </p>
       )}
-      <button type="submit" disabled={payBusy || blocked || onlineEnabled !== true} aria-busy={payBusy} className="btn btn-primary btn-block">
+      <button type="submit" disabled={payBusy || blocked || (payWith === "cod" ? codTooBig : onlineEnabled !== true)} aria-busy={payBusy} className="btn btn-primary btn-block">
         <Icon name="shield" size={16} />
-        {phase === "creating"
+        {payWith === "cod" && !pending
+          ? phase === "creating"
+            ? "Placing your order…"
+            : `Place order · ${rupees(totals.total)} cash on delivery`
+          : phase === "creating"
           ? "Starting secure payment…"
           : phase === "open"
             ? "Waiting for payment…"

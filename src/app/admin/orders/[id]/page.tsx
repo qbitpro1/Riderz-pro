@@ -55,6 +55,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <p className="mt-3 text-sm text-ash">
           {ORDER_STATUS_LABELS[order.status]} · placed {fmtDateTime(order.createdAt)} via {order.channel}
           {order.paymentMethod === "online" ? ` · ${PAYMENT_STATUS_LABELS[order.paymentStatus]}` : ""}
+          {order.paymentMethod === "cod" ? ` · Cash on delivery${order.paymentStatus === "paid" ? ", paid" : `: collect ${rupees(order.total)}`}` : ""}
         </p>
         {(order.status === "confirmed" || order.status === "completed") && (
           <Link href={`/admin/orders/${order.id}/invoice`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
