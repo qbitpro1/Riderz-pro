@@ -31,7 +31,7 @@ export default function DesignPage() {
   const [name, setName] = useState("");
   const card = (i: number) => {
     const p = PRODUCTS[i]!;
-    return <ProductCard product={p} qty={qty[p.slug] ?? 0} onOpen={noop} onQty={(slug, n) => setQty((q) => ({ ...q, [slug]: n }))} />;
+    return <ProductCard product={p} qty={qty[p.slug] ?? 0} width={180} onOpen={noop} onQty={(x, n) => setQty((q) => ({ ...q, [x.slug]: n }))} />;
   };
 
   return (
@@ -43,7 +43,7 @@ export default function DesignPage() {
         </View>
         <View style={styles.pair}>
           {card(5)}
-          <ProductCard product={{ ...PRODUCTS[2]!, slug: "options", hasOptions: true }} qty={0} onOpen={noop} onQty={noop} />
+          <ProductCard product={{ ...PRODUCTS[2]!, slug: "options", hasOptions: true }} qty={0} width={180} onOpen={noop} onQty={noop} />
         </View>
       </Section>
 

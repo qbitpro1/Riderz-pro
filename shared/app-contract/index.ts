@@ -90,6 +90,8 @@ export type ProductList = {
   /** Only with the first page. */
   facets: { categories: Facet[]; groups: Facet[]; brands: Facet[]; availability: Facet[] } | null;
   sorts: { key: string; label: string }[];
+  /** The car the cards' `fits`, prices and photos are for: one named in the search wins over ?car=. */
+  car: { slug: string; name: string } | null;
 };
 
 export type HomeSection =

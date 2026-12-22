@@ -16,10 +16,12 @@ type Props = {
   max?: number;
   /** As wide as what it sits in, for product cards. */
   full?: boolean;
+  /** The main action of its page: filled, and said in full. */
+  strong?: boolean;
 };
 
 /** "Add" turns into − 1 + in the same place. It changes at once; the server catches up later. */
-export function AddButton({ name, qty, onChange, max = 99, full = false }: Props) {
+export function AddButton({ name, qty, onChange, max = 99, full = false, strong = false }: Props) {
   const c = useColors();
   // Only a tap fades the new state in. A card scrolling into view must not start an animation.
   const [tapped, setTapped] = useState(false);
@@ -31,12 +33,12 @@ export function AddButton({ name, qty, onChange, max = 99, full = false }: Props
   };
   const atMax = qty >= max;
   return (
-    <View style={[styles.box, full && styles.full]}>
+    <View style={[styles.box, full && styles.full, strong && styles.strong]}>
       {qty === 0 ? (
         <Animated.View key="add" entering={appear} style={styles.fill}>
-          <Pressable onPress={() => change(1)} accessibilityLabel={`Add ${name} to cart`} style={[styles.fill, styles.middle, styles.outline, { borderColor: c.accent, backgroundColor: c.bg }]}>
-            <Text variant="button" color="accent">
-              Add
+          <Pressable onPress={() => change(1)} accessibilityLabel={`Add ${name} to cart`} style={[styles.fill, styles.middle, styles.outline, { borderColor: c.accent, backgroundColor: strong ? c.accent : c.bg }]}>
+            <Text variant="button" color={strong ? "onAccent" : "accent"}>
+              {strong ? "Add to cart" : "Add"}
             </Text>
           </Pressable>
         </Animated.View>
@@ -61,6 +63,7 @@ const styles = StyleSheet.create({
   // Fixed size: swapping Add for the counter never moves anything around it.
   box: { width: 104, height: TOUCH - 8 },
   full: { width: "100%" },
+  strong: { height: TOUCH },
   fill: { ...StyleSheet.absoluteFill, borderRadius: radius.md },
   middle: { alignItems: "center", justifyContent: "center" },
   outline: { borderWidth: 1.5 },

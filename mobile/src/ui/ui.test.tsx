@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
-import { ProductCard, type CardProduct } from "@/features/catalog/ProductCard";
+import type { ProductCard as CardProduct } from "@contract";
+import { ProductCard } from "@/features/catalog/ProductCard";
 import { AddButton } from "./AddButton";
 import { Button } from "./Button";
 import { Price } from "./Price";
@@ -40,8 +41,8 @@ test("no saving is shown when MRP equals the price", async () => {
   expect(screen.queryByText(/off/)).toBeNull();
 });
 
-const product: CardProduct = { slug: "a", title: "Seat Cover", brand: "Autoform", price: 999, mrp: 1999, image: null, buyable: true, note: null, fits: true, hasOptions: false };
-const card = (p: Partial<CardProduct>) => <ProductCard product={{ ...product, ...p }} qty={0} onOpen={open} onQty={onQty} />;
+const product: CardProduct = { slug: "a", lineId: "a", seller: null, from: false, rating: null, title: "Seat Cover", brand: "Autoform", price: 999, mrp: 1999, image: null, buyable: true, note: null, fits: true, hasOptions: false };
+const card = (p: Partial<CardProduct>) => <ProductCard product={{ ...product, ...p }} qty={0} width={180} onOpen={open} onQty={onQty} />;
 const open = jest.fn();
 const onQty = jest.fn();
 beforeEach(() => jest.clearAllMocks());
@@ -55,6 +56,6 @@ test("a product that can't be bought says why and has no Add button", async () =
 test("a product with options opens instead of being added", async () => {
   await render(card({ hasOptions: true }));
   await fireEvent.press(screen.getByLabelText("Choose options for Seat Cover"));
-  expect(open).toHaveBeenCalledWith("a");
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ slug: "a" }));
   expect(onQty).not.toHaveBeenCalled();
 });

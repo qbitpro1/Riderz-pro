@@ -39,8 +39,8 @@ purpose, not by accident.
 | Animation | Reanimated 4, Gesture Handler | Runs off the main JavaScript thread |
 | Bottom sheets | @gorhom/bottom-sheet 5 | Options, filters, address picker |
 | Server data | TanStack Query 5 | Caching, retries, refresh |
-| Cart and settings | Zustand 5 with MMKV 4 | Read instantly at start |
-| Sign-in token | Expo SecureStore | Kept in the phone's protected storage, never in MMKV |
+| Cart and settings | Zustand 5, saved with Expo FileSystem | Read at once at start; part of every Expo app, so no extra native library. `lib/storage.ts` is the only file that knows |
+| Sign-in token | Expo SecureStore | Kept in the phone's protected storage, never in the saved files |
 | Photos | Expo Image | Disk cache, fade-in, blurred preview |
 | Payment | react-native-razorpay 3 | Needs a custom build, not Expo Go. Proved in phase 1 |
 | Notifications | Expo Notifications | Uses Google's and Apple's push services |
@@ -149,7 +149,7 @@ sequenceDiagram
 | Data | Lives in | Example |
 |---|---|---|
 | Belongs to the server | TanStack Query, saved to disk | products, orders, addresses |
-| Belongs to the shopper on this phone | Zustand and MMKV | cart, my car, recently viewed |
+| Belongs to the shopper on this phone | Zustand, saved on the phone | cart, my car, recently viewed |
 | Belongs to one screen | React state | open sheet, typed text |
 
 **The cart.** Changes show at once and are saved on the phone. A short pause later the app asks

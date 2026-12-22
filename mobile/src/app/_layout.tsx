@@ -3,15 +3,20 @@ import { Archivo_800ExtraBold } from "@expo-google-fonts/archivo/800ExtraBold";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { focusManager } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { AppState, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { persistOptions } from "@/api/persist";
+import { queryClient } from "@/api/queries";
 import { testScreensOn } from "@/lib/variant";
+import { flushSaved } from "@/stores/saved";
 import { font, useColors } from "@/theme";
 import { ToastProvider } from "@/ui";
 
@@ -31,9 +36,19 @@ export default function RootLayout() {
     SystemUI.setBackgroundColorAsync(c.bg).catch(() => {});
   }, [c.bg]);
 
+  // Coming back to the app refreshes what is on screen; leaving it writes the cart to the phone.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (Platform.OS !== "web") focusManager.setFocused(state === "active");
+      if (state !== "active") flushSaved();
+    });
+    return () => sub.remove();
+  }, []);
+
   if (!ready) return null;
   return (
     <GestureHandlerRootView style={styles.root}>
+      <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <ToastProvider>
         <BottomSheetModalProvider>
           <StatusBar style="auto" />
@@ -47,7 +62,13 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: c.bg },
             }}
           >
-            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="product/[slug]" options={{ headerShown: false }} />
+            <Stack.Screen name="product/photos" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
+            <Stack.Screen name="shop" options={{ title: "" }} />
+            <Stack.Screen name="cart" options={{ title: "Cart" }} />
+            <Stack.Screen name="wishlist" options={{ title: "Wishlist" }} />
+            <Stack.Screen name="car" options={{ headerShown: false, presentation: "modal" }} />
             {/* Test screens. In the store version they don't exist: a link to one goes home. */}
             <Stack.Protected guard={testScreensOn}>
               <Stack.Screen name="dev/design" options={{ title: "Design system" }} />
@@ -58,6 +79,7 @@ export default function RootLayout() {
           </Stack>
         </BottomSheetModalProvider>
       </ToastProvider>
+      </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );
 }

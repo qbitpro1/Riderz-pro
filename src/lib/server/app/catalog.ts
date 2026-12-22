@@ -105,6 +105,7 @@ export async function listProducts(params: URLSearchParams): Promise<ProductList
     next: start + PAGE_SIZE < found.length ? String(start + PAGE_SIZE) : null,
     facets,
     sorts: SORTS,
+    car: shownFor ? { slug: shownFor, name: findModelBySlug(shownFor)?.name ?? shownFor } : null,
   };
 }
 

@@ -11,6 +11,8 @@ type Show = (text: string, action?: Message["action"]) => void;
 
 const ToastContext = createContext<Show | null>(null);
 const SHOWN_MS = 3500;
+/** Above the tab bar and the cart bar. */
+const CLEAR = 144;
 
 /** One short message at the bottom, gone by itself. `action` is for "Undo". */
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -39,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           key={message.id}
           entering={FadeInDown.duration(motion.normal)}
           exiting={FadeOutDown.duration(motion.fast)}
-          style={[styles.toast, { bottom: bottom + space.xl, backgroundColor: c.primary }]}
+          style={[styles.toast, { bottom: bottom + CLEAR, backgroundColor: c.primary }]}
         >
           <Text variant="strong" style={[styles.text, { color: c.onPrimary }]} numberOfLines={3}>
             {message.text}

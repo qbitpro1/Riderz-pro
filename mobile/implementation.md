@@ -93,19 +93,23 @@ Razorpay fails in Expo, we decide on another way here, not in phase 4.
 
 **Goal:** the part people judge the app by.
 
-- [ ] Five tabs: Home, Categories, Search, Orders, Account
-- [ ] Home: my car at the top, search bar that stays, banners, category grid, product rows, offers
-- [ ] "What do you drive?": make, model, year. It can be skipped
-- [ ] Categories: rail on the left, products on the right, each scrolling on its own
-- [ ] Product card: photo, title, price, MRP, saving, fit badge, Add button that becomes − 1 +
-- [ ] Filters and sorting in a sheet, with counts
-- [ ] Search: results while typing, recent searches, suggestions, a helpful page when nothing matches
-- [ ] Product page: swipe and zoom photos, options, fit check, "Dispatched within 24 hours", specs, reviews,
+- [x] Five tabs: Home, Categories, Search, Orders, Account
+- [x] Home: my car at the top, search bar that stays, banners, category grid, product rows, offers
+- [x] "What do you drive?": make, model, year. It can be skipped
+- [x] Categories: rail on the left, products on the right, each scrolling on its own
+- [x] Product card: photo, title, price, MRP, saving, fit badge, Add button that becomes − 1 +
+- [x] Filters and sorting in a sheet, with counts
+- [x] Search: results while typing, recent searches, suggestions, a helpful page when nothing matches
+- [x] Product page: swipe and zoom photos, options, fit check, "Dispatched within 24 hours", specs, reviews,
       seller, similar products, Add button fixed at the bottom
-- [ ] "Coming soon" and "Out of stock" clearly shown, with no Add button
-- [ ] Cart bar above the tabs
-- [ ] Wishlist, recently viewed, share
-- [ ] Loading, empty, error and offline state on every screen
+- [x] "Coming soon" and "Out of stock" clearly shown, with no Add button
+- [x] Cart bar above the tabs
+- [x] Wishlist, recently viewed, share
+- [x] Loading, empty, error and offline state on every screen
+
+**Still to check on a real phone:** smooth scrolling, pinch to zoom, the share sheet, the keyboard, and the time from
+opening to a full cart. So far the screens were tried in the browser preview at phone size, light and dark.
+The wishlist and my car stay on the phone until sign-in arrives in phase 4.
 
 **Done when** you can go from opening the app to a full cart in under a minute, one-handed, and scrolling
 stays smooth on the test Android phone.

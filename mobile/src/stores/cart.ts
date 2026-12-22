@@ -1,0 +1,75 @@
+import type { AppImage, CartRequestLine, ProductCard, SellerRef } from "@contract";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { savedOnPhone } from "./saved";
+
+export const MAX_QTY = 99;
+export const MAX_LINES = 50;
+
+/** What the phone remembers about a line, so the cart shows at once. The server's price always wins. */
+export type SavedLine = {
+  id: string;
+  slug: string;
+  seller: SellerRef | null;
+  title: string;
+  variant: string | null;
+  image: AppImage | null;
+  price: number;
+  qty: number;
+  install: boolean;
+};
+
+type CartState = {
+  /** In the order they were added. */
+  lines: SavedLine[];
+  /** Adds the line, changes how many, or takes it out at 0. False when the cart is full. */
+  setQty: (line: Omit<SavedLine, "qty">, qty: number) => boolean;
+  remove: (id: string) => void;
+  /** Puts a removed line back where it was. */
+  restore: (line: SavedLine, index: number) => void;
+};
+
+export const useCart = create<CartState>()(
+  persist(
+    (set, get) => ({
+      lines: [],
+      setQty: (line, qty) => {
+        const n = Math.max(0, Math.min(MAX_QTY, Math.floor(qty)));
+        const { lines } = get();
+        const at = lines.findIndex((l) => l.id === line.id);
+        if (at === -1) {
+          if (n === 0) return true;
+          if (lines.length >= MAX_LINES) return false;
+          set({ lines: [...lines, { ...line, qty: n }] });
+        } else {
+          set({ lines: n === 0 ? lines.filter((l) => l.id !== line.id) : lines.map((l) => (l.id === line.id ? { ...l, ...line, qty: n } : l)) });
+        }
+        return true;
+      },
+      remove: (id) => set({ lines: get().lines.filter((l) => l.id !== id) }),
+      restore: (line, index) => {
+        const lines = get().lines.filter((l) => l.id !== line.id);
+        set({ lines: [...lines.slice(0, index), line, ...lines.slice(index)] });
+      },
+    }),
+    { name: "cart", version: 1, storage: savedOnPhone(), partialize: ({ lines }) => ({ lines }) },
+  ),
+);
+
+/** How many of one line are in the cart. A card listens only to its own line, so the others stay still. */
+export const useQty = (id: string): number => useCart((s) => s.lines.find((l) => l.id === id)?.qty ?? 0);
+
+export const countOf = (lines: SavedLine[]): number => lines.reduce((n, l) => n + l.qty, 0);
+export const roughTotal = (lines: SavedLine[]): number => lines.reduce((n, l) => n + l.price * l.qty, 0);
+export const toRequest = (lines: SavedLine[]): CartRequestLine[] => lines.map((l) => ({ id: l.id, qty: l.qty, ...(l.install ? { install: true } : {}) }));
+
+export const lineFromCard = (p: ProductCard): Omit<SavedLine, "qty"> => ({ id: p.lineId, slug: p.slug, seller: p.seller, title: p.title, variant: null, image: p.image, price: p.price ?? 0, install: false });
+
+/** The website's own name for a product with its choices (cartLineId in src/lib/store/types.ts there). */
+export function lineId(base: string, choices: Record<string, string>): string {
+  const picked = Object.keys(choices)
+    .sort()
+    .map((k) => `${k}=${choices[k]}`)
+    .join("&");
+  return picked ? `${base}?${picked}` : base;
+}

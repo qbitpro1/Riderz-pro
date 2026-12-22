@@ -1357,7 +1357,8 @@ await step("app: products page through without gaps; price and stock are the web
   assert.equal((await app.expect(200, "GET", `/products?category=${dept.value}`)).total, dept.count, "the count shown is the count found");
   const found = await app.expect(200, "GET", "/products?q=body%20cover");
   assert.ok(found.products.some((p) => p.slug === HOUSE), "search finds the body cover");
-  const forSwift = await app.expect(200, "GET", "/products?q=swift%20car%20cover");
+  const forSwift = await app.expect(200, "GET", "/products?q=swift%20car%20cover&car=thar");
+  assert.equal(forSwift.car.slug, "swift", "and says which car the results were checked for");
   assert.equal(forSwift.products.find((p) => p.slug === HOUSE)?.fits, true, "a car's name finds what fits it");
   assert.equal(forSwift.facets.categories.reduce((n, c) => n + c.count, 0), forSwift.total, "filter counts are of what was found");
   assert.equal((await app.expect(200, "GET", "/products?q=zzzznothing")).total, 0);

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ProductCard, type CardProduct } from "@/features/catalog/ProductCard";
+import type { ProductCard as CardProduct } from "@contract";
+import { ProductCard } from "@/features/catalog/ProductCard";
 import { smoothEnough, summarise, type FrameReport } from "@/lib/frames";
 import { sampleProducts } from "@/lib/sample";
 import { space, useColors } from "@/theme";
@@ -41,7 +42,7 @@ export default function GridTest() {
     });
   }, false);
 
-  const onQty = useCallback((slug: string, n: number) => setQty((q) => ({ ...q, [slug]: n })), []);
+  const onQty = useCallback((p: CardProduct, n: number) => setQty((q) => ({ ...q, [p.slug]: n })), []);
   const onOpen = useCallback(() => {}, []);
 
   useEffect(() => {
@@ -106,7 +107,7 @@ export default function GridTest() {
         keyExtractor={(p) => p.slug}
         renderItem={({ item }) => (
           <View style={styles.cell}>
-            <ProductCard product={item} qty={qty[item.slug] ?? 0} onOpen={onOpen} onQty={onQty} />
+            <ProductCard product={item} qty={qty[item.slug] ?? 0} width={180} onOpen={onOpen} onQty={onQty} />
           </View>
         )}
         contentContainerStyle={{ paddingHorizontal: space.lg - space.sm, paddingTop: space.lg, paddingBottom: bottom + space.xl }}
