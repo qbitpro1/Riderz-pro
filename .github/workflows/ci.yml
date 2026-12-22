@@ -1,12 +1,12 @@
-# Checks every push and pull request to the two working branches: types, lint, unit tests and a
-# production build. Nothing is deployed from here (the server pulls `stage`; docs/DEPLOY.md).
+# Checks every push and pull request to stage, main and mobile-app: types, lint, unit tests and a
+# production build. Nothing is deployed from here (the server builds `main`; docs/DEPLOY.md).
 name: Checks
 
 on:
   push:
-    branches: [stage, DB-new]
+    branches: [stage, main, mobile-app]
   pull_request:
-    branches: [stage, DB-new]
+    branches: [stage, main, mobile-app]
 
 permissions:
   contents: read
