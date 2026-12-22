@@ -1,0 +1,219 @@
+# Riderzpro buyer app: implementation
+
+Seven phases. Each ends with something you can hold and try, and with checks that must pass before the next
+begins. Background is in [plan.md](plan.md) and [architecture.md](architecture.md).
+
+**Every task is built and checked on Android and iOS together.** Only the store releases in phase 7 happen
+one after the other.
+
+| Phase | Result |
+|---|---|
+| 1. Foundation | An empty but real Riderzpro app installed on an Android phone and an iPhone |
+| 2. App APIs | The server can feed the app |
+| 3. Browse | Shoppers can find and look at products |
+| 4. Buy | Shoppers can place a real order |
+| 5. After the order | Tracking, notifications, account and help |
+| 6. Premium polish | Fast, smooth and solid |
+| 7. Release | On Google Play, then the App Store |
+
+There are no dates here, because they depend on who works on it and how many hours a week. Waiting on
+others (accounts, D-U-N-S, SMS templates, store reviews) is outside our control, so those start in phase 1.
+
+## How we work
+
+- Branch `mobile-app`. The website stays on `stage` and `main`.
+- Server changes from phase 2 only add new files and columns. They reach `stage`, then `main`, in small
+  pieces when the owner agrees, with the website's own checks passing.
+- Database migrations are only ever added. The live database is never reset.
+- A phase is done when all its boxes are ticked, on both platforms.
+
+---
+
+## Phase 1: foundation and risky things first
+
+**Goal:** prove the uncertain parts before building on them.
+
+Set up
+- [ ] Install full Xcode (version 26 or later) and Android Studio on the Mac. Neither is there today, only
+      Apple's command line tools. Until then, cloud builds on real phones work
+- [ ] Create the Expo project in `mobile/` with exact versions pinned
+- [ ] Exclude `mobile/` from the website's TypeScript, ESLint and Vitest; prove the website still builds
+- [ ] App ID `com.riderzpro.app`, name, icon and splash screen
+- [ ] Development, preview and production builds in EAS
+- [ ] Automatic checks for `mobile/`: types, lint, tests. Today they run only for `stage` and `DB-new`
+
+Design system
+- [ ] Colours, type and spacing from the website, dark and light
+- [ ] Button, IconButton, Text, Price, Chip, Input, Card, Sheet, Skeleton, Toast, EmptyState
+- [ ] One screen in the development build that shows them all
+
+Prove the risky parts
+- [ ] Razorpay test payment inside our build, on Android and iOS
+- [ ] A push notification arrives on both phones
+- [ ] A grid of 500 products with photos scrolls smoothly on a mid-range Android phone
+
+Owner, start now
+- [ ] D-U-N-S number, then Google Play and Apple developer accounts in the company's name
+- [ ] SMS provider and DLT templates
+- [ ] Razorpay account, with test keys first
+
+**Done when** the app opens on both phones with the Riderzpro look, and all three risky parts work. If
+Razorpay fails in Expo, we decide on another way here, not in phase 4.
+
+---
+
+## Phase 2: APIs for the app
+
+**Goal:** everything the app needs from the server, tested without the app.
+
+**Needs:** HTTPS on riderzpro.com for real phones. Development can start against a local server.
+
+- [ ] `shared/app-contract` with request and response shapes
+- [ ] Token sign-in: a new column on `customer_sessions`, `Authorization` header only, the same limits as the
+      website
+- [ ] `/config`, `/home`, `/categories`, `/vehicles`
+- [ ] `/products` with search, filters, sorting, my car and pages; `/products/{slug}`; seller products
+- [ ] `/auth/...` and `/me/...` around the existing account functions
+- [ ] `/cart/check`, `/coupons/check`, `/orders` with `Idempotency-Key`, `/payments/verify`
+- [ ] `/me/orders`, order detail, tracking, invoice
+- [ ] Photo links at the right size, including products that still use stock photos
+- [ ] Home sections the owner can order and switch from Admin, without an app release
+- [ ] New steps in the e2e script for every route
+
+**Done when**
+- [ ] Prices, stock and "Coming soon" match the website for the same product
+- [ ] Sending the same order twice with one key creates one order
+- [ ] A website cookie does not work on app routes, and an app token does not work on admin or seller routes
+- [ ] All existing website tests still pass
+
+---
+
+## Phase 3: browse
+
+**Goal:** the part people judge the app by.
+
+- [ ] Five tabs: Home, Categories, Search, Orders, Account
+- [ ] Home: my car at the top, search bar that stays, banners, category grid, product rows, offers
+- [ ] "What do you drive?": make, model, year. It can be skipped
+- [ ] Categories: rail on the left, products on the right, each scrolling on its own
+- [ ] Product card: photo, title, price, MRP, saving, fit badge, Add button that becomes − 1 +
+- [ ] Filters and sorting in a sheet, with counts
+- [ ] Search: results while typing, recent searches, suggestions, a helpful page when nothing matches
+- [ ] Product page: swipe and zoom photos, options, fit check, "Dispatched within 24 hours", specs, reviews,
+      seller, similar products, Add button fixed at the bottom
+- [ ] "Coming soon" and "Out of stock" clearly shown, with no Add button
+- [ ] Cart bar above the tabs
+- [ ] Wishlist, recently viewed, share
+- [ ] Loading, empty, error and offline state on every screen
+
+**Done when** you can go from opening the app to a full cart in under a minute, one-handed, and scrolling
+stays smooth on the test Android phone.
+
+---
+
+## Phase 4: buy
+
+**Goal:** a real order, placed in the app, visible in Admin and to the seller.
+
+- [ ] Cart: quantity, remove with undo, coupons, free-delivery progress, notes on price changes and stock
+- [ ] Sign in and sign up in a sheet over the cart, by code or password. The cart is never lost
+- [ ] The code fills in by itself where the phone allows it
+- [ ] Merge the phone's cart with the account's cart
+- [ ] Addresses: pick, add, edit; detect location; pincode checks
+- [ ] Checkout on one screen: address, payment, total, one button
+- [ ] Cash on delivery, with the same limit as the website
+- [ ] Razorpay: success, failure, cancelled, app closed halfway, try again
+- [ ] Order placed screen with number, amount and what happens next
+- [ ] A clear message for every refusal: sold out, price changed, limit, coupon, maintenance
+
+**Done when**
+- [ ] COD and test-mode Razorpay orders work on both platforms and match in Admin, to the rupee
+- [ ] Losing the network at each step never creates a second order or a lost payment
+- [ ] A cart started on the website can be ordered in the app
+
+Real payments start only when the owner adds the live Razorpay keys.
+
+---
+
+## Phase 5: after the order
+
+**Goal:** buyers never have to call to ask where their order is.
+
+- [ ] Orders list and detail with status steps, items by seller, courier and tracking number
+- [ ] Amount still to pay on delivery, refunds and invoice
+- [ ] Live map and delivery code while a Riderzpro rider is on the way
+- [ ] Push: store the phone's address, send once per event, open the right order when tapped
+- [ ] Events: confirmed, shipped, rider arriving, delivered, cancelled, refunded
+- [ ] Ask for notification permission after the first order
+- [ ] Reorder and review
+- [ ] Account: name, contacts, password, addresses, my car, wishlist, notification choices
+- [ ] Delete account inside the app
+- [ ] Help: FAQ, policies, support messages, call, WhatsApp
+- [ ] Product links from the website open the app
+
+**Done when** moving an order through every status in Admin and the seller portal shows correctly in the
+app, with one notification each.
+
+---
+
+## Phase 6: premium polish
+
+**Goal:** the difference between working and lovely.
+
+Speed
+- [ ] Measure every target in plan.md on real phones and fix what misses
+- [ ] Smaller app download, faster start, no work during scrolling
+
+Feel
+- [ ] Photo grows from card to product page
+- [ ] Add-to-cart, cart bar and order-placed moments; light haptics
+- [ ] Review every screen for spacing, wording and one-handed use, in dark and light
+
+Solid
+- [ ] Slow network, no network, small screens, large text, screen readers, reduced motion
+- [ ] Crash reports and usage counts without personal details
+- [ ] Maintenance and "please update" screens
+- [ ] Website deploys without downtime, so an update no longer stops orders in the app
+- [ ] Load test of the app APIs; the live server is small and may need to grow
+- [ ] Whole-app tests on both platforms
+
+**Done when** all targets are met and ten people outside the team can order without help.
+
+---
+
+## Phase 7: release, Android then iOS
+
+**Needs:** products people can buy, our own photos, company details on invoices and policies, live HTTPS.
+
+Both stores
+- [ ] Name, description, keywords, screenshots, privacy policy and support pages
+- [ ] Privacy answers that match what the app really collects
+- [ ] A test account for reviewers that needs no code
+- [ ] Real order from placing to delivery to refund, on the release build
+
+Android first
+- [ ] Target Android 16 (API 36) or later, app signing by Google Play
+- [ ] Internal test, then closed test. A new personal account needs 12 testers for 14 days
+- [ ] Release to 10%, then 50%, then everyone, watching crashes and orders
+
+Then iOS
+- [ ] Built with Xcode 26 or later
+- [ ] TestFlight with the same testers
+- [ ] App Review, then phased release
+
+After launch
+- [ ] Watch crashes, failed payments and drop-offs daily for two weeks
+- [ ] Small fixes through EAS Update; anything native through the stores
+- [ ] Choose the next features from what buyers ask for
+
+**Done when** a buyer can install Riderzpro from both stores, order, pay and track.
+
+---
+
+## Phase 1 starts with
+
+1. Install Xcode and Android Studio.
+2. Create the Expo project and the build profiles.
+3. Try Razorpay, notifications and the long list on two real phones.
+
+The owner can begin the D-U-N-S and developer accounts today, since those have the longest wait.
