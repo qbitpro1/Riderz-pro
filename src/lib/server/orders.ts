@@ -208,6 +208,8 @@ export async function checkCartLines(lines: { id: string; qty: number }[]): Prom
 export async function placeOrder(
   input: PlaceOrderInput,
   customerId: string | null = null,
+  /** The buyer app's Idempotency-Key and what was asked with it (placeOrderOnce in app/orders.ts). */
+  request: { key: string; hash: string } | null = null,
 ): Promise<PlacedOrderRecord> {
   const { customer } = input;
   const method = input.paymentMethod;
@@ -247,8 +249,8 @@ export async function placeOrder(
       const candidate = newOrderNumber();
       const rows = await q<{ number: string }>(
         `INSERT INTO orders (id, number, customer_name, customer_phone, customer_email, address, city, state, pincode, notes, subtotal, shipping, total, customer_id,
-                             payment_method, channel, delivery_lat, delivery_lng, delivery_geo, delivery_geo_at, discount, coupon_code)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,CASE WHEN $17::float8 IS NULL THEN NULL ELSE now() END,$20,$21)
+                             payment_method, channel, delivery_lat, delivery_lng, delivery_geo, delivery_geo_at, discount, coupon_code, request_key, request_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,CASE WHEN $17::float8 IS NULL THEN NULL ELSE now() END,$20,$21,$22,$23)
          ON CONFLICT (number) DO NOTHING RETURNING number`,
         [
           orderId, candidate, customer.name, customer.mobile, customer.email, customer.address, customer.city,
@@ -256,7 +258,7 @@ export async function placeOrder(
           method, "online",
           // "Detect my location" at checkout; without it the address is geocoded when a rider accepts.
           input.deliveryPoint?.lat ?? null, input.deliveryPoint?.lng ?? null, input.deliveryPoint ? "device" : null,
-          discount, coupon?.code ?? null,
+          discount, coupon?.code ?? null, request?.key ?? null, request?.hash ?? null,
         ],
       );
       if (rows[0]) number = rows[0].number;

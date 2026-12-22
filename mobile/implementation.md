@@ -69,23 +69,23 @@ Razorpay fails in Expo, we decide on another way here, not in phase 4.
 
 **Needs:** HTTPS on riderzpro.com for real phones. Development can start against a local server.
 
-- [ ] `shared/app-contract` with request and response shapes
-- [ ] Token sign-in: a new column on `customer_sessions`, `Authorization` header only, the same limits as the
+- [x] `shared/app-contract` with request and response shapes
+- [x] Token sign-in: a new column on `customer_sessions`, `Authorization` header only, the same limits as the
       website
-- [ ] `/config`, `/home`, `/categories`, `/vehicles`
-- [ ] `/products` with search, filters, sorting, my car and pages; `/products/{slug}`; seller products
-- [ ] `/auth/...` and `/me/...` around the existing account functions
-- [ ] `/cart/check`, `/coupons/check`, `/orders` with `Idempotency-Key`, `/payments/verify`
-- [ ] `/me/orders`, order detail, tracking, invoice
-- [ ] Photo links at the right size, including products that still use stock photos
-- [ ] Home sections the owner can order and switch from Admin, without an app release
-- [ ] New steps in the e2e script for every route
+- [x] `/config`, `/home`, `/categories`, `/vehicles`
+- [x] `/products` with search that understands car names, filters, sorting, my car and pages; `/products/{slug}`; seller products
+- [x] `/auth/...` and `/me/...` around the existing account functions
+- [x] `/cart`, `/offers`, `/coupons/check`, `/orders` with `Idempotency-Key`, `/payments/verify`
+- [x] `/me/orders`, order detail, tracking, invoice
+- [x] Photo links at the right size, including products that still use stock photos
+- [x] Home sections the owner can order and switch from Admin, without an app release
+- [x] New steps in the e2e script for every route (11 steps, `scripts/test-e2e-flows.mjs`)
 
 **Done when**
-- [ ] Prices, stock and "Coming soon" match the website for the same product
-- [ ] Sending the same order twice with one key creates one order
-- [ ] A website cookie does not work on app routes, and an app token does not work on admin or seller routes
-- [ ] All existing website tests still pass
+- [x] Prices, stock and "Coming soon" match the website for the same product
+- [x] Sending the same order twice with one key creates one order
+- [x] A website cookie does not work on app routes, and an app token does not work on admin or seller routes
+- [x] All existing website tests still pass
 
 ---
 

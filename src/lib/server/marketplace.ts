@@ -370,3 +370,22 @@ export async function marketplaceUrls(): Promise<{ path: string; lastModified: D
     ];
   });
 }
+
+/** A seller's product as a cart shows it. */
+export type VendorLineInfo = { slug: string; title: string; brand: string; image: string | null; price: number; mrp: number; seller: SellerRef };
+
+/** The live products behind some marketplace cart lines (by product slug). Ones no longer sold are left out. */
+export async function vendorLineInfo(slugs: string[]): Promise<Map<string, VendorLineInfo>> {
+  if (!slugs.length) return new Map();
+  const rows = await sql<JoinedRow>(
+    `SELECT ${JOINED_COLUMNS} FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id WHERE ${LIVE_PRODUCT_WHERE} AND p.slug = ANY($1)`,
+    [slugs],
+  );
+  return new Map(
+    rows.flatMap((r) =>
+      r.v_slug && r.v_store_name
+        ? [[r.slug, { slug: r.slug, title: r.title, brand: r.brand, image: r.images?.[0] ?? null, price: r.price, mrp: r.mrp, seller: { id: r.v_id, name: r.v_store_name, slug: r.v_slug } }]]
+        : [],
+    ),
+  );
+}

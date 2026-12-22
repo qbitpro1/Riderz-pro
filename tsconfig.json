@@ -25,6 +25,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@contract": [
+        "./shared/app-contract/index.ts"
       ]
     }
   },

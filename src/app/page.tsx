@@ -13,6 +13,7 @@ import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { ReviewCard } from "@/components/community/Cards";
 import { sortItems } from "@/lib/catalog";
 import { getCatalog } from "@/lib/server/catalog";
+import { HOME_SLIDES } from "@/lib/data/home-slides";
 import { COLLECTIONS } from "@/lib/data/collections";
 import {
   DEPARTMENTS,
@@ -27,7 +28,6 @@ import { liveVendorItems } from "@/lib/server/marketplace";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
 import { SITE } from "@/lib/data/site";
 import { rupees } from "@/lib/format";
-import type { MediaKey } from "@/lib/media";
 import { pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -38,57 +38,6 @@ export const metadata: Metadata = pageMeta({
 });
 
 const FREE_SHIPPING_OVER = 2000;
-
-const SLIDES: {
-  eyebrow: string;
-  title: string;
-  copy: string;
-  cta: string;
-  href: string;
-  image: MediaKey;
-}[] = [
-  // Car and bike covers are what is on sale today (src/lib/catalog/on-sale.ts), so they lead.
-  {
-    eyebrow: "Car & Bike Covers",
-    title: "A cover made for your car",
-    copy: "All-weather body covers made for your car model, and bike covers. In stock, delivered across India.",
-    cta: "Shop covers",
-    href: groupHref("covers-guards", "exterior"),
-    image: "cityNightRain",
-  },
-  {
-    eyebrow: "Interior",
-    title: "Seat covers, cut to your car",
-    copy: "Covers, mats and comfort pieces made for your exact model.",
-    cta: "Shop seat covers",
-    href: groupHref("interior", "seat-covers"),
-    image: "cockpitScreen",
-  },
-  {
-    eyebrow: "Multimedia",
-    title: "Sound that fills the cabin",
-    copy: "Speakers, subwoofers, amplifiers and head units, installed properly.",
-    cta: "Shop multimedia",
-    href: departmentHref("multimedia"),
-    image: "speakerCone",
-  },
-  {
-    eyebrow: "Lighting Solutions",
-    title: "See further. Be seen.",
-    copy: "Projectors, LED bulbs, DRLs and fog lamps, wired with relays and fuses.",
-    cta: "Shop lighting",
-    href: departmentHref("lighting"),
-    image: "tailLightBokeh",
-  },
-  {
-    eyebrow: "Off-Roading",
-    title: "Gear for the unpaved",
-    copy: "Recovery, armour and expedition hardware for the trail.",
-    cta: "Shop off-roading",
-    href: departmentHref("off-roading"),
-    image: "defenderSaltFlat",
-  },
-];
 
 const SERVICES = withoutHiddenStudio([
   { href: "/ppf", label: "Paint protection film" },
@@ -170,8 +119,8 @@ export default async function HomePage() {
       <h1 className="sr-only">Riderzpro — car accessories, fitted right</h1>
 
       {/* 1 — HERO CAROUSEL ------------------------------------------------ */}
-      <HeroCarousel labels={SLIDES.map((s) => s.eyebrow)}>
-        {SLIDES.map((s, i) => (
+      <HeroCarousel labels={HOME_SLIDES.map((s) => s.eyebrow)}>
+        {HOME_SLIDES.map((s, i) => (
           <div key={s.eyebrow} className="relative flex min-h-[80svh] flex-col justify-end overflow-hidden bg-void md:min-h-[88svh]">
             <Photo media={s.image} sizes="100vw" priority={i === 0} className="opacity-90" />
             <div className="absolute inset-0 scrim" />

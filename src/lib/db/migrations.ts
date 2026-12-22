@@ -1297,4 +1297,16 @@ UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, updated_a
  WHERE payment_method = 'cod' AND status = 'completed' AND payment_status = 'pending';
 `,
   },
+  {
+    // The buyer app (mobile/, src/app/api/app/v1). `kind` keeps its tokens and the website's cookies
+    // apart: neither works in place of the other. `request_key` is the app's Idempotency-Key: a phone
+    // that lost its connection can send the same order again and gets the first one back.
+    id: "029_buyer_app",
+    sql: `
+ALTER TABLE customer_sessions ADD COLUMN kind text NOT NULL DEFAULT 'web' CHECK (kind IN ('web','app'));
+ALTER TABLE orders ADD COLUMN request_key text;
+ALTER TABLE orders ADD COLUMN request_hash text;
+CREATE UNIQUE INDEX orders_request_key_idx ON orders (customer_id, request_key) WHERE request_key IS NOT NULL;
+`,
+  },
 ];

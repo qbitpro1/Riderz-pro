@@ -46,6 +46,9 @@ import { vehicleLabel } from "@/lib/rider/types";
  * orders placed with the account's verified mobile join the account at sign-in and whenever its
  * order list loads. Email is not used for this: it is optional and unverified at checkout.
  *
+ * The buyer app signs in through the same functions with `kind: "app"`: it gets the token itself instead
+ * of a cookie, sends it as `Authorization: Bearer`, and its routes read only that (src/lib/server/app).
+ *
  * Use `currentCustomer()` in server components and route handlers that also serve guests,
  * `requireCustomer()` in account API routes (throws 401), `customerPage()` in account pages
  * (redirects to sign-in).
@@ -86,13 +89,18 @@ async function sessionToken(): Promise<string | null> {
   return token && token.length <= 100 ? token : null;
 }
 
-async function startSession(customerId: string, userAgent: string | null): Promise<void> {
+/** "web": an HttpOnly cookie. "app": the token is handed to the buyer app, and no cookie is set. */
+export type SessionKind = "web" | "app";
+
+/** Opens a session. Answers the token for the app, null for the website (its cookie is set). */
+async function startSession(customerId: string, userAgent: string | null, kind: SessionKind): Promise<string | null> {
   const token = newToken();
   await sql(
-    `INSERT INTO customer_sessions (token_hash, customer_id, expires_at, user_agent)
-     VALUES ($1, $2, now() + make_interval(days => $3), $4)`,
-    [sha256(token), customerId, SESSION_DAYS, (userAgent ?? "").slice(0, 200)],
+    `INSERT INTO customer_sessions (token_hash, customer_id, expires_at, user_agent, kind)
+     VALUES ($1, $2, now() + make_interval(days => $3), $4, $5)`,
+    [sha256(token), customerId, SESSION_DAYS, (userAgent ?? "").slice(0, 200), kind],
   );
+  if (kind === "app") return token;
   (await cookies()).set(CUSTOMER_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -100,6 +108,7 @@ async function startSession(customerId: string, userAgent: string | null): Promi
     path: "/",
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   });
+  return null;
 }
 
 export async function endCustomerSession(): Promise<void> {
@@ -110,22 +119,31 @@ export async function endCustomerSession(): Promise<void> {
 }
 
 /** Ends every session of this customer, this one included. */
-export async function endAllCustomerSessions(customerId: string): Promise<void> {
+export async function endAllCustomerSessions(customerId: string, kind: SessionKind = "web"): Promise<void> {
   await sql("DELETE FROM customer_sessions WHERE customer_id = $1", [customerId]);
-  (await cookies()).delete(CUSTOMER_COOKIE);
+  if (kind === "web") (await cookies()).delete(CUSTOMER_COOKIE);
+}
+
+/** Signs one phone out. */
+export async function endAppSession(token: string): Promise<void> {
+  await sql("DELETE FROM customer_sessions WHERE token_hash = $1 AND kind = 'app'", [sha256(token)]);
 }
 
 /** The signed-in customer, or null. Never throws for a missing database (guests keep shopping). */
 export async function currentCustomer(): Promise<CustomerSelf | null> {
   const token = await sessionToken();
-  if (!token) return null;
+  return token ? customerForToken(token, "web") : null;
+}
+
+/** Who a session token belongs to, or null. A token only works for the kind it was made for. */
+export async function customerForToken(token: string, kind: SessionKind): Promise<CustomerSelf | null> {
   let row: (CustomerRow & { last_seen_at: Date }) | null;
   try {
     row = await sqlOne<CustomerRow & { last_seen_at: Date }>(
       `SELECT c.id, c.name, c.mobile, c.email, c.mobile_verified_at, c.email_verified_at, c.password_hash IS NOT NULL AS has_password, c.car, s.last_seen_at
          FROM customer_sessions s JOIN customers c ON c.id = s.customer_id
-        WHERE s.token_hash = $1 AND s.expires_at > now()`,
-      [sha256(token)],
+        WHERE s.token_hash = $1 AND s.kind = $2 AND s.expires_at > now()`,
+      [sha256(token), kind],
     );
   } catch (err) {
     if (err instanceof DatabaseNotConfigured) return null;
@@ -133,7 +151,11 @@ export async function currentCustomer(): Promise<CustomerSelf | null> {
   }
   if (!row) return null;
   if (Date.now() - new Date(row.last_seen_at).getTime() > 10 * 60 * 1000) {
-    await sql("UPDATE customer_sessions SET last_seen_at = now() WHERE token_hash = $1", [sha256(token)]);
+    // A phone in use stays signed in: each day's use moves the app's 60 days forward.
+    await sql(
+      `UPDATE customer_sessions SET last_seen_at = now()${kind === "app" ? ", expires_at = now() + make_interval(days => $2)" : ""} WHERE token_hash = $1`,
+      kind === "app" ? [sha256(token), SESSION_DAYS] : [sha256(token)],
+    );
   }
   return toSelf(row);
 }
@@ -189,7 +211,7 @@ async function accountForProvenContact(q: Query, column: "mobile" | "email", tar
  * Checks the code and signs in, creating the account on first use. Returns whether the account is
  * new (the page then asks for a name).
  */
-export async function signInWithCode(id: Identifier, code: string, userAgent: string | null): Promise<{ created: boolean }> {
+export async function signInWithCode(id: Identifier, code: string, userAgent: string | null, kind: SessionKind = "web"): Promise<{ created: boolean; token: string | null }> {
   // Development only: the shared dev login (src/lib/dev-login.ts) takes its password as the code.
   if (!(id.channel === "email" && isDevLogin(id.target, code))) {
     await checkOtp({ target: id.target, purpose: "customer_login", code });
@@ -211,9 +233,9 @@ export async function signInWithCode(id: Identifier, code: string, userAgent: st
   });
 
   if (id.channel === "mobile") await claimGuestOrders(customerId, id.target);
-  await startSession(customerId, userAgent);
-  await audit(actor(customerId), created ? "customer.signup" : "customer.signin", { detail: { channel: id.channel } }).catch(() => {});
-  return { created };
+  const token = await startSession(customerId, userAgent, kind);
+  await audit(actor(customerId), created ? "customer.signup" : "customer.signin", { detail: { channel: id.channel, ...(kind === "app" ? { app: true } : {}) } }).catch(() => {});
+  return { created, token };
 }
 
 /**
@@ -236,7 +258,7 @@ export async function signInWithGoogle(email: string, name: string | null, userA
     if (!rows[0]) throw new ApiError(409, "retry", "Please try signing in again.");
     return { customerId: id, created: true };
   });
-  await startSession(customerId, userAgent);
+  await startSession(customerId, userAgent, "web");
   await audit(actor(customerId), created ? "customer.signup" : "customer.signin", { detail: { channel: "google" } }).catch(() => {});
   return { created };
 }
@@ -244,21 +266,22 @@ export async function signInWithGoogle(email: string, name: string | null, userA
 const WRONG_LOGIN = () => new ApiError(401, "bad_credentials", "That mobile/email and password don't match.");
 
 /** Signs in with a password. One answer for every failure, in the same time, so accounts can't be discovered. */
-export async function signInWithPassword(id: Identifier, password: string, userAgent: string | null): Promise<void> {
+export async function signInWithPassword(id: Identifier, password: string, userAgent: string | null, kind: SessionKind = "web"): Promise<string | null> {
   const where = id.channel === "mobile" ? "mobile = $1" : "lower(email) = $1";
   const row = await sqlOne<{ id: string; password_hash: string | null }>(`SELECT id, password_hash FROM customers WHERE ${where}`, [id.target]);
   const okPassword = await verifyPassword(password, row?.password_hash ?? (await decoyHash()));
   if (!row?.password_hash || !okPassword) throw WRONG_LOGIN();
   await sql("UPDATE customers SET last_login_at = now(), updated_at = now() WHERE id = $1", [row.id]);
-  await startSession(row.id, userAgent);
-  await audit(actor(row.id), "customer.signin", { detail: { channel: "password" } }).catch(() => {});
+  const token = await startSession(row.id, userAgent, kind);
+  await audit(actor(row.id), "customer.signin", { detail: { channel: "password", ...(kind === "app" ? { app: true } : {}) } }).catch(() => {});
+  return token;
 }
 
 /**
  * Opens an account with a password, for a mobile or email no code can be sent to. The contact stays
  * unverified. The route decides when this is allowed.
  */
-export async function signUpWithPassword(input: { id: Identifier; name: string; password: string }, userAgent: string | null): Promise<void> {
+export async function signUpWithPassword(input: { id: Identifier; name: string; password: string }, userAgent: string | null, kind: SessionKind = "web"): Promise<string | null> {
   const column = input.id.channel === "mobile" ? "mobile" : "email";
   const newCustomer = newId("cus");
   const rows = await sql<{ id: string }>(
@@ -270,12 +293,13 @@ export async function signUpWithPassword(input: { id: Identifier; name: string; 
     const what = column === "mobile" ? "mobile number" : "email";
     throw new ApiError(409, "exists", `An account with this ${what} already exists. Sign in instead.`, { identifier: `This ${what} already has an account. Sign in instead.` });
   }
-  await startSession(newCustomer, userAgent);
-  await audit(actor(newCustomer), "customer.signup", { detail: { channel: "password", contact: column } }).catch(() => {});
+  const token = await startSession(newCustomer, userAgent, kind);
+  await audit(actor(newCustomer), "customer.signup", { detail: { channel: "password", contact: column, ...(kind === "app" ? { app: true } : {}) } }).catch(() => {});
+  return token;
 }
 
 /** Adds or changes the account's password. Other devices are signed out; this one stays. */
-export async function setCustomerPassword(customerId: string, current: string | undefined, next: string, userAgent: string | null): Promise<void> {
+export async function setCustomerPassword(customerId: string, current: string | undefined, next: string, userAgent: string | null, kind: SessionKind = "web"): Promise<string | null> {
   const row = await sqlOne<{ password_hash: string | null }>("SELECT password_hash FROM customers WHERE id = $1", [customerId]);
   if (!row) throw new ApiError(401, "signed_out", "Please sign in again.");
   if (row.password_hash && !(await verifyPassword(current ?? "", row.password_hash))) {
@@ -283,8 +307,9 @@ export async function setCustomerPassword(customerId: string, current: string | 
   }
   await sql("UPDATE customers SET password_hash = $2, updated_at = now() WHERE id = $1", [customerId, await hashPassword(next)]);
   await sql("DELETE FROM customer_sessions WHERE customer_id = $1", [customerId]);
-  await startSession(customerId, userAgent);
+  const token = await startSession(customerId, userAgent, kind);
   await audit(actor(customerId), "customer.password_set").catch(() => {});
+  return token;
 }
 
 /** Guest orders placed with this (now verified) mobile join the account. */
@@ -324,13 +349,13 @@ export async function contactFree(customerId: string, id: Identifier): Promise<b
  * Deletes the account: profile, sessions, addresses, wishlist and saved car go. Orders stay (sellers,
  * invoices and tax records need them) but are no longer linked to an account.
  */
-export async function deleteAccount(customerId: string): Promise<void> {
+export async function deleteAccount(customerId: string, kind: SessionKind = "web"): Promise<void> {
   await transaction(async (q) => {
     await q("UPDATE orders SET customer_id = NULL WHERE customer_id = $1", [customerId]);
     await q("UPDATE customer_tickets SET customer_id = NULL WHERE customer_id = $1", [customerId]);
     await q("DELETE FROM customers WHERE id = $1", [customerId]);
   });
-  (await cookies()).delete(CUSTOMER_COOKIE);
+  if (kind === "web") (await cookies()).delete(CUSTOMER_COOKIE);
   await audit(actor(customerId), "customer.delete").catch(() => {});
 }
 

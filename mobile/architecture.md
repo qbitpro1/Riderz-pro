@@ -82,7 +82,7 @@ Two guards so the app never breaks the website:
 live tracking, reviews, coupons, cart check, placing orders, Razorpay start and verify, support tickets,
 location to address, photos.
 
-**Missing, and built in phase 2:**
+**Missing before phase 2** (all but push notifications are built now; those come in phase 5):
 
 1. **Product APIs.** The website reads the catalogue inside its own pages, so there is no list or product
    API for an app to call.
@@ -99,9 +99,9 @@ return the shape in `shared/app-contract`.
 | Route | Gives | Built on |
 |---|---|---|
 | `GET /config` | Payment methods, delivery fee, limits, minimum app version, notice | `cod.ts`, `payments.ts`, `shipping.ts` |
-| `GET /home?car=` | Ordered list of sections | catalogue, marketplace, new home settings |
-| `GET /categories` | Departments and groups that have products | `taxonomy.ts`, `liveGroups()` |
-| `GET /products?category&group&q&sort&car&cursor` | 24 cards a page, filters with counts | `filters.ts`, `search/match.ts` |
+| `GET /home?car=` | The sections switched on in Admin → App home, in that order | catalogue, marketplace, `site-settings.ts` |
+| `GET /categories` | Departments and groups that have products | `taxonomy.ts`, the catalogue |
+| `GET /products?category&group&brand&min&max&stock&fits&q&sort&car&cursor` | 24 cards a page, filters with counts | `filters.ts`, `search/match.ts` |
 | `GET /products/{slug}` | Full product, options, fit, reviews, similar | `getProductDetail`, `familyOf`, `productReviews` |
 | `GET /sellers/{seller}/products/{slug}` | A seller's product | `liveVendorProduct` |
 | `GET /vehicles` | Makes and models for "my car" | `vehicles.ts` |
@@ -109,11 +109,12 @@ return the shape in `shared/app-contract`.
 | `POST /auth/password/sign-in`, `/sign-up` | A token | `customers.ts` |
 | `POST /auth/sign-out` | Ends this phone's session and its notifications | `customers.ts` |
 | `/me/...` | Profile, addresses, car, cart, wishlist, password, delete | the website's account functions |
-| `POST /cart/check`, `/coupons/check` | Availability, today's prices, discount | `orders.ts`, `coupons.ts` |
-| `POST /orders` | Places the order; starts Razorpay when paying online | `placeOrder` |
+| `POST /cart` | The whole cart from product ids and quantities: names, photos, today's prices, what can't be ordered, totals | `orders.ts` |
+| `GET /offers`, `POST /coupons/check` | Public coupons; what a code takes off this cart | `coupons.ts` |
+| `POST /orders` | Places the order once per `Idempotency-Key`; starts Razorpay when paying online | `placeOrder` |
 | `POST /payments/verify` | Confirms a payment | `verifyCheckoutPayment` |
-| `GET /me/orders`, `/me/orders/{number}`, `/tracking` | Orders and live map | `customers.ts`, `tracking.ts` |
-| `PUT /me/push-token`, `DELETE` | Turns this phone's notifications on or off | new |
+| `GET /me/orders`, `/me/orders/{number}`, `/tracking`, `/invoice` | Orders, live map, GST invoice | `customers.ts`, `tracking.ts`, `customer-invoice.ts` |
+| `PUT /me/push-token`, `DELETE` | Turns this phone's notifications on or off | new, phase 5 |
 
 Answers keep the website's format: `{ ok: true, ... }` or `{ ok: false, error, message, fields? }`.
 
@@ -152,14 +153,16 @@ sequenceDiagram
 | Belongs to one screen | React state | open sheet, typed text |
 
 **The cart.** Changes show at once and are saved on the phone. A short pause later the app asks
-`/cart/check`, which brings today's price and stock. Signed in, the cart also syncs with the account, so a
+`/cart`, which brings today's price and stock. Signed in, the cart also syncs with the account, so a
 shopper can start on the website and finish in the app. The line ids are the website's own
 (`cartLineId` in `src/lib/store/types.ts`) so both read the same cart.
 
 **Placing an order.** The app sends the total it showed as `expectedTotal`; the server refuses with
-`price_changed` if its own total differs. A weak connection must never create two orders, and the current
-order API has no protection against a repeated request. Phase 2 adds an `Idempotency-Key`: the same key
-always answers with the same order.
+`price_changed` if its own total differs. A weak connection must
+never create two orders, so the app makes one `Idempotency-Key` for each press of "Place order" and sends
+the same key on every retry. The same key always answers with the same order (and the same Razorpay
+payment, while it is unpaid). A changed cart with an old key is refused with `key_reused`, and a key whose
+order was cancelled unpaid with `order_expired`; the app then makes a new key.
 
 **Paying online**
 

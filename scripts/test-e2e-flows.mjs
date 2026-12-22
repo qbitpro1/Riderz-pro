@@ -18,7 +18,8 @@
  * seller with a message → seller locked, sees it → replies with a document → admin reads the reply
  * and the document → admin lifts the freeze; help tickets (customer and seller), coupon, admin cancel
  * with stock back and the payment refunded, notifications, bank change, seller payout, rider delivery
- * with the customer's code and rider payout, GST invoice, catalogue stock, reviews, builds, requests.
+ * with the customer's code and rider payout, GST invoice, catalogue stock, reviews, builds, requests;
+ * the buyer app's API: products, token sign-in, account, cart, orders sent twice, payment, home screen.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
@@ -1260,6 +1261,367 @@ await step("builds: no sample builds; a live build shows with its photo", async 
   assert.ok((await cust.call("GET", "/off-road")).text.includes(created.slug), "off-road page lists it");
   await admin.expect(200, "PUT", `/api/admin/builds/${created.id}`, { ...build, status: "archived" });
   assert.equal((await cust.call("GET", `/builds/${created.slug}`)).status, 404, "archived build is gone");
+});
+
+/* ------------------------------------------------- the buyer app's API (/api/app/v1) */
+
+/** A phone: no cookies and no Origin, only the app header and its token. */
+function phone(label) {
+  const p = { token: null };
+  p.raw = async (method, path, body, headers = {}) => {
+    const res = await fetch(`${BASE}/api/app/v1${path}`, {
+      method,
+      headers: {
+        "x-riderzpro-app": "android/1.0.0",
+        "x-forwarded-for": `10.89.${Number(RUN) % 250}.${(label.length * 7) % 250 + 1}`,
+        ...(p.token ? { authorization: `Bearer ${p.token}` } : {}),
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...headers,
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* 304 or html */ }
+    return { status: res.status, json, text, headers: res.headers };
+  };
+  p.expect = async (want, method, path, body, headers) => {
+    const r = await p.raw(method, path, body, headers);
+    if (r.status !== want) throw new Error(`app ${method} ${path} → ${r.status} (wanted ${want}) ${r.text.slice(0, 400)}`);
+    return r.json;
+  };
+  p.signIn = async (id) => {
+    const from = logLines();
+    await p.expect(200, "POST", "/auth/code/send", { identifier: id });
+    const r = await p.expect(200, "POST", "/auth/code/verify", { identifier: id, code: await codeFor(id, from) });
+    p.token = r.token;
+    return r;
+  };
+  return p;
+}
+const app = phone("app");
+const appMobile = mobile(61);
+const APP_SELLER = `e2e-store-${RUN}`;
+const requestId = () => randomBytes(18).toString("base64url");
+const appWho = { name: "App Buyer", mobile: appMobile, address: "21 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+
+await step("app: settings, cars and categories; the app header is needed; an unchanged answer is not sent twice", async () => {
+  assert.equal((await fetch(`${BASE}/api/app/v1/config`)).status, 400, "without the app header");
+  const { config } = await app.expect(200, "GET", "/config");
+  assert.equal(config.payments.online, true);
+  assert.equal(config.payments.cod, true);
+  assert.equal(config.delivery.freeOver, 2000);
+  assert.ok(config.states.includes("Karnataka"));
+  assert.ok(config.searchSuggestions.length > 0);
+  for (const q of config.searchSuggestions) assert.ok((await app.expect(200, "GET", `/products?q=${encodeURIComponent(q)}`)).total > 0, `"${q}" finds something`);
+  assert.ok((await app.expect(200, "GET", "/vehicles")).vehicles.some((v) => v.slug === "thar" && v.make === "Mahindra"));
+  const { categories } = await app.expect(200, "GET", "/categories");
+  assert.ok(categories.length > 0 && categories.every((c) => c.count > 0 && c.groups.every((g) => g.count > 0)), "no empty categories");
+  const first = await app.raw("GET", "/categories");
+  const again = await app.raw("GET", "/categories", undefined, { "if-none-match": first.headers.get("etag") });
+  assert.equal(again.status, 304);
+  assert.equal(again.text, "");
+});
+
+await step("app: products page through without gaps; price and stock are the website's own; search, filters and sorting work", async () => {
+  const all = [];
+  let next = null;
+  let first;
+  do {
+    const page = await app.expect(200, "GET", `/products${next ? `?cursor=${next}` : ""}`);
+    first ??= page;
+    all.push(...page.products);
+    next = page.next;
+  } while (next);
+  assert.equal(all.length, first.total);
+  assert.equal(new Set(all.map((p) => `${p.seller?.slug ?? ""}/${p.slug}`)).size, all.length, "nothing twice");
+  assert.ok(first.facets.categories.length > 0);
+  const buyable = all.filter((p) => p.buyable);
+  assert.ok(buyable.length > 0, "something can be bought");
+  assert.equal(all.findIndex((p) => !p.buyable), buyable.length, "what can be bought comes first");
+  assert.ok(all.every((p) => p.buyable ? p.price > 0 && p.note === null : p.note !== null && (p.seller || p.price === null)), "a price only where the website shows one");
+  // Against the website's own cart check, 50 lines at a time.
+  const plain = all.filter((p) => !p.hasOptions && !p.from);
+  for (let i = 0; i < plain.length; i += 50) {
+    const part = plain.slice(i, i + 50);
+    const checks = (await cust.expect(200, "POST", "/api/cart/check", { lines: part.map((p) => ({ id: p.lineId, qty: 1 })) })).lines;
+    part.forEach((p, n) => {
+      assert.equal(checks[n].state === "ok", p.buyable, `${p.lineId}: website ${checks[n].state}, app buyable=${p.buyable}`);
+      if (p.buyable) assert.equal(checks[n].price, p.price, `${p.lineId}: same price`);
+      if (p.note === "Coming soon") assert.equal(checks[n].state, "coming_soon", p.lineId);
+    });
+  }
+  const cheap = (await app.expect(200, "GET", "/products?sort=price-asc")).products.filter((p) => p.buyable).map((p) => p.price);
+  assert.deepEqual(cheap, [...cheap].sort((a, b) => a - b));
+  const dept = first.facets.categories[0];
+  assert.equal((await app.expect(200, "GET", `/products?category=${dept.value}`)).total, dept.count, "the count shown is the count found");
+  const found = await app.expect(200, "GET", "/products?q=body%20cover");
+  assert.ok(found.products.some((p) => p.slug === HOUSE), "search finds the body cover");
+  const forSwift = await app.expect(200, "GET", "/products?q=swift%20car%20cover");
+  assert.equal(forSwift.products.find((p) => p.slug === HOUSE)?.fits, true, "a car's name finds what fits it");
+  assert.equal(forSwift.facets.categories.reduce((n, c) => n + c.count, 0), forSwift.total, "filter counts are of what was found");
+  assert.equal((await app.expect(200, "GET", "/products?q=zzzznothing")).total, 0);
+  assert.equal((await app.raw("GET", "/products?cursor=abc")).status, 400);
+});
+
+await step("app: product pages for Riderzpro's and a seller's product; photos come at the phone's width", async () => {
+  const { product } = await app.expect(200, "GET", `/products/${HOUSE}?car=thar`);
+  assert.equal(product.title.length > 0 && product.buyable, true);
+  assert.equal(product.price, (await cartCheck(1)).price);
+  assert.ok(product.shareUrl.endsWith(`/products/${HOUSE}`));
+  assert.ok(["yes", "no", "unknown"].includes(product.fitment.answer));
+  const { product: theirs } = await app.expect(200, "GET", `/sellers/${APP_SELLER}/products/${ctx.product.slug}`);
+  assert.equal(theirs.seller.slug, APP_SELLER);
+  assert.equal(theirs.lineId, `vendor:${ctx.product.slug}`);
+  assert.equal(theirs.price, (await cartCheck(1, theirs.lineId)).price);
+  assert.equal((await app.raw("GET", "/products/no-such-product-e2e")).status, 404);
+  assert.equal((await app.raw("GET", `/sellers/no-such-seller/products/${ctx.product.slug}`)).status, 404);
+  assert.ok(theirs.image.url.includes("{w}"));
+  const photo = await fetch(BASE + theirs.image.url.replace("{w}", "420"));
+  assert.equal(photo.status, 200);
+  assert.match(photo.headers.get("content-type"), /^image\//);
+});
+
+await step("app: signing in gives a token and no cookie; tokens and website cookies never work in each other's place", async () => {
+  const from = logLines();
+  await app.expect(200, "POST", "/auth/code/send", { identifier: appMobile });
+  const code = await codeFor(appMobile, from);
+  assert.equal((await app.raw("POST", "/auth/code/verify", { identifier: appMobile, code: code === "000000" ? "111111" : "000000" })).status, 400);
+  const r = await app.raw("POST", "/auth/code/verify", { identifier: appMobile, code });
+  assert.equal(r.status, 200, r.text.slice(0, 200));
+  assert.equal(r.json.created, true);
+  assert.equal(r.headers.getSetCookie().length, 0, "no cookie");
+  app.token = r.json.token;
+  assert.equal((await app.expect(200, "GET", "/me")).customer.mobile, appMobile);
+
+  const cookie = [...cust.jar].map(([k, v]) => `${k}=${v}`).join("; ");
+  const webToken = cust.jar.get("rzp_customer");
+  assert.ok(webToken, "the website customer is signed in");
+  const guest = phone("app-guest");
+  assert.equal((await guest.raw("GET", "/me")).status, 401);
+  assert.equal((await guest.raw("GET", "/me", undefined, { cookie })).status, 401, "a website cookie on an app route");
+  assert.equal((await guest.raw("GET", "/me", undefined, { authorization: `Bearer ${webToken}` })).status, 401, "a website session as a token");
+  const web = (path, headers) => fetch(BASE + path, { headers, redirect: "manual" });
+  const bearer = { authorization: `Bearer ${app.token}` };
+  assert.equal((await (await web("/api/account/me", { cookie: `rzp_customer=${app.token}` })).json()).customer, null, "an app token as a cookie");
+  assert.equal((await (await web("/api/account/me", bearer)).json()).customer, null, "an app token on the website's routes");
+  // The admin area is open in development, so an app token there is checked by hand (ADMIN_USER set).
+  assert.ok([401, 403].includes((await web("/api/vendor/orders", bearer)).status), "the seller portal refuses it");
+});
+
+await step("app: name, car, addresses, contact, password, messages; the saved list is shared with the website", async () => {
+  assert.equal((await app.expect(200, "PATCH", "/me", { name: "App Buyer" })).customer.name, "App Buyer");
+  const car = { brandSlug: "mahindra", modelSlug: "thar", variant: "LX 4x4 Diesel", year: 2023, label: "2023 Mahindra Thar" };
+  await app.expect(200, "PUT", "/me/car", { car });
+  assert.equal((await app.expect(200, "GET", "/me")).customer.car.modelSlug, "thar");
+  const a = { label: "Home", name: appWho.name, mobile: appMobile, address: appWho.address, city: appWho.city, state: appWho.state, pincode: appWho.pincode, isDefault: true };
+  const { address } = await app.expect(201, "POST", "/me/addresses", a);
+  await app.expect(200, "PUT", `/me/addresses/${address.id}`, { ...a, label: "Work" });
+  assert.equal((await app.expect(200, "GET", "/me/addresses")).addresses[0].label, "Work");
+  const other = phone("app-second-buyer");
+  await other.signIn(mobile(62));
+  assert.equal((await other.raw("DELETE", `/me/addresses/${address.id}`)).status, 404, "not someone else's address");
+  await app.expect(200, "DELETE", `/me/addresses/${address.id}`);
+
+  const email = `app${RUN}@example.test`;
+  const from = logLines();
+  await app.expect(200, "POST", "/me/contact/send", { identifier: email });
+  assert.equal((await app.expect(200, "POST", "/me/contact/verify", { identifier: email, code: await codeFor(email, from) })).customer.emailVerified, true);
+
+  // The website's session of the same account sees the same saved list.
+  const web = client("app-on-web");
+  const start = logLines();
+  await web.expect(200, "POST", "/api/account/code/send", { identifier: email });
+  await web.expect(200, "POST", "/api/account/code/verify", { identifier: email, code: await codeFor(email, start) });
+  await app.expect(200, "PUT", "/me/wishlist", { slug: HOUSE });
+  await app.expect(200, "PUT", "/me/wishlist", { slug: ctx.product.slug, seller: APP_SELLER });
+  assert.equal((await app.raw("PUT", "/me/wishlist", { slug: "no-such-product-e2e" })).status, 404);
+  assert.deepEqual((await app.expect(200, "GET", "/me/wishlist")).products.map((p) => p.slug).sort(), [HOUSE, ctx.product.slug].sort());
+  assert.deepEqual((await web.expect(200, "GET", "/api/account/wishlist")).items.map((i) => i.slug).sort(), [HOUSE, ctx.product.slug].sort());
+  await app.expect(200, "DELETE", `/me/wishlist?slug=${HOUSE}`);
+  assert.equal((await web.expect(200, "GET", "/api/account/wishlist")).items.length, 1);
+
+  await app.expect(201, "POST", "/me/tickets", { name: appWho.name, mobile: appMobile, topic: "product", body: `Does this come in black? ${RUN}` });
+  assert.equal((await app.expect(200, "GET", "/me/tickets")).tickets.length, 1);
+
+  const old = app.token;
+  const set = await app.expect(200, "PUT", "/me/password", { next: "app-pass-word-1" });
+  assert.equal((await app.raw("GET", "/me")).status, 401, "a new password ends every session");
+  app.token = set.token;
+  assert.notEqual(old, app.token);
+  await app.expect(200, "GET", "/me");
+  assert.equal((await phone("app-pw").raw("POST", "/auth/password/sign-in", { identifier: appMobile, password: "wrong-pass-1" })).status, 401);
+  const second = phone("app-pw");
+  second.token = (await second.expect(200, "POST", "/auth/password/sign-in", { identifier: appMobile, password: "app-pass-word-1" })).token;
+  await second.expect(200, "POST", "/auth/sign-out");
+  assert.equal((await second.raw("GET", "/me")).status, 401, "that phone is signed out");
+  await app.expect(200, "GET", "/me");
+
+  // An account opened with a password, and signing out everywhere.
+  const fresh = phone("app-sign-up");
+  const up = await fresh.expect(201, "POST", "/auth/password/sign-up", { name: "Sign Up", identifier: mobile(64), password: "sign-up-pass-1" });
+  assert.equal(up.created, true);
+  assert.equal(up.customer.mobileVerified, false);
+  fresh.token = up.token;
+  const tablet = phone("app-sign-up");
+  tablet.token = (await tablet.expect(200, "POST", "/auth/password/sign-in", { identifier: mobile(64), password: "sign-up-pass-1" })).token;
+  await fresh.expect(200, "POST", "/auth/sign-out?everywhere=1");
+  assert.equal((await tablet.raw("GET", "/me")).status, 401, "every phone is signed out");
+  assert.equal((await fresh.raw("GET", "/me")).status, 401);
+});
+
+await step("app: the cart is priced on the server, says what can't be ordered, and is the website's cart", async () => {
+  const price = (await cartCheck(1)).price;
+  const { cart } = await app.expect(200, "POST", "/cart", { lines: [{ id: HOUSE, qty: 1 }, { id: HOUSE, qty: 1 }] });
+  assert.equal(cart.lines.length, 1, "one line per product");
+  assert.equal(cart.lines[0].qty, 2);
+  assert.equal(cart.totals.items, price * 2);
+  assert.equal(cart.totals.delivery, price * 2 >= 2000 ? 0 : 149);
+  assert.equal(cart.totals.total, cart.totals.items + cart.totals.delivery);
+  assert.equal(cart.ready, true);
+  const mixed = (await app.expect(200, "POST", "/cart", { lines: [{ id: HOUSE, qty: 1 }, { id: "no-such-product-e2e", qty: 1 }] })).cart;
+  assert.equal(mixed.ready, false);
+  assert.equal(mixed.lines[1].state, "gone");
+  assert.equal(mixed.totals.items, price, "what can't be ordered isn't counted");
+  assert.equal((await app.expect(200, "POST", "/cart", { lines: [] })).cart.ready, false);
+
+  const saved = (await app.expect(200, "PUT", "/me/cart", { lines: [{ id: HOUSE, qty: 2 }, { id: `vendor:${ctx.product.slug}`, qty: 1 }] })).cart;
+  assert.equal(saved.lines[1].seller.slug, APP_SELLER);
+  assert.deepEqual((await app.expect(200, "GET", "/me/cart")).cart, saved);
+  const web = client("app-on-web-cart");
+  await web.expect(200, "POST", "/api/account/password/sign-in", { identifier: appMobile, password: "app-pass-word-1" });
+  const lines = (await web.expect(200, "GET", "/api/account/cart")).lines;
+  assert.deepEqual(lines.map((l) => [l.id, l.qty]), [[HOUSE, 2], [`vendor:${ctx.product.slug}`, 1]]);
+  assert.ok(lines[1].href.startsWith(`/sellers/${APP_SELLER}/`) && lines.every((l) => l.name && l.price > 0), "in the website's own form");
+  await web.expect(200, "PUT", "/api/account/cart", { lines });
+  assert.deepEqual((await app.expect(200, "GET", "/me/cart")).cart.lines.map((l) => l.qty), [2, 1], "and back");
+});
+
+await step("app: one press of Place order is one order, however often it is sent", async () => {
+  const lines = [{ id: HOUSE, qty: 1, install: false }];
+  const total = (await app.expect(200, "POST", "/cart", { lines })).cart.totals.total;
+  const body = { customer: appWho, lines, paymentMethod: "cod", expectedTotal: total };
+  const key = requestId();
+  const send = (b = body, k = key, who = app) => who.raw("POST", "/orders", b, k ? { "idempotency-key": k } : {});
+  const count = async () => (await app.expect(200, "GET", "/me/orders")).orders.length;
+  assert.equal((await send(body, null)).status, 400, "a key is needed");
+  assert.equal((await send(body, key, phone("app-no-one"))).status, 401, "signed in, for every payment method");
+  const { expectedTotal: _t, ...noTotal } = body;
+  assert.equal((await send(noTotal)).status, 400, "the app says which total it showed");
+  const stale = await send({ ...body, expectedTotal: total - 1 });
+  assert.equal(stale.json.error, "price_changed");
+  assert.equal(await count(), 0);
+
+  // The same press five times at once, then once more.
+  const answers = await Promise.all(Array.from({ length: 5 }, () => send()));
+  assert.ok(answers.every((r) => r.status === 200 || r.status === 201), answers.map((r) => `${r.status} ${r.text.slice(0, 120)}`).join(" | "));
+  assert.equal(answers.filter((r) => r.status === 201).length, 1, "placed once");
+  assert.equal(new Set(answers.map((r) => r.json.order.number)).size, 1);
+  const again = await send();
+  assert.equal(again.json.repeated, true);
+  assert.equal(await count(), 1);
+  const other = await send({ ...body, customer: { ...appWho, city: "Mysuru" } });
+  assert.equal(other.status, 409);
+  assert.equal(other.json.error, "key_reused");
+  ctx.appOrder = again.json.order.number;
+
+  // Another customer may use the same key for their own order, and can't see this one.
+  const stranger = phone("app-stranger!");
+  await stranger.signIn(mobile(63));
+  assert.equal((await stranger.raw("GET", `/me/orders/${ctx.appOrder}`)).status, 404);
+  assert.equal((await stranger.raw("GET", `/me/orders/${ctx.appOrder}/tracking`)).status, 404);
+  assert.equal((await stranger.raw("GET", `/me/orders/${ctx.appOrder}/invoice`)).status, 404);
+});
+
+await step("app: paying online; a repeat before paying reopens the same payment, a repeat after it says paid", async () => {
+  const lines = [{ id: HOUSE, qty: 1, install: false }];
+  const total = (await app.expect(200, "POST", "/cart", { lines })).cart.totals.total;
+  const body = { customer: appWho, lines, paymentMethod: "online", expectedTotal: total };
+  const key = { "idempotency-key": requestId() };
+  const r = await app.expect(201, "POST", "/orders", body, key);
+  assert.equal(r.payment.amountPaise, total * 100);
+  assert.ok(!JSON.stringify(r).includes(KEY_SECRET), "the secret stays on the server");
+  const retry = await app.expect(200, "POST", "/orders", body, key);
+  assert.equal(retry.order.number, r.order.number);
+  assert.equal(retry.payment.razorpayOrderId, r.payment.razorpayOrderId, "the same payment");
+  const rp = r.payment.razorpayOrderId;
+  const pid = `pay_${alnum(14)}`;
+  mock.payments[pid] = { id: pid, entity: "payment", order_id: rp, amount: r.payment.amountPaise, currency: "INR", status: "captured", method: "upi", captured: true };
+  mock.orderPayments[rp] = [mock.payments[pid]];
+  const sign = (secret) => createHmac("sha256", secret).update(`${rp}|${pid}`).digest("hex");
+  assert.equal((await app.raw("POST", "/payments/verify", { razorpay_order_id: rp, razorpay_payment_id: pid, razorpay_signature: sign("not the secret") })).status, 400);
+  const v = await app.expect(200, "POST", "/payments/verify", { razorpay_order_id: rp, razorpay_payment_id: pid, razorpay_signature: sign(KEY_SECRET) });
+  assert.equal(v.order.paymentStatus, "paid");
+  const after = await app.expect(200, "POST", "/orders", body, key);
+  assert.equal(after.paid, true);
+  assert.equal(after.payment, null, "nothing to pay twice");
+  const { order } = await app.expect(200, "GET", `/me/orders/${r.order.number}`);
+  assert.equal(order.payment.status, "paid");
+});
+
+await step("app: order page, tracking and GST invoice; a cancelled order's key does not order again", async () => {
+  const { order } = await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`);
+  assert.equal(order.parts[0].items[0].product.slug, HOUSE);
+  assert.match(order.payment.label, /Cash on delivery/);
+  assert.equal((await app.expect(200, "GET", `/me/orders/${ctx.appOrder}/tracking`)).tracking.live, false);
+  assert.equal((await app.expect(200, "GET", `/me/orders/${ctx.appOrder}/invoice`)).state, "pending");
+  const row = (await admin.expect(200, "GET", `/api/admin/orders?q=${ctx.appOrder}`)).orders[0];
+  await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "confirmed" });
+  const issued = await app.expect(200, "GET", `/me/orders/${ctx.appOrder}/invoice`);
+  assert.equal(issued.state, "issued");
+  assert.equal(issued.invoice.totals.amount, order.total);
+  await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "completed" });
+  const done = (await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`)).order;
+  assert.equal(done.status, "completed");
+  assert.ok(done.reviews.some((r) => r.productSlug === HOUSE && !r.reviewed));
+  await app.expect(201, "POST", "/me/reviews", { orderNumber: ctx.appOrder, productSlug: HOUSE, rating: 5, body: "Fits well and arrived quickly.", name: "App Buyer" });
+  assert.ok((await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`)).order.reviews.some((r) => r.productSlug === HOUSE && r.reviewed));
+
+  const lines = [{ id: HOUSE, qty: 1, install: false }];
+  const total = (await app.expect(200, "POST", "/cart", { lines })).cart.totals.total;
+  const body = { customer: appWho, lines, paymentMethod: "online", expectedTotal: total };
+  const key = { "idempotency-key": requestId() };
+  const unpaid = await app.expect(201, "POST", "/orders", body, key);
+  const u = (await admin.expect(200, "GET", `/api/admin/orders?q=${unpaid.order.number}`)).orders[0];
+  await admin.expect(200, "POST", `/api/admin/orders/${u.id}/order-status`, { to: "cancelled" });
+  const late = await app.raw("POST", "/orders", body, key);
+  assert.equal(late.status, 409);
+  assert.equal(late.json.error, "order_expired");
+});
+
+await step("app: coupons; the home screen follows Admin → App home", async () => {
+  const code = `APP${RUN}`;
+  await admin.expect(201, "POST", "/api/admin/coupons", { code, title: "App offer", kind: "flat", value: 50, minOrder: 1, perCustomer: 1, public: true });
+  const lines = [{ id: HOUSE, qty: 1, install: false }];
+  const total = (await app.expect(200, "POST", "/cart", { lines })).cart.totals.total;
+  const { coupon } = await app.expect(200, "POST", "/coupons/check", { code, lines, mobile: appMobile });
+  assert.equal(coupon.discount, 50);
+  assert.equal(coupon.total, total - 50);
+  assert.ok((await app.expect(200, "GET", "/offers")).offers.some((o) => o.code === code));
+
+  const types = async (path = "/home") => (await app.expect(200, "GET", path)).sections.map((s) => s.id ?? s.type);
+  const usual = await types("/home?car=thar");
+  assert.ok(["banners", "categories", "fits", "ready", "offers"].every((t) => usual.includes(t)), usual.join(", "));
+  assert.ok(!(await types()).includes("fits"), "no car, no row for it");
+  const put = (body) => admin.expect(200, "PUT", "/api/admin/settings/app-home", body);
+  try {
+    await put({ sections: [{ id: "ready", on: true }, { id: "banners", on: false }], notice: "Closed on 26 January" });
+    const now = await types();
+    assert.equal(now[0], "ready");
+    assert.ok(!now.includes("banners") && now.includes("categories"), "sections not named stay, at the end");
+    assert.equal((await app.expect(200, "GET", "/config")).config.notice, "Closed on 26 January");
+    assert.equal((await admin.call("GET", "/admin/app-home")).status, 200);
+  } finally {
+    await put({ sections: [], notice: null });
+  }
+  assert.equal((await types())[0], "banners");
+});
+
+await step("app: deleting the account signs the phone out and keeps the orders", async () => {
+  assert.equal((await app.raw("DELETE", "/me", {})).status, 400, "it has to be confirmed");
+  await app.expect(200, "DELETE", "/me", { confirm: "DELETE" });
+  assert.equal((await app.raw("GET", "/me")).status, 401);
+  assert.equal((await admin.expect(200, "GET", `/api/admin/orders?q=${ctx.appOrder}`)).orders.length, 1);
 });
 
 /* ------------------------------------------------- WhatsApp forms are saved too */
