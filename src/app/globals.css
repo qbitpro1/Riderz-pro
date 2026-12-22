@@ -7,6 +7,8 @@
 @source "../app";
 @source "../components";
 @source "../lib";
+/* The buyer app has its own styles; its files must not add classes to the website. */
+@source not "../../mobile";
 
 /* ------------------------------------------------------------------
    RIDERZPRO design tokens

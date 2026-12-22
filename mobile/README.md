@@ -1,0 +1,52 @@
+# Riderzpro buyer app
+
+Android and iOS app for shoppers, built with Expo. What it is: [plan.md](plan.md). How it works:
+[architecture.md](architecture.md). What is next: [implementation.md](implementation.md).
+
+## Run it
+
+```bash
+cd mobile
+npm install
+npm run web        # quick look in a browser: http://localhost:8081
+```
+
+The browser is only for checking looks. Payments, notifications and smoothness need a real phone.
+
+**On a phone.** Razorpay is native code, so Expo Go is not enough: install our own development build once,
+then code changes appear by themselves.
+
+```bash
+npm run android    # needs Android Studio and a phone or emulator
+npm run ios        # needs Xcode
+npm start          # afterwards: just this, and open "Riderzpro Dev"
+```
+
+Without Android Studio or Xcode, Expo can build in the cloud: `npx eas-cli build --profile development`.
+
+## Three versions
+
+| Version | Name on the phone | ID | For |
+|---|---|---|---|
+| development | Riderzpro Dev | `com.riderzpro.app.dev` | building |
+| preview | Riderzpro Test | `com.riderzpro.app.preview` | testers |
+| production | Riderzpro | `com.riderzpro.app` | the stores |
+
+They can all be installed together. `APP_VARIANT` picks one (`eas.json` sets it). Test pages do not open in
+production. When you switch versions in a local web export, add `--clear`: the old version is cached.
+
+## Check it
+
+```bash
+npm run typecheck && npm run lint && npm test && npm run doctor
+```
+
+GitHub runs the same on every push, and bundles both apps.
+
+## Rules
+
+- Colours, sizes and fonts come from `src/theme`. Screens never write their own.
+- Icons are added to `src/ui/icons.ts` one by one; importing the whole set adds megabytes.
+- The app never works out a price, discount or total. The server does.
+- No keys or secrets in this folder. It is public.
+- Add packages with `npx expo install <name>`, which picks the version that fits.

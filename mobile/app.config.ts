@@ -1,0 +1,72 @@
+import type { ExpoConfig } from "expo/config";
+
+/**
+ * Three versions of the app can sit side by side on one phone:
+ *   development  "Riderzpro Dev"   for building; loads code from the Mac
+ *   preview      "Riderzpro Test"  for testers; behaves like the real one
+ *   production   "Riderzpro"       the one in the stores
+ * eas.json picks one through APP_VARIANT. The production ID can never change after the first release.
+ */
+type Variant = "development" | "preview" | "production";
+const VARIANTS: Record<Variant, { name: string; id: string; scheme: string }> = {
+  development: { name: "Riderzpro Dev", id: "com.riderzpro.app.dev", scheme: "riderzpro-dev" },
+  preview: { name: "Riderzpro Test", id: "com.riderzpro.app.preview", scheme: "riderzpro-test" },
+  production: { name: "Riderzpro", id: "com.riderzpro.app", scheme: "riderzpro" },
+};
+
+const asked = process.env.APP_VARIANT ?? "development";
+if (!(asked in VARIANTS)) throw new Error(`APP_VARIANT must be one of ${Object.keys(VARIANTS).join(", ")}, not "${asked}"`);
+const variant = asked as Variant;
+const { name, id, scheme } = VARIANTS[variant];
+
+// Set once the project is linked to an Expo account (`eas init`); push tokens need it.
+const projectId = process.env.EAS_PROJECT_ID;
+
+const config: ExpoConfig = {
+  name,
+  slug: "riderzpro",
+  version: "0.1.0",
+  scheme,
+  orientation: "portrait",
+  icon: "./assets/icon.png",
+  userInterfaceStyle: "automatic",
+  backgroundColor: "#050607",
+  ios: {
+    bundleIdentifier: id,
+    supportsTablet: false,
+    config: { usesNonExemptEncryption: false },
+    infoPlist: {
+      // UPI apps Razorpay may open. iOS hides any app that isn't named here.
+      LSApplicationQueriesSchemes: ["tez", "phonepe", "paytmmp", "credpay", "bhim", "amazonpay", "whatsapp"],
+    },
+  },
+  android: {
+    package: id,
+    // Added by the template, never used. Shoppers see an app's permissions, so ours stay few.
+    blockedPermissions: [
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+      // The error overlay of a development build does need this one.
+      ...(variant === "development" ? [] : ["android.permission.SYSTEM_ALERT_WINDOW"]),
+    ],
+    adaptiveIcon: {
+      foregroundImage: "./assets/android-foreground.png",
+      monochromeImage: "./assets/android-monochrome.png",
+      backgroundColor: "#FFFFFF",
+    },
+  },
+  web: { output: "single", favicon: "./assets/favicon.png" },
+  plugins: [
+    "expo-router",
+    ["expo-dev-client", { addGeneratedScheme: variant === "development" }],
+    "expo-font",
+    "expo-image",
+    "expo-status-bar",
+    ["expo-splash-screen", { image: "./assets/splash-light.png", imageWidth: 220, backgroundColor: "#FFFFFF", dark: { image: "./assets/splash-dark.png", backgroundColor: "#050607" } }],
+    ["expo-notifications", { icon: "./assets/notification.png", color: "#F03030", defaultChannel: "orders" }],
+  ],
+  experiments: { typedRoutes: true, reactCompiler: true },
+  extra: { variant, ...(projectId ? { eas: { projectId } } : {}) },
+};
+
+export default config;

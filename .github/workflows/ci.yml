@@ -1,5 +1,5 @@
 # Checks every push and pull request to stage, main and mobile-app: types, lint, unit tests and a
-# production build. Nothing is deployed from here (the server builds `main`; docs/DEPLOY.md).
+# production build, and the buyer app's own checks. Nothing is deployed from here (the server builds `main`; docs/DEPLOY.md).
 name: Checks
 
 on:
@@ -16,6 +16,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The buyer app in mobile/ (only on branches that have it).
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - id: here
+        run: test -f mobile/package.json && echo "app=yes" >> "$GITHUB_OUTPUT" || echo "No app on this branch"
+      - if: steps.here.outputs.app == 'yes'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - if: steps.here.outputs.app == 'yes'
+        name: Types, lint, tests, and both bundles
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm test
+          npx expo export -p android -p ios
+
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20

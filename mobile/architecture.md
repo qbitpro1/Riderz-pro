@@ -46,24 +46,25 @@ purpose, not by accident.
 | Notifications | Expo Notifications | Uses Google's and Apple's push services |
 | Maps | react-native-maps | Apple Maps on iOS; Google Maps on Android needs a key and billing |
 | Builds and updates | EAS Build, Submit and Update | Builds iOS in the cloud, sends small fixes without a store release |
+| Icons | Lucide, one by one | The website's icon set. The whole set would add about 2.6 MB |
 | Crashes | Sentry | No names, numbers or addresses in reports |
 
 ## Folders
 
 ```
 mobile/                    the app, with its own package.json
-  app/                     screens (Expo Router)
-    (tabs)/                home, categories, search, orders, account
-    product/[slug].tsx
-    cart.tsx  checkout.tsx
-    orders/[number].tsx
-    sign-in.tsx
   src/
+    app/                   screens (Expo Router); each file is a page
+      (tabs)/              home, categories, search, orders, account
+      product/[slug].tsx  cart.tsx  checkout.tsx  orders/[number].tsx  sign-in.tsx
+      dev/                 test pages, not in the store version
     api/                   client, one file per area, query keys
     features/              catalog, cart, checkout, orders, account, my-car
     ui/                    design system: Button, Price, ProductCard, Sheet, Skeleton
     theme/                 colours, type, spacing
-    platform/              the few files that differ: name.ios.ts, name.android.ts
+    lib/                   money, haptics, notifications, payment
+    platform/              the few files that differ: name.ios.ts, name.android.ts, name.web.ts
+  assets/                  icons and splash, drawn by scripts/make-assets.mjs from the website's logo
   plan.md  architecture.md  implementation.md
 shared/app-contract/       request and response shapes (zod), used by the server and the app
 src/app/api/app/v1/        the app's APIs, inside the website project
@@ -189,9 +190,10 @@ Colours come from the website so the brand matches:
 |---|---|---|---|
 | Background | `#050607` | `#FFFFFF` | screens |
 | Card | `#101317` | `#F5F6F8` | cards, sheets |
+| Main button | `#F4F5F6` | `#0A0C0F` | most actions |
 | Text | `#F4F5F6` | `#0A0C0F` | titles, prices |
 | Muted text | `#9AA1AA` | `#262B31` | details |
-| Accent | `#FF4D4D` | `#C81E1E` | main button, cart bar |
+| Accent | `#FF4D4D` | `#C81E1E` | Add, cart bar, place order |
 | Gold | `#D9A760` | `#8A5A12` | savings, notices |
 
 Archivo for headings and prices, Inter for everything else. Spacing in steps of 4. Touch targets at least

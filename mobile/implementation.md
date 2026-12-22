@@ -36,21 +36,22 @@ others (accounts, D-U-N-S, SMS templates, store reviews) is outside our control,
 Set up
 - [ ] Install full Xcode (version 26 or later) and Android Studio on the Mac. Neither is there today, only
       Apple's command line tools. Until then, cloud builds on real phones work
-- [ ] Create the Expo project in `mobile/` with exact versions pinned
-- [ ] Exclude `mobile/` from the website's TypeScript, ESLint and Vitest; prove the website still builds
-- [ ] App ID `com.riderzpro.app`, name, icon and splash screen
-- [ ] Development, preview and production builds in EAS
-- [ ] Automatic checks for `mobile/`: types, lint, tests. Today they run only for `stage` and `DB-new`
+- [x] Create the Expo project in `mobile/` with exact versions pinned
+- [x] Exclude `mobile/` from the website's TypeScript, ESLint and Vitest; prove the website still builds
+- [x] App ID `com.riderzpro.app`, name, icon and splash screen
+- [ ] Development, preview and production builds in EAS. Profiles are ready; needs the Expo account (`eas init`)
+- [x] Automatic checks for `mobile/`: types, lint, tests, and both bundles
 
 Design system
-- [ ] Colours, type and spacing from the website, dark and light
-- [ ] Button, IconButton, Text, Price, Chip, Input, Card, Sheet, Skeleton, Toast, EmptyState
-- [ ] One screen in the development build that shows them all
+- [x] Colours, type and spacing from the website, dark and light
+- [x] Button, IconButton, Text, Price, Chip, Input, Card, Sheet, Skeleton, Toast, EmptyState
+- [x] One screen in the development build that shows them all
 
 Prove the risky parts
-- [ ] Razorpay test payment inside our build, on Android and iOS
-- [ ] A push notification arrives on both phones
-- [ ] A grid of 500 products with photos scrolls smoothly on a mid-range Android phone
+- [ ] Razorpay test payment inside our build, on Android and iOS. Test page ready; needs a phone and a test key
+- [ ] A push notification arrives on both phones. Test page ready; Android also needs a Firebase project
+- [ ] A grid of 500 products with photos scrolls smoothly on a mid-range Android phone. Test page ready, with a
+      ten-second measurement
 
 Owner, start now
 - [ ] D-U-N-S number, then Google Play and Apple developer accounts in the company's name
@@ -210,10 +211,10 @@ After launch
 
 ---
 
-## Phase 1 starts with
+## Next
 
-1. Install Xcode and Android Studio.
-2. Create the Expo project and the build profiles.
-3. Try Razorpay, notifications and the long list on two real phones.
+1. Install Android Studio, then Xcode, and free some disk space first: both are large.
+2. Put the development build on an Android phone and an iPhone.
+3. Run the three test pages there: Razorpay, notifications and 500 products.
 
 The owner can begin the D-U-N-S and developer accounts today, since those have the longest wait.

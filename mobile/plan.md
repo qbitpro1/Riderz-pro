@@ -110,7 +110,7 @@ Targets, measured on a mid-range Android phone and on an iPhone, not guesses abo
 
 | Risk | What we do about it |
 |---|---|
-| Razorpay's own help pages disagree about Expo support | Prove it with a test payment in phase 1, before anything depends on it |
+| Razorpay's own pages disagree about Expo: its help page says no, its package guide says yes | The package links into our Android build. A test payment on real phones in phase 1 settles it |
 | The website goes offline for about 7 to 10 minutes on each deploy | The app shows a friendly "back in a few minutes" and keeps the cart. Deploys without downtime are planned in phase 6 |
 | An old app version stays on phones for months | The server can ask for an update, and app APIs carry a version number |
 | Apple rejects the first submission | Native screens, a test account for the reviewer, account deletion inside the app |
