@@ -66,6 +66,15 @@ async function alreadyPlaced(customerId: string, key: string, hash: string): Pro
   };
 }
 
+/** What became of a press of "Place order" whose answer never arrived. Places nothing. */
+export async function orderForKey(customerId: string, key: string): Promise<{ number: string; total: number; status: string; paid: boolean } | null> {
+  const o = await sqlOne<{ number: string; total: number; status: string; payment_status: string }>(
+    "SELECT number, total, status, payment_status FROM orders WHERE customer_id = $1 AND request_key = $2",
+    [customerId, key],
+  );
+  return o ? { number: o.number, total: o.total, status: o.status, paid: o.payment_status === "paid" } : null;
+}
+
 /**
  * Places an order, or answers with the one this key already placed. A phone that lost its connection
  * can't know whether the order went through; it sends the same request again, and one order exists.

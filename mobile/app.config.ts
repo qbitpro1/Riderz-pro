@@ -61,6 +61,8 @@ const config: ExpoConfig = {
     ["expo-dev-client", { addGeneratedScheme: variant === "development" }],
     "expo-font",
     "expo-image",
+    "expo-secure-store",
+    ["expo-location", { locationWhenInUsePermission: "Riderzpro uses your location only to fill in your delivery address, when you ask it to." }],
     "expo-status-bar",
     ["expo-splash-screen", { image: "./assets/splash-light.png", imageWidth: 220, backgroundColor: "#FFFFFF", dark: { image: "./assets/splash-dark.png", backgroundColor: "#050607" } }],
     ["expo-notifications", { icon: "./assets/notification.png", color: "#F03030", defaultChannel: "orders" }],

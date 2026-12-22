@@ -22,17 +22,24 @@ export type SavedLine = {
 type CartState = {
   /** In the order they were added. */
   lines: SavedLine[];
+  /** Changed here and not yet saved to the account. */
+  unsaved: boolean;
   /** Adds the line, changes how many, or takes it out at 0. False when the cart is full. */
   setQty: (line: Omit<SavedLine, "qty">, qty: number) => boolean;
   remove: (id: string) => void;
   /** Puts a removed line back where it was. */
   restore: (line: SavedLine, index: number) => void;
+  clear: () => void;
+  /** The account's cart, as the server gave it. */
+  replace: (lines: SavedLine[]) => void;
+  saved: () => void;
 };
 
 export const useCart = create<CartState>()(
   persist(
     (set, get) => ({
       lines: [],
+      unsaved: false,
       setQty: (line, qty) => {
         const n = Math.max(0, Math.min(MAX_QTY, Math.floor(qty)));
         const { lines } = get();
@@ -40,19 +47,22 @@ export const useCart = create<CartState>()(
         if (at === -1) {
           if (n === 0) return true;
           if (lines.length >= MAX_LINES) return false;
-          set({ lines: [...lines, { ...line, qty: n }] });
+          set({ unsaved: true, lines: [...lines, { ...line, qty: n }] });
         } else {
-          set({ lines: n === 0 ? lines.filter((l) => l.id !== line.id) : lines.map((l) => (l.id === line.id ? { ...l, ...line, qty: n } : l)) });
+          set({ unsaved: true, lines: n === 0 ? lines.filter((l) => l.id !== line.id) : lines.map((l) => (l.id === line.id ? { ...l, ...line, qty: n } : l)) });
         }
         return true;
       },
-      remove: (id) => set({ lines: get().lines.filter((l) => l.id !== id) }),
+      remove: (id) => set({ unsaved: true, lines: get().lines.filter((l) => l.id !== id) }),
       restore: (line, index) => {
         const lines = get().lines.filter((l) => l.id !== line.id);
-        set({ lines: [...lines.slice(0, index), line, ...lines.slice(index)] });
+        set({ unsaved: true, lines: [...lines.slice(0, index), line, ...lines.slice(index)] });
       },
+      clear: () => set({ lines: [], unsaved: true }),
+      replace: (lines) => set({ lines, unsaved: false }),
+      saved: () => set({ unsaved: false }),
     }),
-    { name: "cart", version: 1, storage: savedOnPhone(), partialize: ({ lines }) => ({ lines }) },
+    { name: "cart", version: 1, storage: savedOnPhone(), partialize: ({ lines, unsaved }) => ({ lines, unsaved }) },
   ),
 );
 

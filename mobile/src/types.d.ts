@@ -10,6 +10,8 @@ declare module "react-native-razorpay" {
     order_id?: string;
     prefill?: { name?: string; contact?: string; email?: string };
     theme?: { color: string };
+    /** Seconds until the payment screen closes itself. */
+    timeout?: number;
   };
   type Success = { razorpay_payment_id: string; razorpay_order_id?: string; razorpay_signature?: string };
   const RazorpayCheckout: { open(options: Options): Promise<Success> };

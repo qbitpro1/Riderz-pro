@@ -15,6 +15,7 @@ import { AppState, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { persistOptions } from "@/api/persist";
 import { queryClient } from "@/api/queries";
+import { useAccountSync } from "@/features/account/sync";
 import { testScreensOn } from "@/lib/variant";
 import { flushSaved } from "@/stores/saved";
 import { font, useColors } from "@/theme";
@@ -36,6 +37,7 @@ export default function RootLayout() {
     SystemUI.setBackgroundColorAsync(c.bg).catch(() => {});
   }, [c.bg]);
 
+  useAccountSync();
   // Coming back to the app refreshes what is on screen; leaving it writes the cart to the phone.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
@@ -67,6 +69,12 @@ export default function RootLayout() {
             <Stack.Screen name="product/photos" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
             <Stack.Screen name="shop" options={{ title: "" }} />
             <Stack.Screen name="cart" options={{ title: "Cart" }} />
+            <Stack.Screen name="checkout" options={{ title: "Checkout" }} />
+            <Stack.Screen name="address" options={{ title: "Delivery address" }} />
+            <Stack.Screen name="addresses" options={{ title: "Addresses" }} />
+            <Stack.Screen name="sign-in" options={{ headerShown: false, presentation: "modal" }} />
+            {/* No swiping back into a checkout that is finished. */}
+            <Stack.Screen name="placed" options={{ headerShown: false, gestureEnabled: false, animation: "fade" }} />
             <Stack.Screen name="wishlist" options={{ title: "Wishlist" }} />
             <Stack.Screen name="car" options={{ headerShown: false, presentation: "modal" }} />
             {/* Test screens. In the store version they don't exist: a link to one goes home. */}

@@ -41,5 +41,5 @@ export function Input({ label, error, hint, onFocus, onBlur, ...rest }: Omit<Tex
 const styles = StyleSheet.create({
   wrap: { gap: space.xs + 2 },
   // 16 or larger: iOS zooms the page into smaller text boxes on the web preview.
-  input: { minHeight: TOUCH + 2, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, fontFamily: font.body, fontSize: 16 },
+  input: { minHeight: TOUCH + 2, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, fontFamily: font.body, fontSize: 16 },
 });

@@ -24,6 +24,7 @@ type ShopperState = {
   clearSearches: () => void;
   /** Saves it, or takes it off the list. True when it is saved now. */
   toggleWish: (p: ProductCard) => boolean;
+  setWishes: (list: ProductCard[]) => void;
 };
 
 export const useShopper = create<ShopperState>()(
@@ -46,6 +47,7 @@ export const useShopper = create<ShopperState>()(
         set({ wishes: had ? get().wishes.filter((w) => keyOf(w) !== keyOf(p)) : [p, ...get().wishes].slice(0, WISHES) });
         return !had;
       },
+      setWishes: (wishes) => set({ wishes: wishes.slice(0, WISHES) }),
     }),
     { name: "shopper", version: 1, storage: savedOnPhone(), partialize: ({ car, recent, searches, wishes }) => ({ car, recent, searches, wishes }) },
   ),

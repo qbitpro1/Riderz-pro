@@ -1,5 +1,6 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { useSession } from "@/stores/session";
 import type { AppFailure, AppImage } from "@contract";
 
 const LIVE = "https://riderzpro.com";
@@ -30,9 +31,10 @@ export class ApiFailure extends Error {
   }
 }
 
-type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; signal?: AbortSignal };
+type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; /** The key that makes a repeated order the same order. */ once?: string };
 
-export async function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = "GET", body, signal, once }: Options = {}): Promise<T> {
+  const token = useSession.getState().session?.token;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   const cancel = () => stop.abort();
@@ -43,7 +45,7 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
     res = await fetch(`${BASE}/api/app/v1${path}`, {
       method,
       signal: stop.signal,
-      headers: { "X-Riderzpro-App": APP, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { "X-Riderzpro-App": APP, Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(once ? { "Idempotency-Key": once } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     data = await res.json().catch(() => null);
@@ -56,6 +58,8 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
   }
   if (res.ok && data !== null && (data as { ok?: boolean }).ok) return data as T;
   const f = data as Partial<AppFailure> | null;
+  // The session ended (another phone chose "sign out everywhere", or 60 days without use). The cart stays.
+  if (res.status === 401 && f?.error === "signed_out" && token && useSession.getState().session?.token === token) useSession.getState().end();
   if (res.status === 502 || res.status === 503 || res.status === 504) throw new ApiFailure("maintenance", "Riderzpro will be back in a few minutes.", res.status, f?.error);
   if (res.status >= 500 || !f?.message) throw new ApiFailure("broken", "Something went wrong on our side. Please try again.", res.status, f?.error);
   throw new ApiFailure("refused", f.message, res.status, f.error, f.fields);

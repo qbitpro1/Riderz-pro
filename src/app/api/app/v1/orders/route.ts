@@ -1,8 +1,15 @@
 import { appOk, appRoute, requireAppCustomer } from "@/lib/server/app/http";
-import { appOrderSchema, placeOrderOnce, requestKey } from "@/lib/server/app/orders";
+import { appOrderSchema, orderForKey, placeOrderOnce, requestKey } from "@/lib/server/app/orders";
 import { rateLimit, readJson } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
+
+/** GET with `Idempotency-Key` → { order: { number, total, status, paid } | null }: did that press place an order? */
+export const GET = appRoute(async (req) => {
+  const me = await requireAppCustomer(req);
+  await rateLimit(`order-try:${me.id}`, 60, 10 * 60);
+  return appOk({ order: await orderForKey(me.id, requestKey(req)) });
+});
 
 /**
  * POST with `Idempotency-Key` → { order, payment, paid, repeated }. Always signed in. The body is the

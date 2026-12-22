@@ -120,21 +120,26 @@ stays smooth on the test Android phone.
 
 **Goal:** a real order, placed in the app, visible in Admin and to the seller.
 
-- [ ] Cart: quantity, remove with undo, coupons, free-delivery progress, notes on price changes and stock
-- [ ] Sign in and sign up in a sheet over the cart, by code or password. The cart is never lost
-- [ ] The code fills in by itself where the phone allows it
-- [ ] Merge the phone's cart with the account's cart
-- [ ] Addresses: pick, add, edit; detect location; pincode checks
-- [ ] Checkout on one screen: address, payment, total, one button
-- [ ] Cash on delivery, with the same limit as the website
-- [ ] Razorpay: success, failure, cancelled, app closed halfway, try again
-- [ ] Order placed screen with number, amount and what happens next
-- [ ] A clear message for every refusal: sold out, price changed, limit, coupon, maintenance
+- [x] Cart: quantity, remove with undo, coupons, free-delivery progress, notes on price changes and stock
+- [x] Sign in and sign up in a sheet over the cart, by code or password. The cart is never lost
+- [x] The code fills in by itself where the phone allows it
+- [x] Merge the phone's cart with the account's cart
+- [x] Addresses: pick, add, edit; detect location; pincode checks
+- [x] Checkout on one screen: address, payment, total, one button
+- [x] Cash on delivery, with the same limit as the website
+- [x] Razorpay: success, failure, cancelled, app closed halfway, try again. Written and unit-tested; the real
+      payment screen still has to be tried on a phone with test keys
+- [x] Order placed screen with number, amount and what happens next
+- [x] A clear message for every refusal: sold out, price changed, limit, coupon, maintenance
 
 **Done when**
-- [ ] COD and test-mode Razorpay orders work on both platforms and match in Admin, to the rupee
-- [ ] Losing the network at each step never creates a second order or a lost payment
-- [ ] A cart started on the website can be ordered in the app
+- [ ] COD and test-mode Razorpay orders work on both platforms and match in Admin, to the rupee (COD: done in
+      the browser preview; Razorpay and phones: not yet)
+- [x] Losing the network at each step never creates a second order or a lost payment
+- [x] A cart started on the website can be ordered in the app
+
+The sign-in is kept in the phone's protected storage, and "Use my current location" works, from the next
+app build on. In the first build a sign-in lasts until the app is closed.
 
 Real payments start only when the owner adds the live Razorpay keys.
 

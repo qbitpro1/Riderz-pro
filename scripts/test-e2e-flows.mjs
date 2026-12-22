@@ -1521,6 +1521,9 @@ await step("app: one press of Place order is one order, however often it is sent
   const again = await send();
   assert.equal(again.json.repeated, true);
   assert.equal(await count(), 1);
+  const what = (k) => app.expect(200, "GET", "/orders", undefined, { "idempotency-key": k });
+  assert.equal((await what(key)).order.number, again.json.order.number, "a press can be looked up afterwards");
+  assert.equal((await what(requestId())).order, null);
   const other = await send({ ...body, customer: { ...appWho, city: "Mysuru" } });
   assert.equal(other.status, 409);
   assert.equal(other.json.error, "key_reused");
@@ -1529,6 +1532,9 @@ await step("app: one press of Place order is one order, however often it is sent
   // Another customer may use the same key for their own order, and can't see this one.
   const stranger = phone("app-stranger!");
   await stranger.signIn(mobile(63));
+  assert.equal((await stranger.expect(200, "GET", "/orders", undefined, { "idempotency-key": key })).order, null);
+  assert.equal((await stranger.raw("POST", "/geo/reverse", { lat: 200, lng: 77 })).status, 400);
+  assert.equal((await phone("app-no-one").raw("POST", "/geo/reverse", { lat: 12.97, lng: 77.64 })).status, 401);
   assert.equal((await stranger.raw("GET", `/me/orders/${ctx.appOrder}`)).status, 404);
   assert.equal((await stranger.raw("GET", `/me/orders/${ctx.appOrder}/tracking`)).status, 404);
   assert.equal((await stranger.raw("GET", `/me/orders/${ctx.appOrder}/invoice`)).status, 404);

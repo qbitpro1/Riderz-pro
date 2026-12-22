@@ -37,4 +37,8 @@ export { default as User } from "lucide-react-native/icons/user";
 export { default as WifiOff } from "lucide-react-native/icons/wifi-off";
 export { default as Wrench } from "lucide-react-native/icons/wrench";
 export { default as X } from "lucide-react-native/icons/x";
+export { default as Banknote } from "lucide-react-native/icons/banknote";
+export { default as LocateFixed } from "lucide-react-native/icons/locate-fixed";
+export { default as LogOut } from "lucide-react-native/icons/log-out";
+export { default as MapPin } from "lucide-react-native/icons/map-pin";
 export type { LucideIcon } from "lucide-react-native";

@@ -4,26 +4,35 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig } from "@/api/queries";
 import { usePricedCart } from "@/features/cart/usePricedCart";
+import { CouponBox, useCoupon } from "@/features/checkout/CouponBox";
+import { Sum } from "@/features/checkout/Sum";
 import { rupees } from "@/lib/money";
 import { useCart, type SavedLine } from "@/stores/cart";
+import { useMe } from "@/stores/session";
 import { radius, space, useColors } from "@/theme";
-import { AddButton, Card, EmptyState, Photo, Pressable, Text, useToast } from "@/ui";
+import { AddButton, Button, Card, EmptyState, Photo, Pressable, Text, useToast } from "@/ui";
 import { ShoppingBag, Trash2 } from "@/ui/icons";
 
-/** What is in the cart, at today's prices. Coupons, sign-in and placing the order come in phase 4. */
+/** What is in the cart, at today's prices. */
 export default function Cart() {
   const c = useColors();
   const router = useRouter();
+  const me = useMe();
   const { bottom } = useSafeAreaInsets();
   const { lines, priced, last, items, error } = usePricedCart();
   const freeOver = useConfig().data?.delivery.freeOver;
+
+  const coupon = useCoupon(lines, priced?.ready === true);
 
   if (lines.length === 0) {
     return <EmptyState icon={ShoppingBag} title="Your cart is empty" body="Add something and it will wait for you here." action="Browse products" onAction={() => router.navigate("/categories")} />;
   }
   const t = priced?.totals;
+  const delivery = coupon.answer?.delivery ?? t?.delivery ?? 0;
+  const total = coupon.answer?.total ?? t?.total ?? 0;
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[styles.body, { paddingBottom: bottom + space.xxl }]}>
+    <View style={[styles.page, { backgroundColor: c.bg }]}>
+    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       {freeOver !== undefined && <FreeDelivery items={items} over={freeOver} />}
       <Card style={styles.lines}>
         {lines.map((l, i) => (
@@ -36,15 +45,23 @@ export default function Cart() {
         </Text>
       )}
       <Card>
+        <CouponBox lines={lines} coupon={coupon} />
+      </Card>
+      <Card>
         <Sum label="Products" value={rupees(items)} />
         {t && t.install > 0 && <Sum label="Installation" value={rupees(t.install)} />}
-        {t && <Sum label="Delivery" value={t.delivery === 0 ? "Free" : rupees(t.delivery)} good={t.delivery === 0} />}
-        {t && <Sum label="Total" value={rupees(t.total)} strong />}
+        {coupon.answer && coupon.answer.discount > 0 && <Sum label={`Coupon ${coupon.answer.code}`} value={`−${rupees(coupon.answer.discount)}`} good />}
+        {t && <Sum label="Delivery" value={delivery === 0 ? "Free" : rupees(delivery)} good={delivery === 0} />}
+        {t && <Sum label="Total" value={rupees(total)} strong />}
         <Text variant="small" color="dim">
           Prices include GST.
         </Text>
       </Card>
     </ScrollView>
+      <View style={[styles.foot, { paddingBottom: bottom + space.md, borderTopColor: c.line }]}>
+        <Button title={!priced ? "Checking prices…" : priced.ready ? `Checkout · ${rupees(total)}` : "Remove what can't be ordered"} kind="accent" full disabled={!priced?.ready} onPress={() => router.push(me ? "/checkout" : { pathname: "/sign-in", params: { next: "/checkout" } })} />
+      </View>
+    </View>
   );
 }
 
@@ -120,19 +137,6 @@ function Line({ line: l, index, server: s }: { line: SavedLine; index: number; s
   );
 }
 
-function Sum({ label, value, strong = false, good = false }: { label: string; value: string; strong?: boolean; good?: boolean }) {
-  return (
-    <View style={styles.sum}>
-      <Text variant={strong ? "heading" : "body"} color={strong ? "text" : "muted"} style={styles.grow}>
-        {label}
-      </Text>
-      <Text variant={strong ? "heading" : "strong"} color={good ? "good" : "text"}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   body: { padding: space.lg, gap: space.lg },
   free: { gap: space.sm },
@@ -145,5 +149,6 @@ const styles = StyleSheet.create({
   words: { flex: 1, gap: 2 },
   bottom: { flexDirection: "row", alignItems: "center", marginTop: space.sm },
   remove: { flexDirection: "row", alignItems: "center", gap: space.sm, height: 40, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1 },
-  sum: { flexDirection: "row", alignItems: "center" },
+  page: { flex: 1 },
+  foot: { paddingHorizontal: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth },
 });

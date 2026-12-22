@@ -2,6 +2,7 @@ import type { ProductCard as Product } from "@contract";
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { useWarmProduct } from "@/api/queries";
+import { saveWish } from "@/features/account/sync";
 import { haptic } from "@/lib/haptics";
 import { lineFromCard, MAX_LINES, useCart } from "@/stores/cart";
 import { useCarSlug, useShopper } from "@/stores/shopper";
@@ -41,8 +42,13 @@ export function useWishToggle() {
   return useCallback(
     (p: Product) => {
       haptic.tap();
-      const saved = toggle(p);
-      toast(saved ? "Saved to your wishlist" : "Removed from your wishlist", { label: "Undo", onPress: () => void toggle(p) });
+      const flip = () => {
+        const on = toggle(p);
+        void saveWish(p, on);
+        return on;
+      };
+      const saved = flip();
+      toast(saved ? "Saved to your wishlist" : "Removed from your wishlist", { label: "Undo", onPress: () => void flip() });
     },
     [toast, toggle],
   );
