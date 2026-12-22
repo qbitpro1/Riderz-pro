@@ -26,6 +26,8 @@ type CartState = {
   add: (line: Omit<CartLine, "qty">, qty?: number, opts?: { open?: boolean }) => void;
   setQty: (id: string, qty: number) => void;
   remove: (id: string) => void;
+  /** Corrects lines whose price changed in the shop since they were added. */
+  reprice: (now: { id: string; price: number; install: number | null }[]) => void;
   clear: () => void;
   ready: boolean;
   drawerOpen: boolean;
@@ -186,6 +188,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLines((prev) => prev.filter((l) => l.id !== id));
   }, []);
 
+  const reprice = useCallback((now: { id: string; price: number; install: number | null }[]) => {
+    const by = new Map(now.map((n) => [n.id, n]));
+    setLines((prev) =>
+      prev.map((l) => {
+        const n = by.get(l.id);
+        if (!n) return l;
+        // Installation stays as the shopper chose it, at today's price.
+        const install = l.install === undefined ? undefined : (n.install ?? undefined);
+        return n.price === l.price && install === l.install ? l : { ...l, price: n.price, install };
+      }),
+    );
+  }, []);
+
   const clear = useCallback(() => setLines([]), []);
 
   const value = useMemo<CartState>(() => {
@@ -200,13 +215,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       add,
       setQty,
       remove,
+      reprice,
       clear,
       ready,
       drawerOpen,
       openCart,
       closeCart,
     };
-  }, [lines, add, setQty, remove, clear, ready, drawerOpen, openCart, closeCart]);
+  }, [lines, add, setQty, remove, reprice, clear, ready, drawerOpen, openCart, closeCart]);
 
   return (
     <CartCtx.Provider value={value}>

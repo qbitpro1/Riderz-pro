@@ -25,7 +25,7 @@ export const POST = route(async (req: Request) => {
     const saved = await saveCatalogPhoto(file);
     return ok({ file: { ...saved, url: `/api/files/${saved.id}` } }, 201);
   }
-  if (declared > 4 * 1024 * 1024) throw new ApiError(413, "file_too_large", "Photos must be under 3 MB.");
+  if (declared > 16 * 1024 * 1024) throw new ApiError(413, "file_too_large", "Photos must be under 15 MB.");
   await rateLimit(`admin-upload:${me.email}`, 300, 60 * 60);
   const saved = await saveAdminPhoto(kind, file);
   return ok({ file: { ...saved, url: `/api/admin/files/${saved.id}` } }, 201);

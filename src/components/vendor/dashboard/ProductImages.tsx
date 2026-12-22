@@ -4,43 +4,10 @@ import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Camera, ImagePlus, Trash2 } from "lucide-react";
 import { uploadFile } from "@/lib/vendor/client";
 import { fileHref } from "@/lib/vendor/types";
+import { PHOTO_TYPES as TYPES, fitPhoto } from "@/lib/vendor/fit-photo";
 import { failureMessage } from "./ui";
 
 const MAX_IMAGES = 8;
-const MAX_BYTES = 3 * 1024 * 1024;
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
-/** Longest side of a photo after shrinking: plenty for the shop screen's full-size view. */
-const MAX_SIDE = 2400;
-
-/**
- * Phone camera photos are often over 3 MB, or HEIC: such a photo is redrawn as a JPEG of at most
- * MAX_SIDE pixels. Small JPG / PNG / WebP files go up untouched. Null when the browser can't read it.
- */
-async function fitPhoto(file: File): Promise<File | null> {
-  if (TYPES.includes(file.type) && file.size <= MAX_BYTES) return file;
-  if (file.type && !file.type.startsWith("image/")) return null;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.fillStyle = "#fff"; // transparent PNGs get a white background, not black
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    for (const quality of [0.86, 0.75, 0.6]) {
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", quality));
-      if (blob && blob.size <= MAX_BYTES) return new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "photo"}.jpg`, { type: "image/jpeg" });
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 type Props = {
   value: string[];
   onChange: (next: string[]) => void;
@@ -70,7 +37,7 @@ export function ProductImages({ value, onChange, disabled, invalid, describedBy 
       if (!file) {
         issues.push(
           TYPES.includes(original.type)
-            ? `${original.name}: couldn't make this photo small enough. Use one of 3 MB or less.`
+            ? `${original.name}: this photo couldn't be read. Try another copy of it.`
             : `${original.name}: use a JPG, PNG or WebP image.`,
         );
         continue;
@@ -156,7 +123,7 @@ export function ProductImages({ value, onChange, disabled, invalid, describedBy 
             </label>
           </div>
           <p className="mt-2 text-xs text-dim">
-            JPG, PNG or WebP. Big phone photos are made smaller for you (3 MB limit). {value.length} of {MAX_IMAGES} added. The first photo is the cover.
+            JPG, PNG or WebP. Big phone photos are made smaller for you. {value.length} of {MAX_IMAGES} added. The first photo is the cover.
           </p>
         </div>
       )}

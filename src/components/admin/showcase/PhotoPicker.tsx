@@ -66,7 +66,7 @@ export function PhotoPicker({ kind, photos, onChange, error, max = 20 }: { kind:
       <p className="mt-1 text-xs text-dim">
         {kind === "catalog_photo"
           ? `JPG, PNG or WebP, up to 25 MB each (shrunk for the web on upload), at most ${max}.`
-          : "JPG, PNG or WebP, up to 3 MB each. Photos are public only once this is live."}
+          : "JPG, PNG or WebP, up to 15 MB each. Photos are public only once this is live."}
       </p>
     </div>
   );

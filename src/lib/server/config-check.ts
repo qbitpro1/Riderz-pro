@@ -47,12 +47,15 @@ export function checkConfig(): ConfigReport {
     speechToText: speechProvider() !== null,
     cron: Boolean(env("CRON_SECRET")),
   };
-  if (!features.payments) warnings.push("Razorpay is off (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET not set): online payment is the only way to order, so checkout can't take any order.");
+  const cod = env("CASH_ON_DELIVERY").toLowerCase() !== "off";
+  if (!features.payments) warnings.push(`Razorpay is off (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET not set): ${cod ? "checkout takes cash on delivery only" : "checkout can't take any order (CASH_ON_DELIVERY is off too)"}.`);
+  // Session cookies are Secure in production, and browsers drop those on a plain-http address.
+  if (env("NEXT_PUBLIC_SITE_URL").startsWith("http://")) warnings.push("NEXT_PUBLIC_SITE_URL is http: nobody can stay signed in (customers, sellers, riders or admin) until the site is on https.");
   if (features.payments && !features.paymentWebhook) warnings.push("Razorpay keys set but RAZORPAY_WEBHOOK_SECRET isn't: payments from a closed tab are only found by the unpaid-order check.");
   if (features.payments && env("RAZORPAY_KEY_ID").startsWith("rzp_test_")) warnings.push("Razorpay is in TEST mode (rzp_test_ key): no real money is taken.");
-  if (!features.email) warnings.push("Email is off (RESEND_API_KEY + sender): no sign-in codes or order emails by email.");
+  if (!features.email) warnings.push("Email is off (RESEND_API_KEY + sender): no sign-in codes or order emails. Customers sign in with a password meanwhile.");
   else if (!env("ORDERS_EMAIL_FROM")) warnings.push("ORDERS_EMAIL_FROM is not set: order confirmation emails will fall back to OTP_EMAIL_FROM.");
-  if (!features.sms) warnings.push("SMS is off (MSG91 or Twilio): mobile sign-in codes and delivery alerts can't be sent.");
+  if (!features.sms) warnings.push("SMS is off (MSG91 or Twilio): mobile sign-in codes and delivery alerts can't be sent, and riders can't sign in.");
   else if (env("MSG91_AUTH_KEY")) {
     const missingTemplates = [
       "MSG91_OTP_TEMPLATE_ID",
@@ -71,7 +74,7 @@ export function checkConfig(): ConfigReport {
   const missingInvoice = ["INVOICE_LEGAL_NAME", "INVOICE_GSTIN", "INVOICE_ADDRESS"].filter((k) => !env(k));
   if (missingInvoice.length) warnings.push(`${missingInvoice.join(", ")} not set: GST invoices print placeholder seller details. Set the registered company name, its GSTIN and registered office before taking orders.`);
   else if (gstinProblem(env("INVOICE_GSTIN").toUpperCase())) warnings.push(`INVOICE_GSTIN looks wrong: ${gstinProblem(env("INVOICE_GSTIN").toUpperCase())}`);
-  if (!env("ALERT_EMAIL")) warnings.push("ALERT_EMAIL not set: nobody is emailed when the server hits errors.");
+  if (!env("ALERT_EMAIL")) warnings.push("ALERT_EMAIL not set: nobody is emailed about server errors or new orders.");
   if (!env("GRIEVANCE_OFFICER_NAME")) warnings.push("GRIEVANCE_OFFICER_NAME not set: the Privacy and Terms pages name no Grievance Officer. Set it and rebuild before opening to customers.");
   if (!features.cron) warnings.push("CRON_SECRET not set: schedule /api/cron/housekeeping hourly (see docs/DEPLOY.md); until then it only runs when the site is busy.");
   return { problems, warnings, features };

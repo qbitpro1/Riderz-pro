@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import type { VendorProduct } from "@/lib/vendor/types";
-import { EmptyState, Pill, ReadOnlyNotice, Thumb, failureMessage, statusLabel, toInt, useFlash } from "./ui";
+import { EmptyState, Pill, ReadOnlyNotice, Thumb, failureMessage, statusLabel, toInt, useFlash, useShowMore } from "./ui";
 
 type Row = { p: VendorProduct; stock: string; low: string };
 
@@ -37,6 +37,7 @@ export function InventoryTable({ initial, readOnly, offlineOnly }: { initial: Ve
       return true;
     });
   }, [rows, q, lowOnly]);
+  const { visible, more } = useShowMore(shown);
 
   const patch = (id: string, change: Partial<Pick<Row, "stock" | "low">>) => {
     setRows((list) => list.map((r) => (r.p.id === id ? { ...r, ...change } : r)));
@@ -62,9 +63,12 @@ export function InventoryTable({ initial, readOnly, offlineOnly }: { initial: Ve
     if (items.length === 0) return;
     setSaving(true);
     try {
-      const res = await api<{ products: VendorProduct[] }>("/api/vendor/products/commercial", { method: "PATCH", body: { items: items.slice(0, 200) } });
-      const byId = new Map(res.products.map((p) => [p.id, p]));
-      setRows((list) => list.map((r) => (byId.has(r.p.id) ? { p: byId.get(r.p.id)!, stock: String(byId.get(r.p.id)!.stock), low: String(byId.get(r.p.id)!.lowStockAt) } : r)));
+      // The server takes 200 at a time; each part shows as saved before the next goes.
+      for (let i = 0; i < items.length; i += 200) {
+        const res = await api<{ products: VendorProduct[] }>("/api/vendor/products/commercial", { method: "PATCH", body: { items: items.slice(i, i + 200) } });
+        const byId = new Map(res.products.map((p) => [p.id, p]));
+        setRows((list) => list.map((r) => (byId.has(r.p.id) ? { p: byId.get(r.p.id)!, stock: String(byId.get(r.p.id)!.stock), low: String(byId.get(r.p.id)!.lowStockAt) } : r)));
+      }
       setRowErrors({});
       show("ok", `Saved ${items.length} product${items.length === 1 ? "" : "s"}.`);
     } catch (err) {
@@ -161,7 +165,7 @@ export function InventoryTable({ initial, readOnly, offlineOnly }: { initial: Ve
                 </tr>
               </thead>
               <tbody className="divide-y divide-tint/10">
-                {shown.map((r) => (
+                {visible.map((r) => (
                   <tr key={r.p.id} className={dirty(r) ? "bg-accent/5" : undefined}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
@@ -188,7 +192,7 @@ export function InventoryTable({ initial, readOnly, offlineOnly }: { initial: Ve
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {shown.map((r) => (
+            {visible.map((r) => (
               <li key={r.p.id} className={`card p-3 ${dirty(r) ? "!border-accent/50" : ""}`}>
                 <div className="flex items-start gap-3">
                   <Thumb id={r.p.images[0]} alt="" size={44} />
@@ -215,6 +219,7 @@ export function InventoryTable({ initial, readOnly, offlineOnly }: { initial: Ve
               </li>
             ))}
           </ul>
+          {more}
         </>
       )}
       {node}

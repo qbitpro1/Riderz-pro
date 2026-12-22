@@ -1,6 +1,6 @@
 import "server-only";
 
-import { onOrderConfirmedMessages } from "./order-emails";
+import { emailTeamNewOrder, onOrderConfirmedMessages } from "./order-emails";
 
 /**
  * ORDER LIFECYCLE HOOKS
@@ -11,12 +11,15 @@ import { onOrderConfirmedMessages } from "./order-emails";
  * `onOrderConfirmed` fires exactly once per order:
  *   "online_paid" the online payment was confirmed (checkout verify, webhook or reconcile)
  *
- * A paid online order gets its GST invoice, confirmation email and SMS here (order-emails.ts).
- * New orders are online only. WhatsApp orders from before that stay in the database; their messages
- * go out when an admin confirms them (orders.ts adminChangeOrderStatus).
+ * A paid online order gets its GST invoice, confirmation email and SMS here (order-emails.ts), and
+ * the team its "new order" email. Cash-on-delivery orders (and old WhatsApp ones) send the customer's
+ * messages when an admin confirms them (orders.ts adminChangeOrderStatus).
  */
 export type OrderConfirmedReason = "online_paid";
 
 export async function onOrderConfirmed(orderId: string, reason: OrderConfirmedReason): Promise<void> {
-  if (reason === "online_paid") await onOrderConfirmedMessages(orderId);
+  if (reason === "online_paid") {
+    await onOrderConfirmedMessages(orderId);
+    await emailTeamNewOrder(orderId);
+  }
 }

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const POST = route(async (req: Request) => {
   guardMutation(req);
   const declared = Number(req.headers.get("content-length") ?? 0);
-  if (declared > 6 * 1024 * 1024) throw new ApiError(413, "file_too_large", "Files must be under 5 MB.");
+  if (declared > 16 * 1024 * 1024) throw new ApiError(413, "file_too_large", "Photos must be under 15 MB, documents under 5 MB.");
 
   const vendor = await requireVendor();
   const form = await req.formData();

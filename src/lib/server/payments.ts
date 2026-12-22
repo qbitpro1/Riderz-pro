@@ -18,7 +18,7 @@ import {
 } from "@/lib/payments/types";
 import { rupeesToPaise, verifyCheckoutSignature, verifyWebhookSignature } from "@/lib/payments/signature";
 import { ApiError } from "./http";
-import { cancelUnpaidOnlineOrder, notifySellersOfOrder, type PlacedOrderRecord } from "./orders";
+import { cancelUnpaidOnlineOrder, codToCollect, notifySellersOfOrder, type PlacedOrderRecord } from "./orders";
 import { onOrderConfirmed } from "./payments-hooks";
 import {
   RazorpayError,
@@ -666,11 +666,15 @@ export async function customerOrderPayment(customerId: string, number: string): 
   const inProgress = live.some((r) => r.status === "pending");
 
   let label: string;
-  if (o.payment_method !== "online") {
+  if (o.payment_method === "cod" && o.payment_status !== "paid") {
+    // What is still owed: cancelled parts of the order are not collected.
+    const due = o.status === "cancelled" ? 0 : ((await codToCollect(o.id))?.total ?? 0);
+    label = due > 0 ? `Cash on delivery: pay ${paiseToText(due * 100)} when it arrives` : "Cancelled: nothing to pay";
+  } else if (o.payment_method !== "online") {
     label =
       o.payment_status === "paid"
         ? o.payment_method === "cod" ? "Paid on delivery" : "Paid"
-        : o.payment_method === "counter" ? "Pay at the shop counter" : o.payment_method === "cod" ? "Cash on delivery: pay when it arrives" : "Pay later: we confirm payment with you";
+        : o.payment_method === "counter" ? "Pay at the shop counter" : "Pay later: we confirm payment with you";
   } else if (o.payment_status === "paid") {
     label = o.paid_at ? `Paid online on ${dayFmt.format(new Date(o.paid_at))}` : "Paid online";
   } else if (o.payment_status === "refunded") {

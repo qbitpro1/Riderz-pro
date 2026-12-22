@@ -22,7 +22,7 @@ import type { VendorOnboarding, VendorOrderStatus } from "@/lib/vendor/types";
 import { ApiError } from "./http";
 import { smsRiderOffer } from "./messaging";
 import { checkOtp } from "./otp";
-import { riderMovePart } from "./orders";
+import { codToCollect, riderMovePart } from "./orders";
 import { newId, newToken, sha256 } from "./security";
 import { closeTracking } from "./tracking";
 import { audit, notifyVendor } from "./vendors";
@@ -223,7 +223,18 @@ async function itemsFor(rows: JobRow[]) {
   return map;
 }
 
-const toJobView = (r: JobRow, items: { title: string; qty: number }[]): RiderJobView => {
+/** Cash each job takes at the door, for cash-on-delivery orders only. */
+async function cashFor(rows: JobRow[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    if (!LIVE_JOB.includes(r.status)) continue;
+    const cod = await codToCollect(r.order_id);
+    if (cod) out.set(r.id, cod.byParcel[r.vendor_order_id ?? "house"] ?? 0);
+  }
+  return out;
+}
+
+const toJobView = (r: JobRow, items: { title: string; qty: number }[], collect: number | null): RiderJobView => {
   const shared = r.status === "accepted" || r.status === "picked_up";
   return {
     id: r.id,
@@ -245,6 +256,7 @@ const toJobView = (r: JobRow, items: { title: string; qty: number }[]): RiderJob
     pickedUpAt: iso(r.picked_up_at),
     deliveredAt: iso(r.delivered_at),
     codeLocked: r.code_attempts >= CODE_TRIES,
+    collect,
   };
 };
 
@@ -256,8 +268,8 @@ export async function riderJobs(riderId: string): Promise<{ live: RiderJobView[]
       ORDER BY j.created_at DESC LIMIT 60`,
     [riderId, LIVE_JOB],
   );
-  const items = await itemsFor(rows);
-  const views = rows.map((r) => toJobView(r, items.get(r.id) ?? []));
+  const [items, cash] = await Promise.all([itemsFor(rows), cashFor(rows)]);
+  const views = rows.map((r) => toJobView(r, items.get(r.id) ?? [], cash.get(r.id) ?? null));
   return { live: views.filter((v) => LIVE_JOB.includes(v.status)), done: views.filter((v) => !LIVE_JOB.includes(v.status)).slice(0, 30) };
 }
 

@@ -6,6 +6,7 @@ import { ArrowLeft, FileJson, Upload } from "lucide-react";
 import { api } from "@/lib/vendor/client";
 import { DEPARTMENTS } from "@/lib/data/taxonomy";
 import { Pill, ReadOnlyNotice, failureMessage, useFlash } from "./ui";
+import { LINK_CHUNK, SHEET_CHUNK } from "@/lib/vendor/catalogue-import";
 import { SheetImport } from "./SheetImport";
 
 type Result = {
@@ -62,7 +63,7 @@ const FIELDS: [string, string][] = [
   ["hsn, gstRate, warrantyMonths", "Optional. GST rate is one of 0, 5, 12, 18, 28 (default 18)."],
   ["summary, highlights, specs", 'Optional. Specs as [{"label","value"}] or {"Label": "value"}.'],
   ["fitment", 'Vehicle model slugs, or ["universal"] (the default).'],
-  ["images", "Up to 8 https photo links (JPG, PNG or WebP, under 5 MB each), or ids of photos you already uploaded."],
+  ["images", "Up to 8 https photo links (JPG, PNG or WebP, under 15 MB each; Google Drive links shared with anyone work too), or ids of photos you already uploaded."],
 ];
 
 /** Reads the products array from a parsed file: `{ "products": [...] }` or a bare array. */
@@ -117,14 +118,25 @@ function JsonImport({ readOnly, offlineOnly }: { readOnly: boolean; offlineOnly:
     }
     setBusy(true);
     try {
-      const res = await api<{ results: Result[]; summary: Summary }>("/api/vendor/products/import", {
-        method: "POST",
-        body: { products, submit },
-      });
-      setResults(res.results);
-      setSummary(res.summary);
-      const added = res.summary.submitted + res.summary.draft;
-      show(res.summary.failed ? "error" : "ok", `${added} product${added === 1 ? "" : "s"} added${res.summary.failed ? `, ${res.summary.failed} not added` : ""}.`);
+      // In parts, so photo links have time to download; each part's results show as they arrive.
+      const all: Result[] = [];
+      const sum: Summary = { submitted: 0, draft: 0, failed: 0 };
+      const linked = products.some((p) => Array.isArray((p as { images?: unknown } | null)?.images) && (p as { images: unknown[] }).images.length > 0);
+      const size = linked ? LINK_CHUNK : SHEET_CHUNK;
+      for (let i = 0; i < products.length; i += size) {
+        const res = await api<{ results: Result[]; summary: Summary }>("/api/vendor/products/import", {
+          method: "POST",
+          body: { products: products.slice(i, i + size), submit },
+        });
+        all.push(...res.results.map((r) => ({ ...r, index: r.index + i })));
+        sum.submitted += res.summary.submitted;
+        sum.draft += res.summary.draft;
+        sum.failed += res.summary.failed;
+        setResults([...all]);
+        setSummary({ ...sum });
+      }
+      const added = sum.submitted + sum.draft;
+      show(sum.failed ? "error" : "ok", `${added} product${added === 1 ? "" : "s"} added${sum.failed ? `, ${sum.failed} not added` : ""}.`);
     } catch (err) {
       setProblem(failureMessage(err));
     } finally {

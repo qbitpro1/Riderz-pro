@@ -203,35 +203,35 @@ sudo nginx -t && sudo systemctl reload nginx
   `SELECT key FROM rate_limits WHERE key LIKE 'order:%' ORDER BY window_start DESC LIMIT 5;`. It should
   show the phone's public address, not `127.0.0.1`.
 
-### Maintenance page during a deploy
+### nginx, HTTPS, backups and the hourly job (files in `deploy/`)
 
-While the app restarts for an update, nginx can't reach it. Instead of an error, visitors see
-`deploy/maintenance/index.html` ("We'll be back in under 15 minutes") with a 503 status and
-`Retry-After: 900`, so search engines come back later. The page checks `/api/health` every 15
-seconds and reloads itself when the site is back. It only shows when the app is unreachable, never
-for the app's own error pages. Set up once (already done on the live server):
+Everything the server needs besides the app is in `deploy/`. Set it up once, from the checkout on the server:
 
 ```bash
-# from the repo, on your machine
-scp deploy/maintenance/index.html deploy/maintenance/logo.png ubuntu@<server address>:/tmp/
-# on the server
-sudo mkdir -p /var/www/riderzpro-maintenance
-sudo install -m 644 /tmp/index.html /tmp/logo.png /var/www/riderzpro-maintenance/
+sudo mkdir -p /var/www/riderzpro-maintenance /var/www/letsencrypt
+sudo install -m 644 deploy/maintenance/index.html deploy/maintenance/logo.png /var/www/riderzpro-maintenance/
+sudo install -m 644 deploy/nginx/proxy.conf /etc/nginx/snippets/riderzpro-proxy.conf
+sudo install -m 644 deploy/nginx/locations.conf /etc/nginx/snippets/riderzpro-locations.conf
+sudo install -m 644 deploy/nginx/riderzpro.conf /etc/nginx/sites-available/riderzpro
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-and in the nginx `server { }` block, before `location / { … }`:
+- **Maintenance page.** While the app is down for an update, visitors get `deploy/maintenance/index.html`
+  ("We'll be back in under 15 minutes") with a 503 status, which reloads itself when the site is back; API
+  calls get a short JSON answer. To change the wording, edit the file and run the `install` line again.
+- **HTTPS.** Sessions use Secure cookies, so **nobody can stay signed in until the site is on https**. Point
+  the DNS `A` record of `riderzpro.com` (and `www`) at the server, then run
+  `bash deploy/enable-https.sh you@example.com` and the rebuild command it prints. It checks DNS first and
+  puts the old nginx settings back if the new ones don't pass their test.
+- **Daily backup and hourly clean-up.** Add both with `crontab -e`:
 
-```nginx
-error_page 502 504 =503 /__maintenance/index.html;
-location ^~ /__maintenance/ {
-    alias /var/www/riderzpro-maintenance/;
-    add_header Cache-Control "no-store" always;
-    add_header Retry-After "900" always;
-}
+```cron
+7 * * * * $HOME/riderzpro/deploy/housekeeping.sh >> $HOME/riderzpro-cron.log 2>&1
+0 21 * * * $HOME/riderzpro/deploy/backup-db.sh >> $HOME/riderzpro-backup.log 2>&1
 ```
 
-Then `sudo nginx -t && sudo systemctl reload nginx`. To change the wording, edit the file in the
-repo and copy it to the server again; no rebuild or restart is needed.
+  Backups are kept 14 days in `~/db-backups`. They sit on the same server, so also turn on automated
+  backups for the database itself (RDS: at least 7 days).
 
 ## 8. Hourly cleanup job
 

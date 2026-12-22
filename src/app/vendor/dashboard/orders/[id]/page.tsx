@@ -59,6 +59,12 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
               With {order.courier} · tracking {order.trackingNumber}. Mark it delivered once the customer has it.
             </p>
           )}
+          {order.cod && order.codCollect !== null && order.codCollect > 0 && !["delivered", "cancelled", "return_requested", "returned"].includes(order.status) && (
+            <p className="mb-3 rounded-sm border border-gold/40 bg-gold/10 px-3 py-2 text-sm text-chalk">
+              <strong className="text-gold">Cash on delivery:</strong> the customer pays <strong className="tnum">{rupees(order.codCollect)}</strong> when the parcel arrives
+              {order.rider ? ". The Riderzpro rider collects it." : ". Book it with your courier as a COD parcel for exactly this amount."}
+            </p>
+          )}
           {order.rider && (
             <p className="mb-3 rounded-sm border border-accent/30 bg-accent/5 px-3 py-2 text-sm text-chalk">
               {order.rider.status === "picked_up"
@@ -114,6 +120,13 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
             <span className="font-display text-sm font-bold uppercase tracking-[0.14em]">Order value</span>
             <span className="font-display text-xl font-extrabold tnum">{rupees(order.subtotal)}</span>
           </div>
+          {!order.store && (
+            <p className="px-5 pb-4 text-xs text-ash">
+              {order.cod
+                ? `Cash on delivery${order.codCollect && order.codCollect > order.subtotal ? `: the parcel collects ${rupees(order.codCollect)}, including the delivery charge` : ""}.`
+                : "Paid online. Collect nothing from the customer."}
+            </p>
+          )}
         </section>
 
         <div className="space-y-6">

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { RemoteImage } from "@/components/ui/RemoteImage";
 import { Photo } from "@/components/ui/Photo";
 import type { ProductImage } from "@/lib/store/types";
 
@@ -21,7 +21,7 @@ export function ProductImageView({
     return <Photo media={image.key} sizes={sizes} alt={image.alt} priority={priority} className="opacity-90" />;
   }
   return (
-    <Image
+    <RemoteImage
       src={image.src}
       alt={image.alt}
       fill

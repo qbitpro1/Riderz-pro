@@ -4,6 +4,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { z } from "@/lib/zod";
 import type { VendorProduct } from "@/lib/vendor/types";
+import { directImageUrl } from "@/lib/catalog/listing-import";
 import {
   IMPORT_MAX_PRODUCTS,
   draftReason,
@@ -30,7 +31,10 @@ import { createProduct, type ContentPatch } from "./vendor-catalogue";
  */
 
 export { IMPORT_MAX_PRODUCTS };
-const IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_BYTES = 15 * 1024 * 1024;
+const IMAGE_REDIRECTS = 4;
+/** Photo links downloaded at the same time. */
+const PHOTO_WORKERS = 6;
 const IMAGE_TIMEOUT_MS = 12_000;
 
 export const importRequestSchema = z.object({
@@ -68,18 +72,8 @@ function nonPublicAddress(ip: string): boolean {
   return x === "::" || x === "::1" || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith("ff");
 }
 
-/**
- * Downloads one product photo for a seller. Only https on the standard port, only hosts that
- * resolve to public addresses, no redirects, at most 5 MB, within 12 seconds: a seller's file
- * must not be able to make the server call internal services.
- */
-async function fetchImage(raw: string): Promise<File> {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new Error("not a valid link");
-  }
+/** Refuses a link to anything but a public https address; checked again after every redirect. */
+async function assertPublic(url: URL): Promise<void> {
   if (url.protocol !== "https:") throw new Error("photo links must start with https://");
   if (url.port && url.port !== "443") throw new Error("photo links can't use a custom port");
   if (url.username || url.password) throw new Error("photo links can't contain a login");
@@ -87,11 +81,35 @@ async function fetchImage(raw: string): Promise<File> {
   const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
   if (!addresses.length) throw new Error(`can't find ${host}`);
   if (addresses.some(nonPublicAddress)) throw new Error("that address isn't allowed");
+}
 
-  const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS), headers: { accept: "image/*" } });
-  if (res.status >= 300 && res.status < 400) throw new Error("the link redirects; use the photo's direct link");
+/**
+ * Downloads one product photo for a seller (a public link, or a Google Drive file shared with "Anyone
+ * with the link"). Only https on the standard port, only hosts that resolve to public addresses, at
+ * most 15 MB, within 12 seconds, a few redirects each checked the same way: a seller's file must not
+ * be able to make the server call internal services.
+ */
+async function fetchImage(raw: string): Promise<File> {
+  let url: URL;
+  try {
+    url = new URL(directImageUrl(raw));
+  } catch {
+    throw new Error("not a valid link");
+  }
+  let res: Response | null = null;
+  for (let hop = 0; hop <= IMAGE_REDIRECTS; hop++) {
+    await assertPublic(url);
+    res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS), headers: { accept: "image/*" } });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) break;
+    await res.body?.cancel();
+    url = new URL(next, url);
+    res = null;
+  }
+  if (!res) throw new Error("the link redirects too many times");
   if (!res.ok || !res.body) throw new Error(`the link answered ${res.status}`);
-  if (Number(res.headers.get("content-length") ?? 0) > IMAGE_BYTES) throw new Error("the photo is over 5 MB");
+  if ((res.headers.get("content-type") ?? "").startsWith("text/html")) throw new Error("the link opens a web page, not a photo (is it shared with anyone who has the link?)");
+  if (Number(res.headers.get("content-length") ?? 0) > IMAGE_BYTES) throw new Error("the photo is over 15 MB");
 
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -102,7 +120,7 @@ async function fetchImage(raw: string): Promise<File> {
     size += value.length;
     if (size > IMAGE_BYTES) {
       await reader.cancel();
-      throw new Error("the photo is over 5 MB");
+      throw new Error("the photo is over 15 MB");
     }
     chunks.push(value);
   }
@@ -140,6 +158,19 @@ export async function importCatalogue(
     }
     return p;
   };
+
+  // Photo links are slow, so they are fetched together up front, a few at a time; each row below then
+  // picks up its own photos (or the reason one failed).
+  const links = [...new Set(rows.flatMap((row) => {
+    const parsed = importItemSchema.safeParse(row);
+    return parsed.success ? parsed.data.images.filter((src) => !FILE_ID.test(src)) : [];
+  }))];
+  let nextLink = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(PHOTO_WORKERS, links.length) }, async () => {
+      while (nextLink < links.length) await photoId(links[nextLink++]).catch(() => undefined);
+    }),
+  );
 
   for (const [index, row] of rows.entries()) {
     const raw = (row ?? {}) as Record<string, unknown>;

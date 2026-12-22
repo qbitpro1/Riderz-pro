@@ -141,3 +141,19 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
     </div>
   );
 }
+
+/** Long lists show `step` rows at a time, so a shop with a thousand products stays quick to open. */
+export function useShowMore<T>(list: T[], step = 100): { visible: T[]; more: ReactNode } {
+  const [limit, setLimit] = useState(step);
+  const visible = list.length > limit ? list.slice(0, limit) : list;
+  const more =
+    list.length > limit ? (
+      <div className="flex flex-col items-center gap-2 py-2 text-sm text-ash">
+        <p className="tnum">Showing {limit} of {list.length}</p>
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => setLimit((n) => n + step)}>
+          Show {Math.min(step, list.length - limit)} more
+        </button>
+      </div>
+    ) : null;
+  return { visible, more };
+}

@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { DatabaseNotConfigured, sql, sqlOne, transaction } from "@/lib/db/client";
+import { DatabaseNotConfigured, sql, sqlOne, transaction, type Query } from "@/lib/db/client";
 import { MEDIA } from "@/lib/media";
 import { catalogSnapshot } from "./catalog";
 import { productHref } from "@/lib/store/types";
@@ -26,7 +26,7 @@ import type { VendorOrderStatus } from "@/lib/vendor/types";
 import { ApiError } from "./http";
 import { checkOtp } from "./otp";
 import { isDevLogin } from "@/lib/dev-login";
-import { newId, newToken, sha256 } from "./security";
+import { decoyHash, hashPassword, newId, newToken, sha256, verifyPassword } from "./security";
 import { audit } from "./vendors";
 import { riderInfoForOrder } from "./riders";
 import { vehicleLabel } from "@/lib/rider/types";
@@ -34,8 +34,11 @@ import { vehicleLabel } from "@/lib/rider/types";
 /**
  * CUSTOMER ACCOUNTS
  *
- * Sign-in is a one-time code sent to a mobile number or an email address; there is no password.
- * The first verified code creates the account. A session is a random token in the HttpOnly,
+ * Sign-in is a one-time code sent to a mobile number or an email address, Google, or a password.
+ * The first verified code creates the account. Codes need an email or SMS provider; without one for
+ * that channel, an account can be opened with a password instead (its mobile or email then stays
+ * unverified, so it never picks up guest orders). When someone later proves they own that contact
+ * with a code or Google, any password and session set before then are dropped (accountForProvenContact). A session is a random token in the HttpOnly,
  * SameSite=Lax cookie `rzp_customer`; the database stores only its SHA-256. Sessions last 60 days
  * and end on sign-out, "sign out everywhere" and account deletion.
  *
@@ -58,6 +61,7 @@ type CustomerRow = {
   email: string | null;
   mobile_verified_at: Date | null;
   email_verified_at: Date | null;
+  has_password: boolean;
   car: SavedCar | null;
 };
 
@@ -68,6 +72,7 @@ const toSelf = (r: CustomerRow): CustomerSelf => ({
   email: r.email,
   mobileVerified: r.mobile_verified_at !== null,
   emailVerified: r.email_verified_at !== null,
+  hasPassword: r.has_password,
   car: r.car,
 });
 
@@ -117,7 +122,7 @@ export async function currentCustomer(): Promise<CustomerSelf | null> {
   let row: (CustomerRow & { last_seen_at: Date }) | null;
   try {
     row = await sqlOne<CustomerRow & { last_seen_at: Date }>(
-      `SELECT c.id, c.name, c.mobile, c.email, c.mobile_verified_at, c.email_verified_at, c.car, s.last_seen_at
+      `SELECT c.id, c.name, c.mobile, c.email, c.mobile_verified_at, c.email_verified_at, c.password_hash IS NOT NULL AS has_password, c.car, s.last_seen_at
          FROM customer_sessions s JOIN customers c ON c.id = s.customer_id
         WHERE s.token_hash = $1 AND s.expires_at > now()`,
       [sha256(token)],
@@ -149,6 +154,38 @@ export async function customerPage(here: string): Promise<CustomerSelf> {
 /* ---------------------------------------------------------------- sign-in */
 
 /**
+ * The account of someone who just proved they own `target` (a code or Google), or null to open a new
+ * one. A contact that was never proved before may have been typed by somebody else at a password
+ * sign-up, so proof beats it: if the account proved another contact, this one is taken off it; if it
+ * proved nothing, the account goes to the owner and its old password and sessions are dropped.
+ */
+async function accountForProvenContact(q: Query, column: "mobile" | "email", target: string): Promise<string | null> {
+  const where = column === "mobile" ? "mobile = $1" : "lower(email) = $1";
+  const c = (
+    await q<{ id: string; proved: boolean; other_proved: boolean }>(
+      `SELECT id, ${column}_verified_at IS NOT NULL AS proved,
+              ${column === "mobile" ? "email" : "mobile"}_verified_at IS NOT NULL AS other_proved
+         FROM customers WHERE ${where} FOR UPDATE`,
+      [target],
+    )
+  )[0];
+  if (!c) return null;
+  if (!c.proved && c.other_proved) {
+    await q(`UPDATE customers SET ${column} = NULL, updated_at = now() WHERE id = $1`, [c.id]);
+    return null;
+  }
+  if (!c.proved) {
+    await q("UPDATE customers SET password_hash = NULL WHERE id = $1", [c.id]);
+    await q("DELETE FROM customer_sessions WHERE customer_id = $1", [c.id]);
+  }
+  await q(
+    `UPDATE customers SET ${column}_verified_at = COALESCE(${column}_verified_at, now()), last_login_at = now(), updated_at = now() WHERE id = $1`,
+    [c.id],
+  );
+  return c.id;
+}
+
+/**
  * Checks the code and signs in, creating the account on first use. Returns whether the account is
  * new (the page then asks for a name).
  */
@@ -160,15 +197,8 @@ export async function signInWithCode(id: Identifier, code: string, userAgent: st
 
   const { customerId, created } = await transaction(async (q) => {
     const column = id.channel === "mobile" ? "mobile" : "email";
-    const where = id.channel === "mobile" ? "mobile = $1" : "lower(email) = $1";
-    const existing = (await q<{ id: string }>(`SELECT id FROM customers WHERE ${where} FOR UPDATE`, [id.target]))[0];
-    if (existing) {
-      await q(
-        `UPDATE customers SET ${column}_verified_at = COALESCE(${column}_verified_at, now()), last_login_at = now(), updated_at = now() WHERE id = $1`,
-        [existing.id],
-      );
-      return { customerId: existing.id, created: false };
-    }
+    const existing = await accountForProvenContact(q, column, id.target);
+    if (existing) return { customerId: existing, created: false };
     const newIdValue = newId("cus");
     // A simultaneous first sign-in with the same contact loses here on the unique index; retrying signs in.
     const rows = await q<{ id: string }>(
@@ -192,14 +222,10 @@ export async function signInWithCode(id: Identifier, code: string, userAgent: st
  */
 export async function signInWithGoogle(email: string, name: string | null, userAgent: string | null): Promise<{ created: boolean }> {
   const { customerId, created } = await transaction(async (q) => {
-    const existing = (await q<{ id: string }>("SELECT id FROM customers WHERE lower(email) = $1 FOR UPDATE", [email]))[0];
+    const existing = await accountForProvenContact(q, "email", email);
     if (existing) {
-      await q(
-        `UPDATE customers SET email_verified_at = COALESCE(email_verified_at, now()), name = COALESCE(name, $2),
-                last_login_at = now(), updated_at = now() WHERE id = $1`,
-        [existing.id, name],
-      );
-      return { customerId: existing.id, created: false };
+      await q("UPDATE customers SET name = COALESCE(name, $2) WHERE id = $1", [existing, name]);
+      return { customerId: existing, created: false };
     }
     const id = newId("cus");
     const rows = await q<{ id: string }>(
@@ -213,6 +239,52 @@ export async function signInWithGoogle(email: string, name: string | null, userA
   await startSession(customerId, userAgent);
   await audit(actor(customerId), created ? "customer.signup" : "customer.signin", { detail: { channel: "google" } }).catch(() => {});
   return { created };
+}
+
+const WRONG_LOGIN = () => new ApiError(401, "bad_credentials", "That mobile/email and password don't match.");
+
+/** Signs in with a password. One answer for every failure, in the same time, so accounts can't be discovered. */
+export async function signInWithPassword(id: Identifier, password: string, userAgent: string | null): Promise<void> {
+  const where = id.channel === "mobile" ? "mobile = $1" : "lower(email) = $1";
+  const row = await sqlOne<{ id: string; password_hash: string | null }>(`SELECT id, password_hash FROM customers WHERE ${where}`, [id.target]);
+  const okPassword = await verifyPassword(password, row?.password_hash ?? (await decoyHash()));
+  if (!row?.password_hash || !okPassword) throw WRONG_LOGIN();
+  await sql("UPDATE customers SET last_login_at = now(), updated_at = now() WHERE id = $1", [row.id]);
+  await startSession(row.id, userAgent);
+  await audit(actor(row.id), "customer.signin", { detail: { channel: "password" } }).catch(() => {});
+}
+
+/**
+ * Opens an account with a password, for a mobile or email no code can be sent to. The contact stays
+ * unverified. The route decides when this is allowed.
+ */
+export async function signUpWithPassword(input: { id: Identifier; name: string; password: string }, userAgent: string | null): Promise<void> {
+  const column = input.id.channel === "mobile" ? "mobile" : "email";
+  const newCustomer = newId("cus");
+  const rows = await sql<{ id: string }>(
+    `INSERT INTO customers (id, ${column}, name, password_hash, last_login_at) VALUES ($1, $2, $3, $4, now())
+     ON CONFLICT DO NOTHING RETURNING id`,
+    [newCustomer, input.id.target, input.name, await hashPassword(input.password)],
+  );
+  if (!rows[0]) {
+    const what = column === "mobile" ? "mobile number" : "email";
+    throw new ApiError(409, "exists", `An account with this ${what} already exists. Sign in instead.`, { identifier: `This ${what} already has an account. Sign in instead.` });
+  }
+  await startSession(newCustomer, userAgent);
+  await audit(actor(newCustomer), "customer.signup", { detail: { channel: "password", contact: column } }).catch(() => {});
+}
+
+/** Adds or changes the account's password. Other devices are signed out; this one stays. */
+export async function setCustomerPassword(customerId: string, current: string | undefined, next: string, userAgent: string | null): Promise<void> {
+  const row = await sqlOne<{ password_hash: string | null }>("SELECT password_hash FROM customers WHERE id = $1", [customerId]);
+  if (!row) throw new ApiError(401, "signed_out", "Please sign in again.");
+  if (row.password_hash && !(await verifyPassword(current ?? "", row.password_hash))) {
+    throw new ApiError(400, "invalid", "That is not your current password.", { current: "That is not your current password." });
+  }
+  await sql("UPDATE customers SET password_hash = $2, updated_at = now() WHERE id = $1", [customerId, await hashPassword(next)]);
+  await sql("DELETE FROM customer_sessions WHERE customer_id = $1", [customerId]);
+  await startSession(customerId, userAgent);
+  await audit(actor(customerId), "customer.password_set").catch(() => {});
 }
 
 /** Guest orders placed with this (now verified) mobile join the account. */

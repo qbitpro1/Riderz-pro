@@ -94,7 +94,7 @@ function ImagePicker({
           ) : null}
         </div>
       </div>
-      <p className="mt-1 text-xs text-dim">JPG, PNG or WebP, up to 3 MB.</p>
+      <p className="mt-1 text-xs text-dim">JPG, PNG or WebP, up to 15 MB.</p>
       <Err>{err}</Err>
     </div>
   );

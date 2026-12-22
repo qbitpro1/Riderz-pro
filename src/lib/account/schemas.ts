@@ -40,6 +40,18 @@ export const codeSchema = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit 
 export const sendCodeSchema = z.object({ identifier: identifierSchema });
 export const verifyCodeSchema = z.object({ identifier: identifierSchema, code: codeSchema });
 
+/** Customer passwords: 8 or more characters with a letter and a number. */
+export const customerPasswordSchema = z
+  .string()
+  .min(8, "Use at least 8 characters")
+  .max(128, "Use 128 characters or fewer")
+  .refine((p) => /[A-Za-z]/.test(p) && /[0-9]/.test(p), "Use letters and numbers");
+
+export const passwordSignInSchema = z.object({ identifier: identifierSchema, password: z.string().min(1, "Enter your password").max(128) });
+export const passwordSignUpSchema = z.object({ name: text(2, 80, "Name"), identifier: identifierSchema, password: customerPasswordSchema });
+/** `current` is needed only when the account already has a password. */
+export const setPasswordSchema = z.object({ current: z.string().max(128).optional(), next: customerPasswordSchema });
+
 export const profileSchema = z.object({ name: text(2, 80, "Name") });
 
 export const addressSchema = z.object({

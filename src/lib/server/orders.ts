@@ -17,8 +17,9 @@ import { sellerOnSaleNow } from "@/lib/catalog/on-sale";
 import { sellerCoversOnly } from "./site-settings";
 import { audit, notifyVendor, type Actor } from "./vendors";
 import { applyCoupon, recordRedemption } from "./coupons";
-import { onOrderConfirmedMessages } from "./order-emails";
+import { emailTeamNewOrder, onOrderConfirmedMessages } from "./order-emails";
 import { codMaxTotal } from "./cod";
+import { codCollection, type CodCollection } from "@/lib/payments/cod-collect";
 import type { PaymentMethod, PaymentStatus } from "@/lib/payments/types";
 
 /**
@@ -167,8 +168,8 @@ export async function priceCart(lines: PlaceOrderInput["lines"]) {
 export async function checkCartLines(lines: { id: string; qty: number }[]): Promise<CartLineCheck[]> {
   const vendorSlugs = lines.filter((l) => isVendorLineSlug(l.id)).map((l) => l.id.slice(VENDOR_LINE_PREFIX.length));
   const vendorRows = vendorSlugs.length
-    ? await sql<Pick<VendorProductLookup, "slug" | "title" | "stock" | "department" | "group_slug">>(
-        `SELECT p.slug, p.title, p.stock, p.department, p.group_slug
+    ? await sql<Pick<VendorProductLookup, "slug" | "title" | "price" | "stock" | "department" | "group_slug">>(
+        `SELECT p.slug, p.title, p.price, p.stock, p.department, p.group_slug
            FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id
           WHERE p.slug = ANY($1) AND ${LIVE_PRODUCT_WHERE}`,
         [vendorSlugs],
@@ -185,11 +186,14 @@ export async function checkCartLines(lines: { id: string; qty: number }[]): Prom
         const p = vendorRows.find((r) => r.slug === id.slice(VENDOR_LINE_PREFIX.length));
         if (!p) return { id, state: "gone" };
         if (!sellerOnSaleNow(coversOnly, { department: p.department, group: p.group_slug, title: p.title })) return { id, state: "coming_soon" };
-        return byStock(id, p.stock, qty);
+        return { ...byStock(id, p.stock, qty), price: p.price, install: null };
       }
       const buyable = await checkBuyable(id);
       if (!buyable.ok) return { id, state: buyable.code };
-      return byStock(id, buyable.detail.stock, qty);
+      const { detail } = buyable;
+      const choices = parseLineId(id)?.choices ?? {};
+      const price = detail.options.reduce((n, o) => n + (o.values.find((v) => v.id === choices[o.id])?.priceDelta ?? 0), detail.price as number);
+      return { ...byStock(id, detail.stock, qty), price, install: detail.installation?.price ?? null };
     }),
   );
 }
@@ -219,6 +223,13 @@ export async function placeOrder(
 
   /* ---- 2. write everything at once ---- */
   const orderId = newId("ord");
+  /** The page showed another total (a price changed since): ask the shopper to look again. */
+  const agreed = (t: number) => {
+    if (input.expectedTotal !== undefined && input.expectedTotal !== t) {
+      throw new ApiError(409, "price_changed", `Prices changed since you opened your cart. The total is now ₹${t.toLocaleString("en-IN")}. Check it and place the order again.`);
+    }
+  };
+  if (!input.couponCode) agreed(total);
   type Placed = { vendorId: string; vendorOrderId: string; count: number };
   type Low = { vendorId: string; title: string; stock: number };
 
@@ -229,6 +240,7 @@ export async function placeOrder(
       discount = coupon.discount;
       shipping = coupon.shipping;
       total = subtotal + shipping - discount;
+      agreed(total);
     }
     let number = "";
     for (let attempt = 0; attempt < 8 && !number; attempt++) {
@@ -329,7 +341,9 @@ export async function placeOrder(
     await audit({ type: "customer", id: sha256(customer.mobile).slice(0, 12) }, "order.place", {
       detail: { number, total, vendorParts: placed.length, paymentMethod: method, ...(input.couponCode ? { coupon: input.couponCode, discount } : {}) },
     });
-    // Online orders are confirmed when the Razorpay payment captures (via webhook/verify onOrderConfirmed)
+    // Online orders are confirmed when the Razorpay payment captures (via webhook/verify onOrderConfirmed),
+    // and the team hears about them then; about a cash-on-delivery order now.
+    if (method === "cod") await emailTeamNewOrder(orderId);
   } catch (err) {
     console.error("[orders] post-commit step failed", err instanceof Error ? err.message : err);
   }
@@ -449,6 +463,25 @@ export async function settleOrderStatus(q: Query, orderId: string) {
   if ((house[0]?.n ?? 0) > 0) return;
   const next: OrderStatus = parts.every((p) => p.status === "cancelled") ? "cancelled" : "completed";
   await q("UPDATE orders SET status = $2, updated_at = now() WHERE id = $1 AND status <> $2", [orderId, next]);
+  // Cash on delivery: a parcel that was handed over was paid for at the door.
+  if (next === "completed") {
+    await q(
+      "UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, now()) WHERE id = $1 AND payment_method = 'cod' AND payment_status = 'pending'",
+      [orderId],
+    );
+  }
+}
+
+/** What each parcel of a cash-on-delivery order collects (cod-collect.ts), or null for any other order. */
+export async function codToCollect(orderId: string, q: Query = sql): Promise<CodCollection | null> {
+  const o = (await q<{ shipping: number; discount: number; payment_method: string; status: OrderStatus }>("SELECT shipping, discount, payment_method, status FROM orders WHERE id = $1", [orderId]))[0];
+  if (!o || o.payment_method !== "cod" || o.status === "cancelled") return null;
+  const parts = await q<{ id: string; status: string; subtotal: number }>(
+    "SELECT id, status, subtotal FROM vendor_orders WHERE order_id = $1 ORDER BY created_at, id",
+    [orderId],
+  );
+  const house = await q<{ n: number }>("SELECT COALESCE(sum(line_total), 0)::int AS n FROM order_items WHERE order_id = $1 AND vendor_order_id IS NULL", [orderId]);
+  return codCollection(o, parts, house[0]?.n ?? 0);
 }
 
 /* ------------------------------------------------------------- vendor side */
@@ -466,6 +499,7 @@ type ListRow = {
   state: string;
   pincode: string;
   channel: string;
+  payment_method: string;
   item_count: number;
   first_title: string | null;
 };
@@ -473,7 +507,7 @@ type ListRow = {
 export async function listVendorOrders(vendorId: string, status?: VendorOrderStatus): Promise<VendorOrderListItem[]> {
   const rows = await sql<ListRow>(
     `SELECT vo.id, vo.status, vo.subtotal, vo.courier, vo.tracking_number, vo.created_at,
-            o.number, o.customer_name, o.city, o.state, o.pincode, o.channel,
+            o.number, o.customer_name, o.city, o.state, o.pincode, o.channel, o.payment_method,
             COALESCE((SELECT sum(i.qty) FROM order_items i WHERE i.vendor_order_id = vo.id), 0)::int AS item_count,
             (SELECT i.title FROM order_items i WHERE i.vendor_order_id = vo.id ORDER BY i.title LIMIT 1) AS first_title
        FROM vendor_orders vo JOIN orders o ON o.id = vo.order_id
@@ -496,10 +530,12 @@ export async function listVendorOrders(vendorId: string, status?: VendorOrderSta
     courier: r.courier,
     trackingNumber: r.tracking_number,
     shopScreen: r.channel === "store",
+    cod: r.payment_method === "cod",
   }));
 }
 
 type DetailRow = ListRow & {
+  order_id: string;
   customer_phone: string;
   address: string;
   notes: string | null;
@@ -511,7 +547,6 @@ type DetailRow = ListRow & {
   delivered_at: Date | null;
   cancelled_at: Date | null;
   returned_at: Date | null;
-  payment_method: string;
   payment_status: string;
 };
 
@@ -519,7 +554,7 @@ type DetailRow = ListRow & {
 export async function vendorOrderDetail(vendorId: string, id: string): Promise<VendorOrderDetail | null> {
   const r = (
     await sql<DetailRow>(
-      `SELECT vo.id, vo.status, vo.subtotal, vo.courier, vo.tracking_number, vo.created_at, vo.cancel_reason, vo.commission_rate,
+      `SELECT vo.id, vo.order_id, vo.status, vo.subtotal, vo.courier, vo.tracking_number, vo.created_at, vo.cancel_reason, vo.commission_rate,
               vo.accepted_at, vo.packed_at, vo.shipped_at, vo.delivered_at, vo.cancelled_at, vo.returned_at,
               o.number, o.customer_name, o.customer_phone, o.address, o.city, o.state, o.pincode, o.notes,
               o.channel, o.payment_method, o.payment_status,
@@ -564,6 +599,8 @@ export async function vendorOrderDetail(vendorId: string, id: string): Promise<V
     cancelledAt: iso(r.cancelled_at),
     returnedAt: iso(r.returned_at),
     shopScreen: r.channel === "store",
+    cod: r.payment_method === "cod",
+    codCollect: r.payment_method === "cod" ? ((await codToCollect(r.order_id))?.byParcel[r.id] ?? 0) : null,
     store: r.channel === "store" ? { pay: r.payment_method === "online" ? "online" : "counter", paid: r.payment_status === "paid" } : null,
     rider: await sql<{ name: string; status: "offered" | "accepted" | "picked_up" }>(
       `SELECT r.name, j.status FROM rider_jobs j JOIN riders r ON r.id = j.rider_id
@@ -745,7 +782,7 @@ async function assembleAdminOrders(rows: AdminOrderRow[]): Promise<AdminOrder[]>
     `SELECT vo.id, vo.order_id, vo.vendor_id, v.store_name, vo.status, vo.subtotal, vo.commission_rate, vo.courier,
             vo.tracking_number, vo.cancel_reason, vo.payout_id, vo.delivered_at
        FROM vendor_orders vo JOIN vendors v ON v.id = vo.vendor_id
-      WHERE vo.order_id = ANY($1) ORDER BY vo.created_at`,
+      WHERE vo.order_id = ANY($1) ORDER BY vo.created_at, vo.id`,
     [ids],
   );
   const items = await sql<ItemRow>(
@@ -771,7 +808,10 @@ async function assembleAdminOrders(rows: AdminOrderRow[]): Promise<AdminOrder[]>
         deliveredAt: iso(p.delivered_at),
         items: mine.filter((i) => i.vendor_order_id === p.id).map((i) => toItem(i)),
       }));
+    const houseItems = mine.filter((i) => !i.vendor_order_id);
+    const cod = r.payment_method === "cod" && r.status !== "cancelled" ? codCollection(r, parts.filter((p) => p.order_id === r.id), houseItems.reduce((n, i) => n + i.line_total, 0)) : null;
     return {
+      codCollect: cod,
       id: r.id,
       number: r.number,
       status: r.status,
@@ -794,7 +834,7 @@ async function assembleAdminOrders(rows: AdminOrderRow[]): Promise<AdminOrder[]>
       paidAt: iso(r.paid_at),
       createdAt: iso(r.created_at)!,
       parts: adminParts,
-      houseItems: mine.filter((i) => !i.vendor_order_id).map((i) => toItem(i)),
+      houseItems: houseItems.map((i) => toItem(i)),
     };
   });
 }
@@ -802,16 +842,23 @@ async function assembleAdminOrders(rows: AdminOrderRow[]): Promise<AdminOrder[]>
 const ORDER_COLS =
   "id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode, notes, subtotal, shipping, discount, coupon_code, total, channel, payment_method, payment_status, paid_at, created_at";
 
-export async function listAdminOrders(opts: { status?: OrderStatus; q?: string } = {}): Promise<AdminOrder[]> {
+export const ADMIN_ORDERS_PER_PAGE = 50;
+
+/** One page of orders, newest first, with how many match in all. */
+export async function listAdminOrders(opts: { status?: OrderStatus; q?: string; page?: number } = {}): Promise<{ orders: AdminOrder[]; total: number; counts: Record<string, number> }> {
   const q = opts.q?.trim().slice(0, 80) || null;
+  const page = Math.max(1, Math.floor(opts.page ?? 1));
+  const match = "($1::text IS NULL OR number ILIKE $1 OR customer_name ILIKE $1 OR customer_phone LIKE $1)";
+  const counted = await sql<{ status: OrderStatus; n: number }>(`SELECT status, count(*)::int AS n FROM orders WHERE ${match} GROUP BY status`, [q ? containsPattern(q) : null]);
+  const counts = Object.fromEntries(counted.map((c) => [c.status, c.n]));
+  const total = opts.status ? (counts[opts.status] ?? 0) : counted.reduce((n, c) => n + c.n, 0);
   const rows = await sql<AdminOrderRow>(
     `SELECT ${ORDER_COLS} FROM orders
-      WHERE ($1::text IS NULL OR status = $1)
-        AND ($2::text IS NULL OR number ILIKE $3 OR customer_name ILIKE $3 OR customer_phone LIKE $3)
-      ORDER BY created_at DESC LIMIT 100`,
-    [opts.status ?? null, q, q ? containsPattern(q) : null],
+      WHERE ${match} AND ($2::text IS NULL OR status = $2)
+      ORDER BY created_at DESC, id LIMIT $3 OFFSET $4`,
+    [q ? containsPattern(q) : null, opts.status ?? null, ADMIN_ORDERS_PER_PAGE, (page - 1) * ADMIN_ORDERS_PER_PAGE],
   );
-  return assembleAdminOrders(rows);
+  return { orders: await assembleAdminOrders(rows), total, counts };
 }
 
 export async function adminOrderDetail(id: string): Promise<AdminOrder | null> {

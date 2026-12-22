@@ -1,5 +1,5 @@
 import { familyLine } from "@/components/catalog/CatalogCard";
-import Image from "next/image";
+import { RemoteImage } from "@/components/ui/RemoteImage";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
@@ -136,7 +136,7 @@ function ListingImage({ item, sizes }: { item: ShopItem; sizes: string }) {
   }
   if (item.image.kind === "remote") {
     return (
-      <Image
+      <RemoteImage
         src={item.image.src}
         alt={item.image.alt}
         fill
@@ -148,7 +148,7 @@ function ListingImage({ item, sizes }: { item: ShopItem; sizes: string }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center text-cl-muted">
       <Icon name="search" size={22} />
-      <span className="text-[12px] uppercase tracking-[0.08em]">Image coming soon</span>
+      <span className="text-[12px] uppercase tracking-[0.08em]">Photo coming soon</span>
     </div>
   );
 }

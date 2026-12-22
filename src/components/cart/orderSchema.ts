@@ -50,6 +50,8 @@ export const placeOrderSchema = z.object({
   deliveryPoint: pointSchema.optional(),
   /** A coupon code; the server checks it and works out the discount. */
   couponCode: codeSchema.optional(),
+  /** The total the page showed. If the server's own total differs, the order is refused with "price_changed". */
+  expectedTotal: z.number().int().min(0).max(1_000_000_000).optional(),
 });
 
 export type PlaceOrderInput = z.output<typeof placeOrderSchema>;

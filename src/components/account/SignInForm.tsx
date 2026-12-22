@@ -10,12 +10,13 @@ import { maskContact } from "@/lib/account/types";
 import { Notice, TextField } from "@/components/vendor/auth/fields";
 import { useAccount } from "./AccountContext";
 import { DevLoginHint } from "@/components/ui/DevLoginHint";
+import { PasswordSignIn } from "./PasswordSignIn";
 
 const PERKS = [
   { icon: Package, title: "Your orders in one place", body: "See every order, what each seller has shipped and the courier tracking number." },
   { icon: MapPin, title: "Faster checkout", body: "Save your addresses once and pick one at checkout." },
   { icon: Heart, title: "Wishlist and car on every device", body: "Your saved products and the car you drive follow you when you sign in." },
-  { icon: ShieldCheck, title: "No password to remember", body: "We send a 6-digit code to your mobile or email each time you sign in." },
+  { icon: ShieldCheck, title: "Cash on delivery", body: "Signed-in customers can pay when the order arrives." },
 ];
 
 const RESEND_AFTER = 30;
@@ -24,10 +25,24 @@ const message = (err: unknown) => (err instanceof ApiFailure ? err.message : "So
 type Step = { kind: "ask" } | { kind: "code"; identifier: string; channel: "mobile" | "email"; target: string } | { kind: "name" };
 
 /**
- * Passwordless sign-in: mobile or email → 6-digit code → signed in. A first sign-in creates the
- * account and asks for a name (it can be skipped).
+ * Sign-in by code: mobile or email → 6-digit code → signed in. A first sign-in creates the account and
+ * asks for a name (it can be skipped). Where no code can be sent, a password form takes its place.
  */
-export function SignInForm({ next, google = false, problem = null }: { next: string; /** Show "Continue with Google". */ google?: boolean; problem?: string | null }) {
+export function SignInForm({
+  next,
+  google = false,
+  codes,
+  problem = null,
+}: {
+  next: string;
+  /** Show "Continue with Google". */
+  google?: boolean;
+  /** Where a code can be sent right now. */
+  codes: { mobile: boolean; email: boolean };
+  problem?: string | null;
+}) {
+  const anyCode = codes.mobile || codes.email;
+  const [usePassword, setUsePassword] = useState(!anyCode);
   const router = useRouter();
   const { refresh } = useAccount();
   const [step, setStep] = useState<Step>({ kind: "ask" });
@@ -62,6 +77,10 @@ export function SignInForm({ next, google = false, problem = null }: { next: str
     const parsed = identifierSchema.safeParse(raw);
     if (!parsed.success) {
       setFieldError(parsed.error.issues[0]?.message);
+      return;
+    }
+    if (!codes[parsed.data.channel]) {
+      setFieldError(parsed.data.channel === "mobile" ? "We can't text codes yet. Use your email, or a password." : "We can't email codes yet. Use your mobile number, or a password.");
       return;
     }
     setBusy(true);
@@ -156,7 +175,19 @@ export function SignInForm({ next, google = false, problem = null }: { next: str
             </div>
           )}
 
-          {step.kind === "ask" && (
+          {step.kind === "ask" && usePassword && (
+            <div className="space-y-4">
+              <PasswordSignIn canCreate={!codes.mobile || !codes.email || process.env.NODE_ENV !== "production"} onSignedIn={finish} />
+              {anyCode && (
+                <button type="button" className="min-h-9 text-sm font-semibold text-accent" onClick={() => setUsePassword(false)}>
+                  Get a code instead
+                </button>
+              )}
+              {google && <GoogleButton next={next} />}
+            </div>
+          )}
+
+          {step.kind === "ask" && !usePassword && (
             <form onSubmit={send} noValidate className="space-y-4">
               <DevLoginHint code />
               <div>
@@ -165,12 +196,12 @@ export function SignInForm({ next, google = false, problem = null }: { next: str
               </div>
               <TextField
                 id="identifier"
-                label="Mobile number or email"
+                label={codes.mobile && codes.email ? "Mobile number or email" : codes.email ? "Email" : "Mobile number"}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 autoComplete="username"
                 inputMode="email"
-                placeholder="98765 43210 or you@example.com"
+                placeholder={codes.mobile && codes.email ? "98765 43210 or you@example.com" : codes.email ? "you@example.com" : "98765 43210"}
                 maxLength={254}
                 error={fieldError}
                 autoFocus
@@ -178,23 +209,10 @@ export function SignInForm({ next, google = false, problem = null }: { next: str
               <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
                 {busy ? "Sending…" : "Send code"}
               </button>
-              {google && (
-                <>
-                  <div className="flex items-center gap-3 text-xs text-dim" aria-hidden="true">
-                    <span className="h-px flex-1 bg-tint/10" /> or <span className="h-px flex-1 bg-tint/10" />
-                  </div>
-                  {/* A plain link: the server sends the browser to Google and back. */}
-                  <a href={`/api/auth/google?next=${encodeURIComponent(next)}`} className="btn btn-outline btn-block">
-                    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
-                      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-                      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-                      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-                      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-                    </svg>
-                    Continue with Google
-                  </a>
-                </>
-              )}
+              <button type="button" className="min-h-9 w-full text-sm text-ash underline underline-offset-4 hover:text-chalk" onClick={() => setUsePassword(true)}>
+                Use a password instead
+              </button>
+              {google && <GoogleButton next={next} />}
               <p className="text-xs leading-relaxed text-dim">
                 By continuing you agree to our <Link href="/legal/terms" className="underline underline-offset-2">terms</Link> and{" "}
                 <Link href="/legal/privacy" className="underline underline-offset-2">privacy policy</Link>.
@@ -266,6 +284,26 @@ export function SignInForm({ next, google = false, problem = null }: { next: str
           )}
         </div>
       </section>
+    </div>
+  );
+}
+
+function GoogleButton({ next }: { next: string }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 text-xs text-dim" aria-hidden="true">
+        <span className="h-px flex-1 bg-tint/10" /> or <span className="h-px flex-1 bg-tint/10" />
+      </div>
+      {/* A plain link: the server sends the browser to Google and back. */}
+      <a href={`/api/auth/google?next=${encodeURIComponent(next)}`} className="btn btn-outline btn-block">
+        <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+          <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+          <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+          <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+        </svg>
+        Continue with Google
+      </a>
     </div>
   );
 }

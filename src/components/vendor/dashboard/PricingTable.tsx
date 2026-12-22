@@ -7,7 +7,7 @@ import { api, ApiFailure } from "@/lib/vendor/client";
 import { DEFAULT_COMMISSION_RATE, settlementFor, type VendorProduct } from "@/lib/vendor/types";
 import { rupees } from "@/lib/format";
 import { csvCell } from "@/components/vendor/orders/format";
-import { EmptyState, ReadOnlyNotice, Thumb, failureMessage, statusLabel, toInt, useFlash } from "./ui";
+import { EmptyState, ReadOnlyNotice, Thumb, failureMessage, statusLabel, toInt, useFlash, useShowMore } from "./ui";
 
 type Row = { p: VendorProduct; mrp: string; price: string };
 
@@ -26,6 +26,7 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
     const needle = q.trim().toLowerCase();
     return rows.filter((r) => !needle || r.p.title.toLowerCase().includes(needle) || r.p.sku.toLowerCase().includes(needle));
   }, [rows, q]);
+  const { visible, more } = useShowMore(shown);
 
   const patch = (id: string, change: Partial<Pick<Row, "mrp" | "price">>) => {
     setRows((list) => list.map((r) => (r.p.id === id ? { ...r, ...change } : r)));
@@ -51,9 +52,12 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
     if (items.length === 0) return;
     setSaving(true);
     try {
-      const res = await api<{ products: VendorProduct[] }>("/api/vendor/products/commercial", { method: "PATCH", body: { items: items.slice(0, 200) } });
-      const byId = new Map(res.products.map((p) => [p.id, p]));
-      setRows((list) => list.map((r) => (byId.has(r.p.id) ? { p: byId.get(r.p.id)!, mrp: String(byId.get(r.p.id)!.mrp), price: String(byId.get(r.p.id)!.price) } : r)));
+      // The server takes 200 at a time; each part shows as saved before the next goes.
+      for (let i = 0; i < items.length; i += 200) {
+        const res = await api<{ products: VendorProduct[] }>("/api/vendor/products/commercial", { method: "PATCH", body: { items: items.slice(i, i + 200) } });
+        const byId = new Map(res.products.map((p) => [p.id, p]));
+        setRows((list) => list.map((r) => (byId.has(r.p.id) ? { p: byId.get(r.p.id)!, mrp: String(byId.get(r.p.id)!.mrp), price: String(byId.get(r.p.id)!.price) } : r)));
+      }
       setRowErrors({});
       show("ok", `Saved prices for ${items.length} product${items.length === 1 ? "" : "s"}.`);
     } catch (err) {
@@ -150,7 +154,7 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
                 </tr>
               </thead>
               <tbody className="divide-y divide-tint/10">
-                {shown.map((r) => {
+                {visible.map((r) => {
                   const { discount, s } = preview(r);
                   return (
                     <tr key={r.p.id} className={dirty(r) ? "bg-accent/5" : undefined}>
@@ -191,7 +195,7 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {shown.map((r) => {
+            {visible.map((r) => {
               const { discount, s } = preview(r);
               return (
                 <li key={r.p.id} className={`card p-3 ${dirty(r) ? "!border-accent/50" : ""}`}>
@@ -223,6 +227,7 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
               );
             })}
           </ul>
+          {more}
         </>
       )}
       {node}

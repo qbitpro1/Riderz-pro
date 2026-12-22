@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ORDER_STATUSES, ORDER_STATUS_LABELS, type OrderStatus } from "@/components/admin/orders/types";
 import { fmtDateTime, STATUS_TONE } from "@/components/vendor/orders/format";
 import { cityLine, rupees } from "@/lib/format";
-import { listAdminOrders } from "@/lib/server/orders";
+import { ADMIN_ORDERS_PER_PAGE, listAdminOrders } from "@/lib/server/orders";
 import { VENDOR_ORDER_LABELS } from "@/lib/vendor/types";
 import { PAYMENT_STATUS_LABELS } from "@/lib/payments/types";
 import { PAYMENT_TONE } from "@/components/admin/orders/PaymentCard";
@@ -23,13 +23,16 @@ const ORDER_TONE: Record<OrderStatus, string> = {
   cancelled: "text-danger border-danger/40",
 };
 
-export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string }> }) {
   await adminPage("orders.view", "/admin/orders");
   const sp = await searchParams;
   const status = ORDER_STATUSES.find((s) => s === sp.status);
   const q = (sp.q ?? "").slice(0, 80);
-  const orders = await listAdminOrders({ status, q });
-  const href = (s?: string) => `/admin/orders?${new URLSearchParams({ ...(s ? { status: s } : {}), ...(q ? { q } : {}) }).toString()}`;
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
+  const { orders, total, counts } = await listAdminOrders({ status, q, page });
+  const pages = Math.max(1, Math.ceil(total / ADMIN_ORDERS_PER_PAGE));
+  const href = (s?: string, p = 1) => `/admin/orders?${new URLSearchParams({ ...(s ? { status: s } : {}), ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) }).toString()}`;
+  const all = Object.values(counts).reduce((n, c) => n + c, 0);
 
   return (
     <section className="section pt-24 md:pt-32">
@@ -50,9 +53,9 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         </form>
 
         <nav aria-label="Filter by status" className="mt-4 flex flex-wrap gap-2">
-          <Link href={href()} className={`chip ${!status ? "chip-active" : ""}`}>All</Link>
+          <Link href={href()} className={`chip ${!status ? "chip-active" : ""}`}>All <span className="tnum opacity-80">{all}</span></Link>
           {ORDER_STATUSES.map((s) => (
-            <Link key={s} href={href(s)} className={`chip ${status === s ? "chip-active" : ""}`}>{ORDER_STATUS_LABELS[s]}</Link>
+            <Link key={s} href={href(s)} className={`chip ${status === s ? "chip-active" : ""}`}>{ORDER_STATUS_LABELS[s]} <span className="tnum opacity-80">{counts[s] ?? 0}</span></Link>
           ))}
         </nav>
 
@@ -93,6 +96,13 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
               </li>
             ))}
           </ul>
+        )}
+        {pages > 1 && (
+          <nav aria-label="Pages" className="mt-6 flex items-center justify-between gap-3 text-sm">
+            {page > 1 ? <Link href={href(status, page - 1)} className="btn btn-outline btn-sm">Newer</Link> : <span />}
+            <span className="text-ash tnum">Page {Math.min(page, pages)} of {pages} · {total} orders</span>
+            {page < pages ? <Link href={href(status, page + 1)} className="btn btn-outline btn-sm">Older</Link> : <span />}
+          </nav>
         )}
       </div>
     </section>

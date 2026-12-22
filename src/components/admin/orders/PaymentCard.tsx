@@ -25,7 +25,10 @@ const OFFLINE_NOTE: Record<Exclude<PaymentMethod, "online">, (paid: boolean) => 
       ? "Paid at the shop counter: the seller took the money when handing over. It isn't a Razorpay payment, so it isn't tracked here."
       : "To be paid at the shop counter: the seller takes the money when handing over. It isn't a Razorpay payment, so it isn't tracked here.",
   whatsapp: () => "Older WhatsApp order: payment was arranged with the customer on WhatsApp and isn't tracked here.",
-  cod: () => "Cash on delivery: payment is collected on delivery and isn't tracked here.",
+  cod: (paid) =>
+    paid
+      ? "Cash on delivery: marked paid when the order was completed. Check the cash with the rider or courier."
+      : "Cash on delivery: collected at the door. The order turns paid when it is completed.",
 };
 
 /** The admin order page's payment card: Razorpay attempts, refunds, and the refund form. */

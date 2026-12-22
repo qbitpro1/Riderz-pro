@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/vendor/client";
+import { useLatest } from "@/lib/client/hooks";
+import { rupees } from "@/lib/format";
+import { useCart } from "./CartContext";
 import type { CartLine, CartLineCheck } from "@/lib/store/types";
 
 /**
@@ -11,10 +14,18 @@ import type { CartLine, CartLineCheck } from "@/lib/store/types";
  * cart's items or quantities change, so "Coming soon", sold-out and short-stock items are marked
  * with a way to fix them before payment instead of the payment being refused. If the check can't
  * be reached nothing is marked: the order still checks everything itself.
+ *
+ * It also brings today's prices: a line whose price changed since it was added is corrected, with a
+ * note, so the total on the page is the total of the order. `refresh` asks again at once.
  */
 export function useCartAvailability(lines: CartLine[]) {
   const key = lines.map((l) => `${l.id}\u0000${l.qty}`).join("\n");
   const [checks, setChecks] = useState<Map<string, CartLineCheck>>(new Map());
+  const [asked, setAsked] = useState(0);
+  /** Line id → the price it had before today's. */
+  const [was, setWas] = useState<Record<string, number>>({});
+  const { reprice } = useCart();
+  const current = useLatest(lines);
 
   useEffect(() => {
     if (!key) return;
@@ -26,14 +37,21 @@ export function useCartAvailability(lines: CartLine[]) {
     // A short pause so a run of + / − clicks asks once.
     const t = setTimeout(() => {
       api<{ lines: CartLineCheck[] }>("/api/cart/check", { body: { lines: wanted } })
-        .then((r) => alive && setChecks(new Map(r.lines.map((c) => [c.id, c]))))
+        .then((r) => {
+          if (!alive) return;
+          setChecks(new Map(r.lines.map((c) => [c.id, c])));
+          const priced = r.lines.flatMap((c) => (c.price === undefined ? [] : [{ id: c.id, price: c.price, install: c.install ?? null }]));
+          const moved = current.current.filter((l) => priced.some((p) => p.id === l.id && p.price !== l.price));
+          if (moved.length) setWas((w) => ({ ...w, ...Object.fromEntries(moved.map((l) => [l.id, l.price])) }));
+          reprice(priced);
+        })
         .catch(() => {});
     }, 250);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [key]);
+  }, [key, asked, current, reprice]);
 
   return useMemo(() => {
     const problems = lines.flatMap((l) => {
@@ -42,8 +60,17 @@ export function useCartAvailability(lines: CartLine[]) {
       if (!c || c.state === "ok" || (c.state === "short" && c.left !== undefined && l.qty <= c.left)) return [];
       return [c];
     });
-    return { problem: (id: string) => problems.find((p) => p.id === id) ?? null, problems };
-  }, [lines, checks]);
+    return {
+      problem: (id: string) => problems.find((p) => p.id === id) ?? null,
+      problems,
+      /** "Price changed from ₹900", or null. */
+      priceNote: (id: string) => {
+        const line = lines.find((l) => l.id === id);
+        return line && was[id] !== undefined && was[id] !== line.price ? `Price changed from ${rupees(was[id])}` : null;
+      },
+      refresh: () => setAsked((n) => n + 1),
+    };
+  }, [lines, checks, was]);
 }
 
 const MESSAGE: Record<Exclude<CartLineCheck["state"], "ok">, string> = {

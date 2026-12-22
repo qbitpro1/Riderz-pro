@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { RemoteImage } from "@/components/ui/RemoteImage";
 import { Photo } from "@/components/ui/Photo";
 import type { ProductImage } from "@/lib/store/types";
 
@@ -12,7 +12,7 @@ export function CartThumb({ image, size = 72 }: { image?: ProductImage; size?: n
     >
       {image?.kind === "media" && <Photo media={image.key} alt={image.alt} sizes={`${size}px`} />}
       {image?.kind === "remote" && (
-        <Image
+        <RemoteImage
           src={image.src}
           alt={image.alt}
           fill

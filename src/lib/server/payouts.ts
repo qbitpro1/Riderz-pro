@@ -103,6 +103,7 @@ export async function dueVendors(): Promise<DueVendor[]> {
     vendor_id: string;
     store_name: string | null;
     number: string;
+    payment_method: string;
     subtotal: number;
     commission_rate: string;
     delivered_at: Date;
@@ -110,7 +111,7 @@ export async function dueVendors(): Promise<DueVendor[]> {
     bank_account_last4: string | null;
     bank_ifsc: string | null;
   }>(
-    `SELECT vo.id AS vendor_order_id, vo.vendor_id, v.store_name, o.number, vo.subtotal, vo.commission_rate, vo.delivered_at,
+    `SELECT vo.id AS vendor_order_id, vo.vendor_id, v.store_name, o.number, o.payment_method, vo.subtotal, vo.commission_rate, vo.delivered_at,
             s.bank_holder, s.bank_account_last4, s.bank_ifsc
        FROM vendor_orders vo
        JOIN orders o ON o.id = vo.order_id
@@ -138,7 +139,7 @@ export async function dueVendors(): Promise<DueVendor[]> {
       byVendor.set(r.vendor_id, v);
     }
     const s = settlementFor(r.subtotal, Number(r.commission_rate));
-    v.orders.push({ id: r.vendor_order_id, number: r.number, deliveredAt: iso(r.delivered_at)!, ...s });
+    v.orders.push({ id: r.vendor_order_id, number: r.number, deliveredAt: iso(r.delivered_at)!, cod: r.payment_method === "cod", ...s });
     v.net += s.net;
   }
   return [...byVendor.values()];

@@ -12,7 +12,9 @@ export const POST = route(async (req: Request) => {
   await rateLimit(`cust-contact:${me.id}`, 6, 60 * 60);
   const { identifier } = await readJson(req, sendCodeSchema);
   const current = identifier.channel === "mobile" ? me.mobile : me.email;
-  if (current === identifier.target) throw new ApiError(400, "same", "That is already on your account.", { identifier: "That is already on your account." });
+  const proved = identifier.channel === "mobile" ? me.mobileVerified : me.emailVerified;
+  // An unverified contact of their own can be verified; a verified one is already done.
+  if (current === identifier.target && proved) throw new ApiError(400, "same", "That is already on your account.", { identifier: "That is already on your account." });
   if (!(await contactFree(me.id, identifier))) {
     const what = identifier.channel === "mobile" ? "mobile number" : "email";
     throw new ApiError(409, "taken", `That ${what} belongs to another Riderzpro account.`, { identifier: `That ${what} belongs to another account.` });

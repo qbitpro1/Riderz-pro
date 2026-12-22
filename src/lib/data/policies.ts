@@ -301,7 +301,7 @@ export const LEGAL_POLICIES: Policy[] = [
         id: "what-we-collect",
         heading: "What we collect from you",
         body: [
-          "Your account: your name, mobile number and/or email address (each confirmed with a one-time code), your saved delivery addresses, wishlist and car.",
+          "Your account: your name, mobile number and/or email address, your password if you set one (stored only as a one-way hash), your saved delivery addresses, wishlist and car.",
           "Your orders: the items, the delivery details you give at checkout (name, phone, email, address and, if you choose \"Detect my location\", your location at that moment) and the order history, so we can deliver, honour warranties and answer questions. Messages you send us from the help form are kept with them.",
           "Online payments are taken by Razorpay on its own secure page. We never see or store your card, UPI or bank details; we keep the payment reference, amount and status.",
           "If you order on a seller's shop screen in their store, we keep your name and mobile number with that order.",

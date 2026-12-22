@@ -26,6 +26,14 @@ export function callbackUrl(req: Request): string {
   return `${base}/api/auth/google/callback`;
 }
 
+/**
+ * A redirect to a page of this site. The address is relative: behind nginx the request's own URL is
+ * http://localhost:3000, so an absolute one built from it would send the visitor to their own computer.
+ */
+export function redirectOnSite(path: string): Response {
+  return new Response(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store" } });
+}
+
 /** A fresh state and PKCE pair, and the Google URL to send the browser to. */
 export function startGoogle(req: Request): { url: string; state: string; verifier: string } {
   const state = b64url(randomBytes(24));

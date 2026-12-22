@@ -54,11 +54,15 @@ export const isDocument = (kind: FileKind) => kind.startsWith("doc_");
 const MB = 1024 * 1024;
 const LIMITS: Record<"document" | "image", { bytes: number; types: string[] }> = {
   document: { bytes: 5 * MB, types: ["application/pdf", "image/jpeg", "image/png", "image/webp"] },
-  image: { bytes: 3 * MB, types: ["image/jpeg", "image/png", "image/webp"] },
+  image: { bytes: 15 * MB, types: ["image/jpeg", "image/png", "image/webp"] },
 };
 
-/** Per-vendor caps, so one account cannot fill the database. */
-const MAX_FILES_PER_VENDOR = 600;
+/**
+ * Per-vendor caps, so one account cannot fill the database. Product photos are stored shrunk (about
+ * 100-250 KB), and a catalogue of 500 products with several photos each has to fit.
+ */
+const MAX_PHOTOS_PER_VENDOR = 6000;
+const MAX_OTHER_FILES_PER_VENDOR = 600;
 
 function sniff(b: Uint8Array): string | null {
   if (b.length >= 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return "application/pdf";
@@ -79,6 +83,20 @@ export async function saveAdminPhoto(kind: "car_photo" | "build_photo", file: Fi
 }
 
 /**
+ * A photo ready to store: turned upright, at most 1600 px on the long side, WebP. Phone photos and
+ * marketplace PNGs of several MB come out at about 100-250 KB, so pages load fast and the database
+ * stays small.
+ */
+async function shrink(input: Uint8Array): Promise<Buffer> {
+  const sharp = (await import("sharp")).default;
+  try {
+    return await sharp(input).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+  } catch {
+    throw new ApiError(415, "file_type", "That image could not be read. Upload a JPG, PNG or WebP image.");
+  }
+}
+
+/**
  * A product photo for Riderzpro's own catalogue. Marketplace photos are large (an Amazon-ready PNG
  * is often 1-3 MB), so it is shrunk to at most 1600 px on the long side and stored as WebP (about
  * 100-250 KB): 200 listings with six photos each stay well under half a gigabyte.
@@ -89,13 +107,7 @@ export async function saveCatalogPhoto(file: File | Uint8Array): Promise<{ id: s
   if (input.length > 25 * MB) throw new ApiError(413, "file_too_large", "Photos must be under 25 MB.");
   const kind = sniff(input);
   if (!kind || !LIMITS.image.types.includes(kind)) throw new ApiError(415, "file_type", "Upload a JPG, PNG or WebP image.");
-  const sharp = (await import("sharp")).default;
-  let out: Buffer;
-  try {
-    out = await sharp(input).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
-  } catch {
-    throw new ApiError(415, "file_type", "That image could not be read. Upload a JPG, PNG or WebP image.");
-  }
+  const out = await shrink(input);
   const id = newId("fil");
   await sql("INSERT INTO files (id, vendor_id, kind, mime, size_bytes, data) VALUES ($1, NULL, 'catalog_photo', 'image/webp', $2, $3)", [id, out.length, out]);
   return { id, mime: "image/webp", size: out.length };
@@ -116,9 +128,17 @@ export async function saveFile(vendorId: string | null, kind: FileKind, file: Fi
       isDocument(kind) ? "Upload a PDF, JPG, PNG or WebP file." : "Upload a JPG, PNG or WebP image.",
     );
   }
-  const count = vendorId ? await sqlOne<{ n: string }>("SELECT count(*) AS n FROM files WHERE vendor_id = $1", [vendorId]) : null;
-  if (Number(count?.n ?? 0) >= MAX_FILES_PER_VENDOR) {
-    throw new ApiError(429, "too_many_files", "You have reached the upload limit. Remove unused photos first.");
+  const photo = kind === "product_image";
+  const count = vendorId ? await sqlOne<{ n: string }>(`SELECT count(*) AS n FROM files WHERE vendor_id = $1 AND kind ${photo ? "=" : "<>"} 'product_image'`, [vendorId]) : null;
+  if (Number(count?.n ?? 0) >= (photo ? MAX_PHOTOS_PER_VENDOR : MAX_OTHER_FILES_PER_VENDOR)) {
+    throw new ApiError(429, "too_many_files", "You have reached the upload limit. Contact seller support to raise it.");
+  }
+  // Documents are kept exactly as sent; photos are shrunk.
+  if (!isDocument(kind)) {
+    const out = await shrink(bytes);
+    const photoId = newId("fil");
+    await sql("INSERT INTO files (id, vendor_id, kind, mime, size_bytes, data) VALUES ($1, $2, $3, 'image/webp', $4, $5)", [photoId, vendorId, kind, out.length, out]);
+    return { id: photoId, mime: "image/webp", size: out.length };
   }
   const id = newId("fil");
   await sql("INSERT INTO files (id, vendor_id, kind, mime, size_bytes, data) VALUES ($1, $2, $3, $4, $5, $6)", [

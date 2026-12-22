@@ -36,6 +36,7 @@ export type DueVendor = {
   vendorId: string;
   storeName: string;
   bank: MaskedBank | null;
-  orders: (Settlement & { id: string; number: string; deliveredAt: string })[];
+  /** `cod`: the customer paid cash at the door, so check the money reached Riderzpro before paying out. */
+  orders: (Settlement & { id: string; number: string; deliveredAt: string; cod: boolean })[];
   net: number;
 };

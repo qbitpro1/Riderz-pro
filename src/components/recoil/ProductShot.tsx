@@ -24,7 +24,7 @@ export function ProductShot({
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-graphite p-4 text-center">
         <Icon name="search" size={22} className="text-dim" />
-        <span className="text-[10px] uppercase tracking-[0.14em] text-dim">Image verification required</span>
+        <span className="text-[10px] uppercase tracking-[0.14em] text-dim">Photo coming soon</span>
       </div>
     );
   }

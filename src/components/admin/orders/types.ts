@@ -1,5 +1,6 @@
 import type { VendorOrderStatus } from "@/lib/vendor/types";
 import type { OrderItemView } from "@/components/vendor/orders/types";
+import type { CodCollection } from "@/lib/payments/cod-collect";
 import type { PaymentMethod, PaymentStatus } from "@/lib/payments/types";
 
 export type OrderStatus = "placed" | "confirmed" | "completed" | "cancelled";
@@ -49,6 +50,8 @@ export type AdminOrder = {
   paidAt: string | null;
   createdAt: string;
   parts: AdminOrderPart[];
+  /** Cash on delivery: what each parcel collects; null for other orders and cancelled ones. */
+  codCollect: CodCollection | null;
   /** Items the house sells directly (not tied to a seller). */
   houseItems: OrderItemView[];
 };

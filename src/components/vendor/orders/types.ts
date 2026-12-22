@@ -36,6 +36,8 @@ export type VendorOrderListItem = {
   trackingNumber: string | null;
   /** Ordered on this seller's Offline Store screen: handed over in the shop, never shipped. */
   shopScreen: boolean;
+  /** Cash on delivery: whoever delivers the parcel collects the money. */
+  cod: boolean;
 };
 
 /** What a seller needs to pack and ship one order. */
@@ -52,6 +54,8 @@ export type VendorOrderDetail = VendorOrderListItem & {
   deliveredAt: string | null;
   cancelledAt: string | null;
   returnedAt: string | null;
+  /** Cash this parcel collects at the door (cod-collect.ts); null when the order isn't cash on delivery. */
+  codCollect: number | null;
   /** A Riderzpro rider booked to collect and deliver this order (Delhi NCR), while the job is live. */
   rider: { firstName: string; status: "offered" | "accepted" | "picked_up" } | null;
   /** Set when the customer ordered on this seller's Offline Store screen. */

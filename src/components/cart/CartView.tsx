@@ -166,6 +166,7 @@ export function CartView() {
                 {rupees(l.price)} each
                 {l.install ? ` · installation ${rupees(l.install)}` : ""}
               </p>
+              {availability.priceNote(l.id) && <p className="mt-0.5 text-xs font-semibold text-gold">{availability.priceNote(l.id)}</p>}
               <LineAvailability check={availability.problem(l.id)} name={l.name} onRemove={() => remove(l.id)} onReduce={(n) => setQty(l.id, n)} />
             </div>
 
@@ -241,7 +242,7 @@ export function CartView() {
 
         <CheckoutButton lines={lines} className="mt-5" />
         <div className="mt-5 border-t border-tint/8 pt-5">
-          <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={setPlaced} />
+          <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={setPlaced} onPriceChanged={availability.refresh} />
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-dim">
           Pay securely online by UPI, card, netbanking or wallet, or choose cash on delivery where it is offered. See the{" "}

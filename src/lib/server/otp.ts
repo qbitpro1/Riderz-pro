@@ -43,6 +43,11 @@ export function otpDeliveryAvailable(channel: OtpChannel): boolean {
   return channel === "email" ? otpEmailProvider() !== null : otpSmsProvider() !== null;
 }
 
+/** May a customer open an account with a password for this channel? Only while no code can be sent to it. */
+export function passwordSignUpOpen(channel: OtpChannel): boolean {
+  return process.env.NODE_ENV !== "production" || !otpDeliveryAvailable(channel);
+}
+
 const WHAT: Record<OtpPurpose, string> = {
   verify: "verification",
   login: "sign-in",

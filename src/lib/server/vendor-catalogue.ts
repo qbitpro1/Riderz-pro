@@ -318,7 +318,7 @@ export async function listProducts(vendorId: string, filter: z.infer<typeof list
     where += ` AND (title ILIKE $${params.length} OR sku ILIKE $${params.length} OR brand ILIKE $${params.length})`;
   }
   const rows = await sql<VendorProductRow>(
-    `SELECT * FROM vendor_products WHERE ${where} ORDER BY updated_at DESC LIMIT 500`,
+    `SELECT * FROM vendor_products WHERE ${where} ORDER BY updated_at DESC LIMIT 2000`,
     params,
   );
   return rows.map(toVendorProduct);

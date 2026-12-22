@@ -936,6 +936,71 @@ await step("cash on delivery: refused to guests; order placed without payment, i
   assert.equal((await buyer.expect(200, "GET", `/api/account/orders/${number}`)).order.status, "cancelled");
 });
 
+await step("cash on delivery: the seller is told what to collect; delivering it completes and pays the order; an old total is refused", async () => {
+  const buyer = client("cod-collect");
+  const who = { name: "Cod Collect", mobile: mobile(43), address: "14 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+  await buyer.expect(201, "POST", "/api/account/password/sign-up", { name: who.name, identifier: who.mobile, password: "collect-cash-1" });
+  const lines = [{ id: `vendor:${ctx.product.slug}`, qty: 1, install: false }];
+  const check = (await buyer.expect(200, "POST", "/api/cart/check", { lines: lines.map(({ id, qty }) => ({ id, qty })) })).lines[0];
+  assert.ok(check.price > 0, "the cart check brings today's price");
+  const total = check.price + (check.price >= 2000 ? 0 : 149);
+  const stale = await buyer.call("POST", "/api/orders", { customer: who, lines, paymentMethod: "cod", expectedTotal: total - 1 });
+  assert.equal(stale.status, 409, "a page showing another total is refused");
+  assert.equal(stale.json.error, "price_changed");
+  const r = await buyer.expect(201, "POST", "/api/orders", { customer: who, lines, paymentMethod: "cod", expectedTotal: total });
+  assert.equal(r.order.total, total);
+  const part = (await seller.expect(200, "GET", "/api/vendor/orders")).orders.find((x) => x.number === r.order.number);
+  assert.equal(part.cod, true, "marked cash on delivery in the seller's list");
+  const detail = (await seller.expect(200, "GET", `/api/vendor/orders/${part.id}`)).order;
+  assert.equal(detail.codCollect, total, "the parcel collects the items and the delivery charge");
+  assert.ok((await seller.call("GET", `/vendor/dashboard/orders/${part.id}/invoice`)).text.includes("Cash on delivery: collect"), "printed on the packing slip");
+  for (const body of [{ to: "accepted" }, { to: "packed" }, { to: "shipped", courier: "Delhivery", trackingNumber: `COD${RUN}` }, { to: "delivered" }]) {
+    await seller.expect(200, "POST", `/api/vendor/orders/${part.id}/status`, body);
+  }
+  const o = (await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`)).orders[0];
+  assert.equal(o.status, "completed");
+  assert.equal(o.paymentStatus, "paid", "collected at the door, so the order is paid");
+});
+
+await step("customer: password account without a code; wrong password refused; proving the number takes the account over", async () => {
+  const id = mobile(44);
+  const squatter = client("pw-first");
+  await squatter.expect(201, "POST", "/api/account/password/sign-up", { name: "Pw First", identifier: id, password: "first-pass-1" });
+  const me = (await squatter.expect(200, "GET", "/api/account/me")).customer;
+  assert.equal(me.mobileVerified, false);
+  assert.equal(me.hasPassword, true);
+  assert.equal((await client("pw-dup").call("POST", "/api/account/password/sign-up", { name: "Dup", identifier: id, password: "other-pass-1" })).status, 409, "one account per number");
+  assert.equal((await client("pw-weak").call("POST", "/api/account/password/sign-up", { name: "Weak", identifier: mobile(45), password: "short" })).status, 400);
+  const second = client("pw-second");
+  assert.equal((await second.call("POST", "/api/account/password/sign-in", { identifier: id, password: "wrong-pass-1" })).status, 401);
+  await second.expect(200, "POST", "/api/account/password/sign-in", { identifier: id, password: "first-pass-1" });
+  // The number's real owner proves it with a code: earlier sessions and the old password stop working.
+  const owner = client("pw-owner");
+  const from = logLines();
+  await owner.expect(200, "POST", "/api/account/code/send", { identifier: id });
+  await owner.expect(200, "POST", "/api/account/code/verify", { identifier: id, code: await codeFor(id, from) });
+  assert.equal((await squatter.expect(200, "GET", "/api/account/me")).customer, null, "the first session is signed out");
+  assert.equal((await second.call("POST", "/api/account/password/sign-in", { identifier: id, password: "first-pass-1" })).status, 401, "the old password is gone");
+  await owner.expect(200, "PUT", "/api/account/password", { next: "owner-pass-1" });
+  await client("pw-third").expect(200, "POST", "/api/account/password/sign-in", { identifier: id, password: "owner-pass-1" });
+  assert.equal((await owner.call("PUT", "/api/account/password", { current: "nope", next: "owner-pass-2" })).status, 400, "changing it needs the current one");
+});
+
+await step("google sign-in: redirects stay on the site's own address", async () => {
+  const res = await fetch(`${BASE}/api/auth/google?next=/cart`, { redirect: "manual" });
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.get("location"), "/account/sign-in?error=google_off");
+});
+
+await step("seller photos: a big phone photo is accepted and stored small", async () => {
+  const sharp = (await import("sharp")).default;
+  const big = await sharp({ create: { width: 4000, height: 3000, channels: 3, background: "#888", noise: { type: "gaussian", mean: 128, sigma: 40 } } }).jpeg({ quality: 90 }).toBuffer();
+  assert.ok(big.length > 3 * 1024 * 1024, `over the old 3 MB limit (${big.length})`);
+  const f = (await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("product_image", big, "phone.jpg", "image/jpeg") })).file;
+  assert.equal(f.mime, "image/webp");
+  assert.ok(f.size < big.length / 2, `made smaller (${big.length} to ${f.size})`);
+});
+
 await step("coupon: admin creates it, checkout applies it, redemption recorded", async () => {
   const code = `E2E${RUN}`;
   await admin.expect(201, "POST", "/api/admin/coupons", { code, title: "E2E flat 200 off", kind: "flat", value: 200, minOrder: 1000, perCustomer: 1, public: false });
@@ -1087,8 +1152,12 @@ await step("catalogue: products come from the database; admin price change shows
 const cartCheck = async (qty, id = HOUSE) => (await cust.expect(200, "POST", "/api/cart/check", { lines: [{ id, qty }] })).lines[0];
 
 await step("cart: marks fewer left, sold out, coming soon and no longer sold before payment", async () => {
-  assert.deepEqual(await cartCheck(2), { id: HOUSE, state: "ok" }, "2 in stock, 2 wanted");
-  assert.deepEqual(await cartCheck(3), { id: HOUSE, state: "short", left: 2 }, "2 in stock, 3 wanted");
+  const enough = await cartCheck(2);
+  assert.equal(enough.state, "ok", "2 in stock, 2 wanted");
+  assert.ok(Number.isInteger(enough.price) && enough.price > 0, "with today's price");
+  const short = await cartCheck(3);
+  assert.equal(short.state, "short", "2 in stock, 3 wanted");
+  assert.equal(short.left, 2);
   assert.equal((await cartCheck(1, "no-such-product-e2e")).state, "gone");
   assert.equal((await cartCheck(1, `${HOUSE}?no-such-option=x`)).state, "gone");
   assert.equal((await cartCheck(1, "vendor:no-such-product-e2e")).state, "gone");

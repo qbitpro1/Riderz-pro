@@ -24,6 +24,8 @@ export const IMPORT_MAX_PRODUCTS = 200;
 /** Product rows one sheet may hold. */
 export const SHEET_MAX_ROWS = 500;
 export const SHEET_CHUNK = 50;
+/** Products per request when some have photo links: the server downloads those before it answers. */
+export const LINK_CHUNK = 8;
 export const MAX_IMAGES_PER_PRODUCT = 8;
 
 /* ---------------------------------------------------------------- cars */

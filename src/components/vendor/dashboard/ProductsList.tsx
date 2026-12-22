@@ -6,7 +6,7 @@ import { Archive, ArchiveRestore, Copy, FileSpreadsheet, FolderTree, Pencil, Plu
 import { api } from "@/lib/vendor/client";
 import { PRODUCT_STATUSES, type VendorProduct, type VendorProductStatus } from "@/lib/vendor/types";
 import { rupees } from "@/lib/format";
-import { EmptyState, Pill, ReadOnlyNotice, StatusBadge, Thumb, failureMessage, statusLabel, useFlash } from "./ui";
+import { EmptyState, Pill, ReadOnlyNotice, StatusBadge, Thumb, failureMessage, statusLabel, useFlash, useShowMore } from "./ui";
 
 type Props = { initial: VendorProduct[]; readOnly: boolean; /** Not approved for the website yet: no review, shop screen only. */ offlineOnly: boolean; initialStatus: VendorProductStatus | "all" };
 
@@ -51,6 +51,7 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
         (!needle || p.title.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle) || p.brand.toLowerCase().includes(needle)),
     );
   }, [products, status, q]);
+  const { visible, more } = useShowMore(shown);
 
   async function act(p: VendorProduct, action: "archive" | "unarchive" | "duplicate" | "delete") {
     if (
@@ -246,7 +247,7 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
                 </tr>
               </thead>
               <tbody className="divide-y divide-tint/10">
-                {shown.map((p) => (
+                {visible.map((p) => (
                   <tr key={p.id} className="align-top">
                     <td className="px-4 py-3">
                       <div className="flex gap-3">
@@ -275,7 +276,7 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
 
           {/* Mobile cards */}
           <ul className="space-y-3 md:hidden">
-            {shown.map((p) => (
+            {visible.map((p) => (
               <li key={p.id} className="card p-3">
                 <div className="flex gap-3">
                   <Thumb id={p.images[0]} alt="" size={56} />
@@ -301,6 +302,7 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
               </li>
             ))}
           </ul>
+          {more}
         </>
       )}
       {node}

@@ -55,7 +55,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <p className="mt-3 text-sm text-ash">
           {ORDER_STATUS_LABELS[order.status]} · placed {fmtDateTime(order.createdAt)} via {order.channel}
           {order.paymentMethod === "online" ? ` · ${PAYMENT_STATUS_LABELS[order.paymentStatus]}` : ""}
-          {order.paymentMethod === "cod" ? ` · Cash on delivery${order.paymentStatus === "paid" ? ", paid" : `: collect ${rupees(order.total)}`}` : ""}
+          {order.paymentMethod === "cod" ? ` · Cash on delivery${order.paymentStatus === "paid" ? ", paid" : order.codCollect ? `: collect ${rupees(order.codCollect.total)}` : ""}` : ""}
         </p>
         {(order.status === "confirmed" || order.status === "completed") && (
           <Link href={`/admin/orders/${order.id}/invoice`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
@@ -82,6 +82,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                   Seller subtotal {rupees(p.subtotal)} · commission {p.commissionRate}%
                   {p.trackingNumber ? ` · ${p.courier} ${p.trackingNumber}` : ""}
                   {p.paidOut ? " · paid out" : ""}
+                  {order.codCollect && order.paymentStatus !== "paid" && p.status !== "delivered" && order.codCollect.byParcel[p.id] > 0 ? ` · cash to collect ${rupees(order.codCollect.byParcel[p.id])}` : ""}
                 </p>
                 {p.cancelReason && <p className="mt-1 text-xs text-ash">Reason: {p.cancelReason}</p>}
                 <PartActions partId={p.id} status={p.status} paidOnline={paidOnline} />
@@ -115,6 +116,9 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                   <div className="flex justify-between"><dt className="text-ash">Shop special price</dt><dd className="tnum">−{rupees(order.discount)}</dd></div>
                 ) : null}
                 <div className="flex justify-between border-t border-tint/8 pt-2"><dt className="font-bold">Total</dt><dd className="font-display text-lg font-extrabold tnum">{rupees(order.total)}</dd></div>
+                {order.codCollect && order.codCollect.total !== order.total && (
+                  <div className="flex justify-between"><dt className="text-gold">Cash to collect after cancellations</dt><dd className="font-bold tnum">{rupees(order.codCollect.total)}</dd></div>
+                )}
               </dl>
             </div>
 

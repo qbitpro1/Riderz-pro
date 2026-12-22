@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { RemoteImage } from "@/components/ui/RemoteImage";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
@@ -156,7 +156,7 @@ export function CardImage({ item, sizes }: { item: ShopItem; sizes: string }) {
   }
   if (item.image.kind === "remote") {
     return (
-      <Image
+      <RemoteImage
         src={item.image.src}
         alt={item.image.alt}
         fill
@@ -167,8 +167,8 @@ export function CardImage({ item, sizes }: { item: ShopItem; sizes: string }) {
   }
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
-      <Icon name="search" size={22} className="text-dim" />
-      <span className="text-[10px] uppercase tracking-[0.14em] text-dim">Image verification required</span>
+      <Icon name="bag" size={22} className="text-dim" />
+      <span className="text-[11px] text-dim">Photo coming soon</span>
     </div>
   );
 }

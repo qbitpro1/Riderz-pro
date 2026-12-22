@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { safeNext } from "@/lib/account/types";
 import { signInWithGoogle } from "@/lib/server/customers";
-import { GOOGLE_COOKIE, GoogleSignInError, finishGoogle, googleEnabled } from "@/lib/server/google-auth";
+import { GOOGLE_COOKIE, GoogleSignInError, finishGoogle, googleEnabled, redirectOnSite } from "@/lib/server/google-auth";
 import { sameHash } from "@/lib/server/security";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +13,7 @@ export async function GET(req: Request) {
   const saved = jar.get(GOOGLE_COOKIE)?.value;
   jar.delete({ name: GOOGLE_COOKIE, path: "/api/auth/google" });
 
-  const fail = (reason: string) => {
-    const back = new URL("/account/sign-in", req.url);
-    back.searchParams.set("error", reason);
-    return NextResponse.redirect(back, 303);
-  };
+  const fail = (reason: string) => redirectOnSite(`/account/sign-in?error=${reason}`);
   if (!googleEnabled()) return fail("google_off");
   // The person pressed Cancel on Google's page.
   if (params.get("error")) return fail("google_cancelled");
@@ -39,5 +34,5 @@ export async function GET(req: Request) {
     if (err instanceof GoogleSignInError) return fail("google_failed");
     throw err;
   }
-  return NextResponse.redirect(new URL(safeNext(pending.next), req.url), 303);
+  return redirectOnSite(safeNext(pending.next));
 }

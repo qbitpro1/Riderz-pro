@@ -156,6 +156,40 @@ export async function smsOrderConfirmed(orderId: string): Promise<SendResult> {
   );
 }
 
+/**
+ * "New order" email to the team: ORDER_ALERT_EMAIL, else ALERT_EMAIL (comma-separated). Sent once an
+ * order is real: when a cash-on-delivery order is placed, or an online one is paid. Never throws.
+ */
+export async function emailTeamNewOrder(orderId: string): Promise<void> {
+  const to = (env("ORDER_ALERT_EMAIL") || env("ALERT_EMAIL")).split(",").map((s) => s.trim()).filter(Boolean);
+  if (to.length === 0) return;
+  try {
+    const o = await sqlOne<{ number: string; total: number; payment_method: string; customer_name: string; customer_phone: string; city: string; state: string }>(
+      "SELECT number, total, payment_method, customer_name, customer_phone, city, state FROM orders WHERE id = $1",
+      [orderId],
+    );
+    if (!o) return;
+    const items = await sql<{ title: string; qty: number }>("SELECT title, qty FROM order_items WHERE order_id = $1 ORDER BY id", [orderId]);
+    const cod = o.payment_method === "cod";
+    const text = [
+      `${cod ? "Cash on delivery" : "Paid online"}: ${rupees(o.total)}`,
+      ...items.map((i) => `- ${i.qty} x ${i.title}`),
+      "",
+      `${o.customer_name}, +91 ${o.customer_phone}, ${o.city}, ${o.state}`,
+      "",
+      `${cod ? "Call the customer, then confirm it" : "Open it"}: ${siteUrl()}/admin/orders/${orderId}`,
+    ].join("\n");
+    const subject = `New order ${o.number}: ${rupees(o.total)}${cod ? " (cash on delivery)" : ""}`;
+    for (const [n, address] of to.entries()) {
+      await sendOnce({ kind: "team_new_order", orderId, channel: "email", ref: String(n) }, () =>
+        sendEmail({ to: address, subject, text, html: `<pre style="font:14px/1.6 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>` }),
+      );
+    }
+  } catch (err) {
+    console.error("[order-messages] team alert failed:", err instanceof Error ? err.message : "error");
+  }
+}
+
 export type ConfirmedMessages = { invoice: string | null; email: SendResult; sms: SendResult };
 
 /**

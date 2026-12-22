@@ -154,6 +154,9 @@ export type CartLineCheck = {
   id: string;
   state: "ok" | "short" | "sold_out" | "coming_soon" | "gone";
   left?: number;
+  /** Today's unit price, and installation price where offered: the cart corrects itself when they changed. */
+  price?: number;
+  install?: number | null;
 };
 
 /** The cart-line id for a product with the given option choices (option id → value id). */

@@ -78,6 +78,7 @@ export function RecordPayoutForm({ vendor }: { vendor: DueVendor }) {
                 <span className="min-w-0 flex-1">
                   <span className="font-display font-bold">{o.number}</span>
                   <span className="ml-2 text-xs text-dim">delivered {fmtDate(o.deliveredAt)}</span>
+                  {o.cod && <span className="ml-2 text-xs font-semibold text-gold">Cash on delivery: pay only once the cash has reached you</span>}
                 </span>
                 <span className="text-xs text-dim tnum">gross {rupees(o.gross)}</span>
                 <span className="w-20 text-right font-bold tnum">{rupees(o.net)}</span>

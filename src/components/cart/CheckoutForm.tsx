@@ -45,6 +45,7 @@ type Values = {
   pincode: string;
   notes: string;
 };
+const DRAFT_KEY = "riderzpro.checkout-draft";
 const EMPTY: Values = { name: "", mobile: "", email: "", address: "", city: "", state: "", pincode: "", notes: "" };
 
 /**
@@ -60,15 +61,18 @@ export function CheckoutForm({
   totals,
   onPlaced,
   unavailable = 0,
+  onPriceChanged,
 }: {
   lines: CartLine[];
   totals: Totals;
   onPlaced: (order: PlacedOrder) => void;
   /** Lines the cart marked as not orderable right now (CartAvailability); paying waits until they are fixed. */
   unavailable?: number;
+  /** The server's total differed from the page's: fetch today's prices again. */
+  onPriceChanged?: () => void;
 }) {
   const { clear } = useCart();
-  const { customer } = useAccount();
+  const { customer, ready: accountReady } = useAccount();
   const uid = useId();
   const [values, setValues] = useState<Values>(EMPTY);
   const [saved, setSaved] = useState<AddressView[]>([]);
@@ -90,6 +94,29 @@ export function CheckoutForm({
     setValues((v) => ({ ...v, name: a.name, mobile: a.mobile, address: a.address, city: a.city, state: a.state, pincode: a.pincode }));
     setErrors({});
   }
+
+  // Details typed before going to sign in come back with the shopper (this browser tab only).
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(DRAFT_KEY);
+      const d = JSON.parse(raw) as Partial<Values>;
+      const typed = Object.fromEntries((Object.keys(EMPTY) as (keyof Values)[]).filter((k) => typeof d[k] === "string" && d[k]).map((k) => [k, d[k]]));
+      if (typed.address) typedAddress.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring from browser storage, once
+      setValues((v) => ({ ...v, ...typed }));
+    } catch {
+      /* storage blocked or unreadable: start empty */
+    }
+  }, []);
+  const keepDraft = () => {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(values));
+    } catch {
+      /* storage blocked: they type it again */
+    }
+  };
 
   // Signed in: fill in the account's details once per account (never over what was typed)…
   const customerId = customer?.id ?? null;
@@ -182,7 +209,7 @@ export function CheckoutForm({
       setPhase("creating");
       try {
         const res = await api<{ order: { number: string; total: number }; payment: OnlinePaymentStart }>("/api/orders", {
-          body: { customer: values, lines: cartLines, paymentMethod: "online", deliveryPoint: point ?? undefined, couponCode: totals.couponCode },
+          body: { customer: values, lines: cartLines, paymentMethod: "online", deliveryPoint: point ?? undefined, couponCode: totals.couponCode, expectedTotal: totals.total },
         });
         p = { key, number: res.order.number, total: res.order.total, payment: res.payment };
         setPending(p);
@@ -196,6 +223,7 @@ export function CheckoutForm({
           for (const [k, v] of Object.entries(err.fields)) next[k.replace(/^customer\./, "")] = v;
           setErrors(next);
           setFormError(err.message);
+          if (err.code === "price_changed") onPriceChanged?.();
         } else {
           setFormError("We couldn't start the payment just now. Please try again in a few minutes.");
         }
@@ -225,7 +253,7 @@ export function CheckoutForm({
     setPhase("creating");
     try {
       const res = await api<{ order: { number: string; total: number } }>("/api/orders", {
-        body: { customer: values, lines: cartLines, paymentMethod: "cod", deliveryPoint: point ?? undefined, couponCode: totals.couponCode },
+        body: { customer: values, lines: cartLines, paymentMethod: "cod", deliveryPoint: point ?? undefined, couponCode: totals.couponCode, expectedTotal: totals.total },
       });
       clear();
       rememberAddress(details);
@@ -238,6 +266,7 @@ export function CheckoutForm({
         for (const [k, v] of Object.entries(err.fields)) next[k.replace(/^customer\./, "")] = v;
         setErrors(next);
         setFormError(err.message);
+        if (err.code === "price_changed") onPriceChanged?.();
       } else {
         setFormError("We couldn't place your order just now. Please try again in a few minutes.");
       }
@@ -284,6 +313,8 @@ export function CheckoutForm({
   // A COD choice whose cart has grown past the limit falls back to online payment.
   // Cash on delivery needs a signed-in account (the server checks this too).
   const codBlocked = codTooBig || !customer;
+  /** A guest where cash on delivery is the only way to pay: signing in comes first. */
+  const mustSignIn = accountReady && !customer && onlineEnabled === false && cod.enabled;
   const payWith = method === "cod" && codBlocked ? (onlineEnabled ? "online" : null) : method;
 
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
@@ -338,11 +369,19 @@ export function CheckoutForm({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="eyebrow">Delivery details</p>
         {!customer && (
-          <Link href="/account/sign-in?next=/cart" className="text-xs font-semibold text-accent underline underline-offset-4">
+          <Link href="/account/sign-in?next=/cart" onClick={keepDraft} className="text-xs font-semibold text-accent underline underline-offset-4">
             Sign in for saved addresses
           </Link>
         )}
       </div>
+      {mustSignIn && (
+        <div className="rounded-sm border border-accent/40 bg-accent/5 p-3 text-sm text-chalk" role="note">
+          Sign in to place your order. You pay in cash or UPI when it arrives.
+          <Link href="/account/sign-in?next=/cart" onClick={keepDraft} className="btn btn-primary btn-sm btn-block mt-3">
+            Sign in or create an account
+          </Link>
+        </div>
+      )}
       {saved.length > 0 && (
         <fieldset className="space-y-2">
           <legend className="label">Deliver to</legend>
@@ -426,6 +465,8 @@ export function CheckoutForm({
       <div className="pt-1">
         <p className="label">Payment</p>
         <div className="space-y-2" role="radiogroup" aria-label="Payment method">
+          {/* With online payment off, cash on delivery is simply the way to pay: no greyed-out choice. */}
+          {!(onlineEnabled === false && cod.enabled) && (
           <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "online" ? "border-accent" : "border-tint/10"} ${onlineEnabled === false ? "cursor-not-allowed opacity-60" : ""}`}>
             <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "online"} disabled={onlineEnabled !== true || Boolean(pending)} onChange={() => setMethod("online")} />
             <span>
@@ -444,6 +485,7 @@ export function CheckoutForm({
               </span>
             </span>
           </label>
+          )}
           {cod.enabled && (
             <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "cod" ? "border-accent" : "border-tint/10"} ${codBlocked ? "cursor-not-allowed opacity-60" : ""}`}>
               <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "cod"} disabled={codBlocked || Boolean(pending)} onChange={() => setMethod("cod")} />
@@ -452,7 +494,7 @@ export function CheckoutForm({
                 <span className="mt-0.5 block text-ash">
                   {!customer ? (
                     <>
-                      <Link href="/account/sign-in?next=/cart" className="font-semibold text-accent underline underline-offset-2">Sign in</Link> to use cash on delivery.
+                      <Link href="/account/sign-in?next=/cart" onClick={keepDraft} className="font-semibold text-accent underline underline-offset-2">Sign in</Link> to use cash on delivery.
                     </>
                   ) : codTooBig ? (
                     `For orders up to ${rupees(cod.max)}.`
@@ -492,6 +534,11 @@ export function CheckoutForm({
           Remove the {unavailable === 1 ? "item" : `${unavailable} items`} marked in your cart to pay.
         </p>
       )}
+      {mustSignIn ? (
+        <Link href="/account/sign-in?next=/cart" onClick={keepDraft} className="btn btn-primary btn-block">
+          Sign in to place your order
+        </Link>
+      ) : (
       <button type="submit" disabled={payBusy || blocked || payWith === null || (payWith === "cod" ? codBlocked : onlineEnabled !== true)} aria-busy={payBusy} className="btn btn-primary btn-block">
         <Icon name="shield" size={16} />
         {payWith === "cod" && !pending
@@ -508,6 +555,7 @@ export function CheckoutForm({
                 ? `Try payment again · ${rupees(pending.total)}`
                 : `Pay ${rupees(pending?.total ?? totals.total)} securely`}
       </button>
+      )}
     </form>
   );
 }

@@ -202,6 +202,11 @@ function JobCard({ job: j, onDone }: { job: RiderJobView; onDone: () => Promise<
           )}
         </li>
       </ol>
+      {j.collect !== null && j.collect > 0 && (
+        <p className="rounded-sm border border-gold/40 bg-gold/10 p-3 text-sm text-chalk" role="note">
+          <span className="font-bold text-gold">Cash on delivery:</span> collect <span className="font-display text-lg font-extrabold tnum">{rupees(j.collect)}</span> before you hand over the parcel.
+        </p>
+      )}
       {j.note && <p className="text-sm text-ash"><span className="font-semibold text-chalk">Note:</span> {j.note}</p>}
       {error && <Notice tone="error">{error}</Notice>}
 

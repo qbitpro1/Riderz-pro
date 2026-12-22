@@ -103,7 +103,7 @@ export async function screenProducts(vendorId: string): Promise<ScreenProduct[]>
        LEFT JOIN store_categories top ON top.id = coalesce(sc.parent_id, sc.id)
       WHERE p.vendor_id = $1 AND ${SCREEN_PRODUCT_WHERE} AND p.stock > 0
       ORDER BY p.department, p.group_slug, p.title
-      LIMIT 1000`,
+      LIMIT 2000`,
     [vendorId],
   );
   const products = rows.map((row): ScreenProduct => {

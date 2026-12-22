@@ -16,6 +16,8 @@ export type CustomerSelf = {
   email: string | null;
   mobileVerified: boolean;
   emailVerified: boolean;
+  /** Has a password as well as (or instead of) codes and Google. */
+  hasPassword: boolean;
   car: SavedCar | null;
 };
 

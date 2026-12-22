@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileSpreadsheet, FolderOpen, Upload } from "lucide-react";
-import { api, uploadFile } from "@/lib/vendor/client";
+import { ApiFailure, api, uploadFile } from "@/lib/vendor/client";
 import { unzip } from "@/lib/vendor/unzip";
+import { fitPhoto } from "@/lib/vendor/fit-photo";
 import { ALL_MODELS } from "@/lib/data/vehicles";
 import { DEPARTMENTS } from "@/lib/data/taxonomy";
 import {
   MAX_IMAGES_PER_PRODUCT,
+  LINK_CHUNK,
   SHEET_CHUNK,
   SHEET_COLUMNS,
   SHEET_MAX_ROWS,
@@ -167,12 +169,16 @@ export function SheetImport({ readOnly, offlineOnly, storeName }: { readOnly: bo
     const worker = async () => {
       while (next < need.length) {
         const pic = need[next++];
-        const id = uploadFile("product_image", pic.file).then((f) => f.id);
+        // Phone photos of several MB are made smaller first, as in the product form.
+        const id = fitPhoto(pic.file).then(async (file) => {
+          if (!file) throw new Error("this photo couldn't be read");
+          return (await uploadFile("product_image", file)).id;
+        });
         ids.set(pic, id);
         try {
           await id;
         } catch (err) {
-          failedPhotos.set(pic, failureMessage(err));
+          failedPhotos.set(pic, err instanceof ApiFailure ? err.message : err instanceof Error ? err.message : failureMessage(err));
         }
         done++;
         setRunning(`Uploading photos ${done} of ${need.length}…`);
@@ -183,8 +189,9 @@ export function SheetImport({ readOnly, offlineOnly, storeName }: { readOnly: bo
     // 2. The products, in parts.
     let added = 0;
     let failed = 0;
-    for (let i = 0; i < todo.length; i += SHEET_CHUNK) {
-      const part = todo.slice(i, i + SHEET_CHUNK);
+    const size = todo.some((r) => r.links.length) ? LINK_CHUNK : SHEET_CHUNK;
+    for (let i = 0; i < todo.length; i += size) {
+      const part = todo.slice(i, i + size);
       setRunning(`Adding products ${i + 1}–${i + part.length} of ${todo.length}…`);
       const notes = new Map<number, string[]>();
       const products = await Promise.all(

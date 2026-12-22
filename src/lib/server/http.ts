@@ -38,11 +38,14 @@ export function fail(err: unknown) {
   }
   if (err instanceof DatabaseNotConfigured) {
     return NextResponse.json(
-      { ok: false, error: "unavailable", message: "The seller portal is not available right now." },
+      { ok: false, error: "unavailable", message: "This isn't available right now. Please try again in a few minutes." },
       { status: 503 },
     );
   }
-  console.error("[api]", err instanceof Error ? `${err.name}: ${err.message}` : err);
+  const line = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  console.error("[api]", line);
+  // route() answers these itself, so Next never reports them: tell the owner from here.
+  if (process.env.ALERT_EMAIL) void import("./error-alerts").then((m) => m.alertServerError(`[api] ${line}`.slice(0, 500)), () => {});
   return NextResponse.json(
     { ok: false, error: "server_error", message: "Something went wrong. Please try again." },
     { status: 500 },

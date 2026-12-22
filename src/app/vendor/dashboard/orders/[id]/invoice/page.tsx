@@ -230,6 +230,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               ))}
             </tbody>
           </table>
+          <p className="border border-tint/30 p-3 text-center font-display text-lg font-extrabold uppercase">
+            {order.cod && order.codCollect ? `Cash on delivery: collect ${rupees(order.codCollect)}` : "Prepaid: collect no cash"}
+          </p>
           {order.notes && <p className="text-xs text-ash">Customer note: {order.notes}</p>}
         </section>}
       </article>

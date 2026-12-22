@@ -1286,4 +1286,15 @@ CREATE INDEX vendor_products_family_idx ON vendor_products (vendor_id, (variant-
 ALTER TABLE vendors ADD COLUMN city text;
 `,
   },
+  {
+    // Customers can sign in with a password too (codes need an email or SMS provider). NULL = codes or
+    // Google only. And cash-on-delivery orders that finished before a delivered parcel marked its order
+    // paid (orders.ts settleOrderStatus) are marked paid now.
+    id: "028_customer_password",
+    sql: `
+ALTER TABLE customers ADD COLUMN password_hash text;
+UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, updated_at)
+ WHERE payment_method = 'cod' AND status = 'completed' AND payment_status = 'pending';
+`,
+  },
 ];

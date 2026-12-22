@@ -346,7 +346,7 @@ export function StepStore({ state, editable, onSaved, onUploaded, goBack, goNext
             <ImageUpload
               kind="logo"
               label="Logo"
-              hint="Square works best. JPG, PNG or WebP, up to 3 MB."
+              hint="Square works best. JPG, PNG or WebP, up to 15 MB."
               fileId={logoFileId}
               disabled={!editable}
               onChange={setLogoFileId}
@@ -356,7 +356,7 @@ export function StepStore({ state, editable, onSaved, onUploaded, goBack, goNext
             <ImageUpload
               kind="banner"
               label="Banner"
-              hint="Wide image, around 1600×400. Up to 3 MB."
+              hint="Wide image, around 1600×400. Up to 15 MB."
               fileId={bannerFileId}
               disabled={!editable}
               onChange={setBannerFileId}

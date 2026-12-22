@@ -103,7 +103,10 @@ export function OrdersBoard({ orders, canAct, offlineOnly }: { orders: VendorOrd
                         <p className="text-xs text-dim">{where(o)}</p>
                       </td>
                       <td className="max-w-[16rem] px-4 py-3 text-ash">{summary(o)}</td>
-                      <td className="px-4 py-3 text-right font-display font-bold tnum">{rupees(o.subtotal)}</td>
+                      <td className="px-4 py-3 text-right font-display font-bold tnum">
+                        {rupees(o.subtotal)}
+                        {o.cod && <p className="font-sans text-xs font-semibold text-gold">Cash on delivery</p>}
+                      </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={o.status} />
                         {o.trackingNumber && <p className="mt-1 text-xs text-dim">{o.courier} · {o.trackingNumber}</p>}
@@ -132,7 +135,10 @@ export function OrdersBoard({ orders, canAct, offlineOnly }: { orders: VendorOrd
                   <p className="mt-1 text-xs text-ash">{o.customerName} · {where(o)}</p>
                   {o.trackingNumber && <p className="mt-1 text-xs text-dim">{o.courier} · {o.trackingNumber}</p>}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-tint/8 pt-3">
-                    <span className="font-display text-lg font-extrabold tnum">{rupees(o.subtotal)}</span>
+                    <span className="font-display text-lg font-extrabold tnum">
+                      {rupees(o.subtotal)}
+                      {o.cod && <span className="ml-2 font-sans text-xs font-semibold text-gold">Cash on delivery</span>}
+                    </span>
                     {canAct && <RowActions o={o} />}
                   </div>
                 </li>

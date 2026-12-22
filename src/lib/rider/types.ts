@@ -129,6 +129,8 @@ export type RiderJobView = {
   pickedUpAt: string | null;
   deliveredAt: string | null;
   codeLocked: boolean;
+  /** Cash on delivery: rupees to take from the customer; null when the order is already paid. */
+  collect: number | null;
 };
 
 export type RiderSelf = {
