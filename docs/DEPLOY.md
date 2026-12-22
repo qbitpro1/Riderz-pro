@@ -105,8 +105,8 @@ else the last `x-forwarded-for` entry. On a host that is not Vercel, make sure i
 - Switch the domain as in `Hema_work.md` §3. Keep the old site on a spare address for a week.
 - To roll back: point the domain back to the old site. The new database stays as it is; switching
   forward again needs nothing more.
-- Deploying a fix: merge the Pull Request into `DB-new`, test it, move `stage` up to `DB-new`, then follow section 6. Database changes
-  ship as new migrations and apply themselves on the next start (they never edit an old one).
+- Deploying a fix: branch from `stage`, merge the Pull Request into `stage` and test it, move `main` up to
+  `stage`, then follow section 6. The buyer app is built on `mobile-app`. Database changes ship as new migrations and apply themselves on the next start (they never edit an old one).
 - Watch the host's logs for `[error]` lines (one per server error, without personal data) and for
   `[config]` warnings after each deploy.
 
