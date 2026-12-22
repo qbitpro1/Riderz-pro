@@ -1,0 +1,33 @@
+# What Expo's build servers receive: the app folder and nothing else. This file replaces every
+# .gitignore for uploads, so anything private must be named here too.
+/.git/
+/.claude/
+/.data/
+/.github/
+/.next/
+/data/
+/deploy/
+/docs/
+/public/
+/scripts/
+/src/
+/supabase/
+/*.*
+
+node_modules/
+.expo/
+dist/
+web-build/
+/mobile/ios/
+/mobile/android/
+.env*
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*.tsbuildinfo
+.DS_Store

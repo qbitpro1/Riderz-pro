@@ -39,7 +39,7 @@ Set up
 - [x] Create the Expo project in `mobile/` with exact versions pinned
 - [x] Exclude `mobile/` from the website's TypeScript, ESLint and Vitest; prove the website still builds
 - [x] App ID `com.riderzpro.app`, name, icon and splash screen
-- [ ] Development, preview and production builds in EAS. Profiles are ready; needs the Expo account (`eas init`)
+- [ ] Development, preview and production builds in EAS. The project is linked and the profiles are ready
 - [x] Automatic checks for `mobile/`: types, lint, tests, and both bundles
 
 Design system

@@ -19,8 +19,8 @@ if (!(asked in VARIANTS)) throw new Error(`APP_VARIANT must be one of ${Object.k
 const variant = asked as Variant;
 const { name, id, scheme } = VARIANTS[variant];
 
-// Set once the project is linked to an Expo account (`eas init`); push tokens need it.
-const projectId = process.env.EAS_PROJECT_ID;
+// The project on expo.dev, for cloud builds and push addresses. An ID, not a secret.
+const projectId = "ef1ac5b9-ce7c-4e91-9abd-66fa6ed691a1";
 
 const config: ExpoConfig = {
   name,
@@ -66,7 +66,7 @@ const config: ExpoConfig = {
     ["expo-notifications", { icon: "./assets/notification.png", color: "#F03030", defaultChannel: "orders" }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
-  extra: { variant, ...(projectId ? { eas: { projectId } } : {}) },
+  extra: { variant, eas: { projectId } },
 };
 
 export default config;

@@ -22,7 +22,15 @@ npm run ios        # needs Xcode
 npm start          # afterwards: just this, and open "Riderzpro Dev"
 ```
 
-Without Android Studio or Xcode, Expo can build in the cloud: `npx eas-cli build --profile development`.
+Without Android Studio or Xcode, Expo builds in the cloud (log in once with `npx eas-cli login`):
+
+```bash
+npx eas-cli build --platform android --profile development
+```
+
+Open the link it prints on the phone to install the app. Only `mobile/` is uploaded: `.easignore` in the
+repository root names what stays behind, so a new top-level folder has to be added there. A new build is
+needed only when something native changes (a package with native code, the icon, `app.config.ts`).
 
 ## Three versions
 
