@@ -44,6 +44,8 @@ export type AccountOrderItem = {
   lineTotal: number;
   /** Product page, when the product is still on the site. */
   href: string | null;
+  /** The cart line that orders it again, options included; null when it is no longer on the site. */
+  lineId: string | null;
 };
 
 /** One shipment of an order: a seller's part, or the items Riderzpro sends itself. */

@@ -44,7 +44,7 @@ purpose, not by accident.
 | Photos | Expo Image | Disk cache, fade-in, blurred preview |
 | Payment | react-native-razorpay 3 | Needs a custom build, not Expo Go. Proved in phase 1 |
 | Notifications | Expo Notifications | Uses Google's and Apple's push services |
-| Maps | react-native-maps | Apple Maps on iOS; Google Maps on Android needs a key and billing |
+| Maps | The website's OpenStreetMap squares, drawn by the app | Shows rider, home and route. No key, no billing, no extra native library |
 | Builds and updates | EAS Build, Submit and Update | Builds iOS in the cloud, sends small fixes without a store release |
 | Icons | Lucide, one by one | The website's icon set. The whole set would add about 2.6 MB |
 | Crashes | Sentry | No names, numbers or addresses in reports |
@@ -82,7 +82,7 @@ Two guards so the app never breaks the website:
 live tracking, reviews, coupons, cart check, placing orders, Razorpay start and verify, support tickets,
 location to address, photos.
 
-**Missing before phase 2** (all but push notifications are built now; those come in phase 5):
+**Missing before phase 2** (all built now):
 
 1. **Product APIs.** The website reads the catalogue inside its own pages, so there is no list or product
    API for an app to call.
@@ -114,7 +114,7 @@ return the shape in `shared/app-contract`.
 | `POST /orders` | Places the order once per `Idempotency-Key`; starts Razorpay when paying online | `placeOrder` |
 | `POST /payments/verify` | Confirms a payment | `verifyCheckoutPayment` |
 | `GET /me/orders`, `/me/orders/{number}`, `/tracking`, `/invoice` | Orders, live map, GST invoice | `customers.ts`, `tracking.ts`, `customer-invoice.ts` |
-| `PUT /me/push-token`, `DELETE` | Turns this phone's notifications on or off | new, phase 5 |
+| `PUT /me/push-token`, `DELETE` | Turns this phone's notifications on or off | `app/push.ts` |
 
 Answers keep the website's format: `{ ok: true, ... }` or `{ ok: false, error, message, fields? }`.
 
@@ -174,9 +174,11 @@ order was cancelled unpaid with `order_expired`; the app then makes a new key.
 
 No Razorpay secret, database address or admin key is ever inside the app.
 
-**Notifications.** The server sends them where it already records an order moving on. Each is sent once per
-event and phone. Tapping one opens that order. Permission is asked after the first order, with the reason,
-never at first launch. The text has the order number and status, not the address or phone number.
+**Notifications.** The database notes each order event itself, inside the change that caused it (migration
+030), so every path is covered: seller, rider, Admin, payment, refund. `app/push.ts` sends them through Expo's
+push service, once per event and phone. A phone's address is tied to its sign-in, so signing out ends them.
+Tapping one opens that order and can open nothing else. Permission is asked after the first order, with the
+reason, never at first launch. The text has the order number and status, not the address or phone number.
 
 **Offline and maintenance.** Seen products, the cart and past orders stay readable. Actions that need the
 server say so and offer Try again. A 503 `maintenance` answer shows "Back in a few minutes" and the app

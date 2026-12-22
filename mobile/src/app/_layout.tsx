@@ -15,6 +15,7 @@ import { AppState, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { persistOptions } from "@/api/persist";
 import { queryClient } from "@/api/queries";
+import { useNotifications } from "@/features/account/notifications";
 import { useAccountSync } from "@/features/account/sync";
 import { testScreensOn } from "@/lib/variant";
 import { flushSaved } from "@/stores/saved";
@@ -38,6 +39,7 @@ export default function RootLayout() {
   }, [c.bg]);
 
   useAccountSync();
+  useNotifications();
   // Coming back to the app refreshes what is on screen; leaving it writes the cart to the phone.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
@@ -70,6 +72,11 @@ export default function RootLayout() {
             <Stack.Screen name="shop" options={{ title: "" }} />
             <Stack.Screen name="cart" options={{ title: "Cart" }} />
             <Stack.Screen name="checkout" options={{ title: "Checkout" }} />
+            <Stack.Screen name="orders/[number]" options={{ title: "Order" }} />
+            <Stack.Screen name="orders/invoice" options={{ title: "Invoice" }} />
+            <Stack.Screen name="account/settings" options={{ title: "Settings" }} />
+            <Stack.Screen name="help/index" options={{ title: "Help" }} />
+            <Stack.Screen name="help/message" options={{ title: "Message us" }} />
             <Stack.Screen name="address" options={{ title: "Delivery address" }} />
             <Stack.Screen name="addresses" options={{ title: "Addresses" }} />
             <Stack.Screen name="sign-in" options={{ headerShown: false, presentation: "modal" }} />

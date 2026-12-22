@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { CustomerSelf } from "@/lib/account/types";
 import { customerForToken } from "@/lib/server/customers";
 import { ApiError, fail } from "@/lib/server/http";
+import { sendAppNewsSoon } from "./push";
 
 /**
  * THE BUYER APP'S API (/api/app/v1)
@@ -55,7 +56,9 @@ export function appRoute<C = unknown>(fn: (req: Request, ctx: C) => Promise<Resp
   return async (req: Request, ctx: C): Promise<Response> => {
     try {
       appInfo(req);
-      return await fn(req, ctx);
+      const res = await fn(req, ctx);
+      if (req.method !== "GET" && res.ok) sendAppNewsSoon();
+      return res;
     } catch (err) {
       return fail(err);
     }

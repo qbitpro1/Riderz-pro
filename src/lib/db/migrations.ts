@@ -1309,4 +1309,86 @@ ALTER TABLE orders ADD COLUMN request_hash text;
 CREATE UNIQUE INDEX orders_request_key_idx ON orders (customer_id, request_key) WHERE request_key IS NOT NULL;
 `,
   },
+  {
+    // Order updates on phones (src/lib/server/app/push.ts). The database notes each event itself, inside
+    // the change that caused it, so no route has to remember to and nothing is noted twice. Only for
+    // customers with the app. A phone's address goes with its session: signing out ends the messages.
+    id: "030_app_notifications",
+    sql: `
+CREATE TABLE app_push_tokens (
+  token        text PRIMARY KEY,
+  customer_id  text NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  session_hash text NOT NULL REFERENCES customer_sessions(token_hash) ON DELETE CASCADE,
+  platform     text NOT NULL CHECK (platform IN ('android','ios')),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX app_push_tokens_customer_idx ON app_push_tokens (customer_id);
+
+CREATE TABLE app_events (
+  id         bigserial PRIMARY KEY,
+  order_id   text NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  kind       text NOT NULL CHECK (kind IN ('confirmed','shipped','arriving','delivered','cancelled','refunded')),
+  -- which part, rider job or refund of the order; '' for the order itself
+  ref        text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  attempts   integer NOT NULL DEFAULT 0,
+  sent_at    timestamptz,
+  UNIQUE (order_id, kind, ref)
+);
+CREATE INDEX app_events_waiting_idx ON app_events (id) WHERE sent_at IS NULL;
+
+CREATE TABLE app_push_tickets (
+  id         text PRIMARY KEY,
+  token      text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE FUNCTION app_note_event(p_order text, p_kind text, p_ref text) RETURNS void LANGUAGE sql AS $$
+  INSERT INTO app_events (order_id, kind, ref)
+  SELECT o.id, p_kind, p_ref FROM orders o
+   WHERE o.id = p_order AND EXISTS (SELECT 1 FROM app_push_tokens t WHERE t.customer_id = o.customer_id)
+  ON CONFLICT DO NOTHING;
+$$;
+
+CREATE FUNCTION app_on_order() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status = OLD.status THEN RETURN NULL; END IF;
+  IF NEW.status = 'confirmed' THEN PERFORM app_note_event(NEW.id, 'confirmed', '');
+  -- An online order that was never paid just runs out; nobody is told it was "cancelled".
+  ELSIF NEW.status = 'cancelled' AND NOT (NEW.payment_method = 'online' AND NEW.payment_status IN ('pending','failed')) THEN
+    PERFORM app_note_event(NEW.id, 'cancelled', '');
+  -- Sellers' parts say "delivered" themselves; this is for what Riderzpro sent.
+  ELSIF NEW.status = 'completed' AND EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = NEW.id AND i.product_kind = 'house') THEN
+    PERFORM app_note_event(NEW.id, 'delivered', 'house');
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER app_on_order AFTER UPDATE OF status ON orders FOR EACH ROW EXECUTE FUNCTION app_on_order();
+
+CREATE FUNCTION app_on_part() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status = OLD.status THEN RETURN NULL; END IF;
+  IF NEW.status IN ('shipped','delivered') THEN PERFORM app_note_event(NEW.order_id, NEW.status, NEW.id);
+  ELSIF NEW.status = 'cancelled' AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = NEW.order_id AND o.payment_method = 'online' AND o.payment_status IN ('pending','failed')) THEN
+    PERFORM app_note_event(NEW.order_id, 'cancelled', NEW.id);
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER app_on_part AFTER UPDATE OF status ON vendor_orders FOR EACH ROW EXECUTE FUNCTION app_on_part();
+
+CREATE FUNCTION app_on_tracking() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.kind = 'arriving' THEN PERFORM app_note_event(NEW.order_id, 'arriving', NEW.job_id); END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER app_on_tracking AFTER INSERT ON tracking_events FOR EACH ROW EXECUTE FUNCTION app_on_tracking();
+
+CREATE FUNCTION app_on_refund() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status = 'processed' THEN PERFORM app_note_event(NEW.order_id, 'refunded', NEW.id); END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER app_on_refund AFTER INSERT OR UPDATE OF status ON refunds FOR EACH ROW EXECUTE FUNCTION app_on_refund();
+`,
+  },
 ];

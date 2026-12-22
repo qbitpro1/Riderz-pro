@@ -206,7 +206,7 @@ export type OrderPart = {
   trackingNumber: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;
-  items: { id: string; title: string; variant: string | null; qty: number; unitPrice: number; installPrice: number; lineTotal: number; product: { slug: string; seller: string | null } | null }[];
+  items: { id: string; title: string; variant: string | null; qty: number; unitPrice: number; installPrice: number; lineTotal: number; product: { slug: string; seller: string | null } | null; /** The cart line that orders it again. */ lineId: string | null }[];
   rider: { firstName: string; vehicle: string; status: string; code: string | null } | null;
 };
 
@@ -247,6 +247,8 @@ export type Invoice = {
   coupon?: { code: string; discount: number };
   sellerItems: { title: string; variant: string | null; qty: number; amount: number; seller: string }[];
 };
+
+export type Help = { faq: { title: string; items: { q: string; a: string }[] }[]; policies: { title: string; url: string }[]; topics: { value: string; label: string }[] };
 
 export type Ticket = { id: string; topic: string; orderNumber: string | null; body: string; status: "open" | "answered" | "closed"; reply: string | null; repliedAt: string | null; createdAt: string };
 

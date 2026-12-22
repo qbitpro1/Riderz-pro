@@ -36,7 +36,7 @@ export const useSession = create<SessionState>()((set, get) => {
   };
   return {
     session: read(),
-    begin: ({ token, customer }) => put({ token, customer, joined: false }),
+    begin: ({ token, customer }) => put({ token, customer, joined: get().session?.customer.id === customer.id ? get().session!.joined : false }),
     update: (customer) => {
       const { session } = get();
       if (session) put({ ...session, customer });

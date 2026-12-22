@@ -1,13 +1,12 @@
 import { useRouter, type Href } from "expo-router";
-import { Linking, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/api/client";
-import { useConfig } from "@/api/queries";
 import { testScreensOn, variant } from "@/lib/variant";
 import { useMe, useSession } from "@/stores/session";
 import { useShopper } from "@/stores/shopper";
 import { space, useColors } from "@/theme";
 import { Button, Card, Pressable, Screen, Text, useToast } from "@/ui";
-import { Bell, Car, ChevronRight, CreditCard, Gauge, Heart, LogOut, MapPin, MessageCircle, Palette, Phone, User, type LucideIcon } from "@/ui/icons";
+import { Bell, Car, ChevronRight, CircleHelp, CreditCard, Gauge, Heart, LogOut, MapPin, Palette, User, type LucideIcon } from "@/ui/icons";
 
 const TESTS: { href: Href; icon: LucideIcon; title: string }[] = [
   { href: "/dev/design", icon: Palette, title: "Design system" },
@@ -28,7 +27,6 @@ export default function Account() {
   };
   const car = useShopper((s) => s.car);
   const saved = useShopper((s) => s.wishes.length);
-  const support = useConfig().data?.support;
   return (
     <Screen>
       <Text variant="title" accessibilityRole="header">
@@ -36,7 +34,7 @@ export default function Account() {
       </Text>
       {me ? (
         <Card style={styles.list}>
-          <Row icon={User} title={me.name ?? "Signed in"} body={me.mobile ?? me.email ?? undefined} />
+          <Row icon={User} title={me.name ?? "Signed in"} body={me.mobile ?? me.email ?? undefined} onPress={() => router.push("/account/settings")} />
           <Row icon={MapPin} title="Addresses" onPress={() => router.push("/addresses")} line />
           <Row icon={LogOut} title="Sign out" onPress={signOut} line />
         </Card>
@@ -47,12 +45,9 @@ export default function Account() {
         <Row icon={Car} title="My car" body={car?.label ?? "Choose it to see what fits"} onPress={() => router.push("/car")} />
         <Row icon={Heart} title="Wishlist" body={saved === 0 ? "Nothing saved yet" : saved === 1 ? "1 product" : `${saved} products`} onPress={() => router.push("/wishlist")} line />
       </Card>
-      {support && (
-        <Card style={styles.list}>
-          <Row icon={Phone} title="Call us" body={support.phone} onPress={() => Linking.openURL(`tel:${support.phone.replace(/\s/g, "")}`).catch(() => {})} />
-          <Row icon={MessageCircle} title="Email us" body={support.email} onPress={() => Linking.openURL(`mailto:${support.email}`).catch(() => {})} line />
-        </Card>
-      )}
+      <Card style={styles.list}>
+        <Row icon={CircleHelp} title="Help" body="Answers, messages, call and WhatsApp" onPress={() => router.push("/help")} />
+      </Card>
       {testScreensOn && (
         <View style={styles.tests}>
           <Text variant="smallStrong" color="dim">

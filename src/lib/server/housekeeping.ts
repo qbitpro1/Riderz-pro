@@ -7,6 +7,7 @@ import { trackingHousekeeping } from "./tracking";
 import { SALESMAN_LOG_DAYS } from "./salesman-log";
 import { releaseStaleCounterOrders } from "./store-sales";
 import { sendDailyShopSummaries } from "./store-summary";
+import { checkReceipts, sendAppNews } from "./app/push";
 
 /**
  * HOUSEKEEPING
@@ -43,6 +44,9 @@ const STEPS: Step[] = [
   { name: "rate limits", run: () => sql("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'") },
   { name: "salesman log", run: () => sql(`DELETE FROM salesman_turns WHERE created_at < now() - make_interval(days => ${SALESMAN_LOG_DAYS})`) },
   { name: "shop offers", run: () => sql("DELETE FROM store_offers WHERE used_order_id IS NULL AND expires_at < now() - interval '7 days'") },
+  { name: "app notifications", run: () => sendAppNews() },
+  { name: "app notification receipts", run: () => checkReceipts() },
+  { name: "app events", run: () => sql("DELETE FROM app_events WHERE created_at < now() - interval '30 days'") },
   { name: "shop screen daily summaries", run: () => sendDailyShopSummaries() },
 ];
 

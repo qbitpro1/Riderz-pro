@@ -6,7 +6,7 @@ import { DatabaseNotConfigured, sql, sqlOne, transaction, type Query } from "@/l
 import { MEDIA } from "@/lib/media";
 import { catalogSnapshot } from "./catalog";
 import { productHref } from "@/lib/store/types";
-import { vendorProductHref } from "@/lib/vendor/types";
+import { vendorLineSlug, vendorProductHref } from "@/lib/vendor/types";
 import { parseLineId } from "@/lib/shopify/variants";
 import type { AddressInput, Identifier, TicketInput } from "@/lib/account/schemas";
 import {
@@ -624,6 +624,7 @@ export async function customerOrderDetail(customerId: string, number: string): P
       installPrice: i.install_price,
       lineTotal: i.line_total,
       href,
+      lineId: href === null ? null : i.product_kind === "vendor" ? vendorLineSlug(i.product_slug!) : i.product_ref,
     };
   };
 

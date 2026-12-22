@@ -1,12 +1,14 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 import Animated, { useReducedMotion, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig } from "@/api/queries";
+import { turnOn, useUpdates } from "@/features/account/notifications";
 import { rupees } from "@/lib/money";
 import { space, useColors } from "@/theme";
-import { Button, Text } from "@/ui";
-import { Check } from "@/ui/icons";
+import { Button, Text, useToast } from "@/ui";
+import { Bell, Check } from "@/ui/icons";
 
 /** The moment it is done: the number, what was or will be paid, and what happens next. */
 export default function Placed() {
@@ -38,9 +40,29 @@ export default function Placed() {
           </Text>
         )}
       </View>
-      <Button title="See my orders" full onPress={() => { router.dismissAll(); router.navigate("/orders"); }} />
+      <Ask />
+      <Button title="Follow this order" full onPress={() => { router.dismissAll(); router.navigate("/orders"); router.push({ pathname: "/orders/[number]", params: { number } }); }} />
       <Button title="Keep shopping" kind="outline" full onPress={() => { router.dismissAll(); router.navigate("/"); }} />
     </View>
+  );
+}
+
+/** Asked now, when the reason is clear, and never at first launch. */
+function Ask() {
+  const toast = useToast();
+  const on = useUpdates((s) => s.on);
+  const [asked, setAsked] = useState(false);
+  if (on || asked || Platform.OS === "web") return null;
+  return (
+    <Button
+      title="Tell me when it ships"
+      icon={Bell}
+      full
+      onPress={() => {
+        setAsked(true);
+        void turnOn().then((r) => toast(r === "granted" ? "We'll tell you when it ships and when it arrives." : r === "failed" ? "We couldn't switch that on now. You can try again in Settings." : "No problem. You can switch it on later in Settings."));
+      }}
+    />
   );
 }
 

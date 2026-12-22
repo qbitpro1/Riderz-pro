@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "@/lib/zod";
 import { DatabaseNotConfigured, sql } from "@/lib/db/client";
+import { sendAppNewsSoon } from "./app/push";
 
 /**
  * Conventions every JSON API route follows.
@@ -56,7 +57,10 @@ export function fail(err: unknown) {
 export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
-      return await fn(...args);
+      const res = await fn(...args);
+      // Whatever just changed may be news for someone's phone.
+      if (args[0] instanceof Request && args[0].method !== "GET" && res.ok) sendAppNewsSoon();
+      return res;
     } catch (err) {
       return fail(err);
     }

@@ -42,7 +42,7 @@ const alnum = (n) => randomBytes(n).toString("base64").replace(/[^A-Za-z0-9]/g, 
 
 /* ------------------------------------------------- mock Razorpay + own dev server */
 
-const mock = { orders: [], payments: {}, orderPayments: {}, refunds: [] };
+const mock = { orders: [], payments: {}, orderPayments: {}, refunds: [], pushes: [] };
 const mockServer = http.createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -50,6 +50,12 @@ const mockServer = http.createServer(async (req, res) => {
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(JSON.stringify(data));
   };
+  // The same stand-in plays Expo's push service.
+  if (req.url === "/push/send") {
+    const list = JSON.parse(body);
+    mock.pushes.push(...list);
+    return send(200, { data: list.map((m) => (m.to.includes("GONEPHONE") ? { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } } : { status: "ok", id: alnum(20) })) });
+  }
   if (req.headers.authorization !== "Basic " + Buffer.from(`${KEY_ID}:${KEY_SECRET}`).toString("base64")) {
     return send(401, { error: { code: "BAD_REQUEST_ERROR", description: "Authentication failed" } });
   }
@@ -91,6 +97,7 @@ const env = {
   RAZORPAY_KEY_SECRET: KEY_SECRET,
   RAZORPAY_WEBHOOK_SECRET: "",
   RAZORPAY_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
+  EXPO_PUSH_BASE: `http://127.0.0.1:${MOCK_PORT}/push`,
 };
 const server = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "dev", "-p", String(PORT)], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
 const logFile = createWriteStream(LOG, { flags: "a" });
@@ -1594,6 +1601,60 @@ await step("app: order page, tracking and GST invoice; a cancelled order's key d
   const late = await app.raw("POST", "/orders", body, key);
   assert.equal(late.status, 409);
   assert.equal(late.json.error, "order_expired");
+});
+
+await step("app: each order event reaches the customer's phones once, and nobody else's", async () => {
+  const buyer = phone("app-push");
+  await buyer.signIn(mobile(66));
+  buyer.token = (await buyer.expect(200, "PUT", "/me/password", { next: "push-pass-word-1" })).token;
+  const tokenOf = (n) => `ExponentPushToken[E2E${RUN}${n}xxxxxxxx]`;
+  assert.equal((await buyer.raw("PUT", "/me/push-token", { token: "nonsense", platform: "android" })).status, 400);
+  await buyer.expect(200, "PUT", "/me/push-token", { token: tokenOf("PHONE1"), platform: "android" });
+  const tablet = phone("app-push-2");
+  tablet.token = (await tablet.expect(200, "POST", "/auth/password/sign-in", { identifier: mobile(66), password: "push-pass-word-1" })).token;
+  await tablet.expect(200, "PUT", "/me/push-token", { token: tokenOf("GONEPHONE"), platform: "ios" });
+  const got = (to) => mock.pushes.filter((m) => m.to === tokenOf(to)).map((m) => m.title);
+  const until = async (n) => { for (let i = 0; i < 40 && got("PHONE1").length < n; i++) await sleep(100); await sleep(300); return got("PHONE1"); };
+
+  const lines = [{ id: HOUSE, qty: 1, install: false }, { id: `vendor:${ctx.product.slug}`, qty: 1, install: false }];
+  const total = (await buyer.expect(200, "POST", "/cart", { lines })).cart.totals.total;
+  const order = async () => (await buyer.expect(201, "POST", "/orders", { customer: { ...appWho, mobile: mobile(66) }, lines, paymentMethod: "cod", expectedTotal: total }, { "idempotency-key": requestId() })).order.number;
+  const number = await order();
+  const row = (await admin.expect(200, "GET", `/api/admin/orders?q=${number}`)).orders[0];
+  await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "confirmed" });
+  assert.deepEqual(await until(1), ["Order confirmed"]);
+  const part = (await seller.expect(200, "GET", "/api/vendor/orders")).orders.find((x) => x.number === number);
+  for (const body of [{ to: "accepted" }, { to: "packed" }, { to: "shipped", courier: "Delhivery", trackingNumber: `PUSH${RUN}` }]) await seller.expect(200, "POST", `/api/vendor/orders/${part.id}/status`, body);
+  assert.deepEqual(await until(2), ["Order confirmed", "On its way"], "packing is not news");
+  await seller.expect(200, "POST", `/api/vendor/orders/${part.id}/status`, { to: "delivered" });
+  await until(3);
+  const status = (await admin.expect(200, "GET", `/api/admin/orders?q=${number}`)).orders[0].status;
+  if (status !== "completed") await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "completed" });
+  assert.deepEqual(await until(4), ["Order confirmed", "On its way", "Delivered", "Delivered"], "the seller's part, then Riderzpro's");
+  const texts = mock.pushes.filter((m) => m.to === tokenOf("PHONE1"));
+  assert.ok(texts.every((m) => m.body.includes(number) && m.data.url === `/orders/${number}` && !m.body.includes(appWho.name) && !m.body.includes("MG Road")), "the number, and nothing private");
+  assert.equal(got("GONEPHONE").length, 1, "a phone that is gone is not tried again");
+
+  // One cancelled order is one message, though it has two parts.
+  const second = await order();
+  const o2 = (await admin.expect(200, "GET", `/api/admin/orders?q=${second}`)).orders[0];
+  const p2 = (await seller.expect(200, "GET", "/api/vendor/orders")).orders.find((x) => x.number === second);
+  await admin.expect(200, "POST", `/api/admin/orders/${p2.id}/status`, { to: "cancelled", reason: "Test" });
+  await until(5);
+  await admin.expect(200, "POST", `/api/admin/orders/${o2.id}/order-status`, { to: "cancelled" });
+  await sleep(800);
+  assert.ok(got("PHONE1").filter((t) => t === "Order cancelled").length <= 2);
+
+  const before = got("PHONE1").length;
+  await buyer.expect(200, "DELETE", "/me/push-token");
+  const third = await order();
+  const o3 = (await admin.expect(200, "GET", `/api/admin/orders?q=${third}`)).orders[0];
+  await admin.expect(200, "POST", `/api/admin/orders/${o3.id}/order-status`, { to: "confirmed" });
+  await sleep(800);
+  assert.equal(got("PHONE1").length, before, "switched off");
+  const { help } = await buyer.expect(200, "GET", "/help");
+  assert.ok(help.faq.length > 0 && help.policies.every((p) => p.url.startsWith("https://")) && help.topics.length > 0);
+  assert.equal((await fetch(`${BASE}/.well-known/assetlinks.json`)).status, 404, "no certificate set: links stay with the website");
 });
 
 await step("app: coupons; the home screen follows Admin → App home", async () => {

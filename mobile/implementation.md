@@ -149,17 +149,22 @@ Real payments start only when the owner adds the live Razorpay keys.
 
 **Goal:** buyers never have to call to ask where their order is.
 
-- [ ] Orders list and detail with status steps, items by seller, courier and tracking number
-- [ ] Amount still to pay on delivery, refunds and invoice
-- [ ] Live map and delivery code while a Riderzpro rider is on the way
-- [ ] Push: store the phone's address, send once per event, open the right order when tapped
-- [ ] Events: confirmed, shipped, rider arriving, delivered, cancelled, refunded
-- [ ] Ask for notification permission after the first order
-- [ ] Reorder and review
-- [ ] Account: name, contacts, password, addresses, my car, wishlist, notification choices
-- [ ] Delete account inside the app
-- [ ] Help: FAQ, policies, support messages, call, WhatsApp
-- [ ] Product links from the website open the app
+- [x] Orders list and detail with status steps, items by seller, courier and tracking number
+- [x] Amount still to pay on delivery, refunds and invoice
+- [x] Live map and delivery code while a Riderzpro rider is on the way
+- [x] Push: store the phone's address, send once per event, open the right order when tapped
+- [x] Events: confirmed, shipped, rider arriving, delivered, cancelled, refunded
+- [x] Ask for notification permission after the first order
+- [x] Reorder and review
+- [x] Account: name, contacts, password, addresses, my car, wishlist, notification choices
+- [x] Delete account inside the app
+- [x] Help: FAQ, policies, support messages, call, WhatsApp
+- [x] Product links from the website open the app
+
+**Still open.** Notifications reach a real phone only once Firebase (Android) and an Apple key are set up; until then
+the server's part is tested against a stand-in. Website links open the app after the first store build, when
+`ANDROID_APP_CERT_SHA256` and `APPLE_TEAM_ID` are known. Printing an invoice needs the next app build.
+The map uses the website's OpenStreetMap squares, so no Google Maps key is needed.
 
 **Done when** moving an order through every status in Admin and the seller portal shows correctly in the
 app, with one notification each.

@@ -1,28 +1,16 @@
-import type { OrderSummary } from "@contract";
 import { useRouter } from "expo-router";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrders } from "@/api/account";
 import { Problem } from "@/features/shop/Problem";
+import { day, ORDER_STATUS } from "@/features/orders/words";
 import { rupees } from "@/lib/money";
 import { useMe } from "@/stores/session";
-import { radius, space, useColors, type Colors } from "@/theme";
-import { Card, EmptyState, Skeleton, Text } from "@/ui";
+import { radius, space, useColors } from "@/theme";
+import { Card, EmptyState, Pressable, Skeleton, Text } from "@/ui";
 import { Package } from "@/ui/icons";
 
-const STATUS: Record<OrderSummary["status"], { text: string; color: keyof Colors }> = {
-  placed: { text: "Placed", color: "gold" },
-  confirmed: { text: "Confirmed", color: "good" },
-  completed: { text: "Delivered", color: "good" },
-  cancelled: { text: "Cancelled", color: "danger" },
-};
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const day = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-};
-
-/** Every order of this account, from the app and the website. Opening one comes in phase 5. */
+/** Every order of this account, from the app and the website. */
 export default function Orders() {
   const c = useColors();
   const router = useRouter();
@@ -53,25 +41,27 @@ export default function Orders() {
         )
       }
       renderItem={({ item: o }) => (
-        <Card>
+        <Pressable onPress={() => router.push({ pathname: "/orders/[number]", params: { number: o.number } })} accessibilityLabel={`${o.firstItem}, ${ORDER_STATUS[o.status].text}, ${rupees(o.total)}`}>
+        <Card style={styles.card}>
           <View style={styles.row}>
             <Text variant="strong" style={styles.grow} numberOfLines={1}>
               {o.firstItem}
             </Text>
-            <Text variant="smallStrong" color={STATUS[o.status].color}>
-              {STATUS[o.status].text}
+            <Text variant="smallStrong" color={ORDER_STATUS[o.status].color}>
+              {ORDER_STATUS[o.status].text}
             </Text>
           </View>
           <Text variant="small" color="muted">
             {[o.itemCount > 1 ? `${o.itemCount} items` : null, day(o.createdAt), rupees(o.total)].filter(Boolean).join(" · ")}
           </Text>
-          <Text variant="small" color="dim" selectable>
+          <Text variant="small" color="dim">
             {o.number}
           </Text>
         </Card>
+        </Pressable>
       )}
     />
   );
 }
 
-const styles = StyleSheet.create({ body: { padding: space.lg, gap: space.md }, row: { flexDirection: "row", gap: space.md }, grow: { flex: 1 } });
+const styles = StyleSheet.create({ card: { gap: space.xs }, body: { padding: space.lg, gap: space.md }, row: { flexDirection: "row", gap: space.md }, grow: { flex: 1 } });

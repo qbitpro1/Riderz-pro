@@ -35,6 +35,7 @@ const config: ExpoConfig = {
     bundleIdentifier: id,
     supportsTablet: false,
     config: { usesNonExemptEncryption: false },
+    ...(variant === "production" ? { associatedDomains: ["applinks:riderzpro.com"] } : {}),
     infoPlist: {
       // UPI apps Razorpay may open. iOS hides any app that isn't named here.
       LSApplicationQueriesSchemes: ["tez", "phonepe", "paytmmp", "credpay", "bhim", "amazonpay", "whatsapp"],
@@ -49,6 +50,10 @@ const config: ExpoConfig = {
       // The error overlay of a development build does need this one.
       ...(variant === "development" ? [] : ["android.permission.SYSTEM_ALERT_WINDOW"]),
     ],
+    // riderzpro.com product links open the app. Android checks the website's own list (/.well-known/assetlinks.json).
+    ...(variant === "production"
+      ? { intentFilters: [{ action: "VIEW", autoVerify: true, data: [{ scheme: "https", host: "riderzpro.com", pathPrefix: "/products/" }, { scheme: "https", host: "riderzpro.com", pathPrefix: "/sellers/" }], category: ["BROWSABLE", "DEFAULT"] }] }
+      : {}),
     adaptiveIcon: {
       foregroundImage: "./assets/android-foreground.png",
       monochromeImage: "./assets/android-monochrome.png",
