@@ -46,3 +46,19 @@ await Promise.all([
   save(emblem({ width: 0.84, bg: "#ffffff", inkColour: "#111417", redColour: RED }), "favicon.png", 96, { flat: true }),
 ]);
 console.log("assets written to mobile/assets");
+
+/* Store graphics: Google Play's icon (512, with an alpha channel) and the wide picture on top of the listing. */
+const store = path.join(root, "mobile/store/graphics");
+mkdirSync(store, { recursive: true });
+await sharp(path.join(out, "icon.png")).resize(512).ensureAlpha().png({ compressionLevel: 9 }).toFile(path.join(store, "play-icon-512.png"));
+const box = logo.LOGO_VIEWBOX.split(" ").map(Number);
+const w = 560;
+const scale = w / box[2];
+const h = box[3] * scale;
+const feature = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+<defs><radialGradient id="g" cx="50%" cy="42%" r="75%"><stop offset="0" stop-color="#1a1f26"/><stop offset="1" stop-color="#050607"/></radialGradient></defs>
+<rect width="1024" height="500" fill="url(#g)"/>
+<g transform="translate(${(1024 - w) / 2} ${(500 - h) / 2}) scale(${scale})"><path fill="#f4f5f6" fill-rule="evenodd" d="${logo.LOGO_INK}"/><path fill="${RED}" fill-rule="evenodd" d="${logo.LOGO_RED}"/></g>
+</svg>`;
+await sharp(Buffer.from(feature)).flatten({ background: "#050607" }).removeAlpha().png({ compressionLevel: 9 }).toFile(path.join(store, "play-feature-1024x500.png"));
+console.log("store graphics written to mobile/store/graphics");

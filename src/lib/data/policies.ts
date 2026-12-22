@@ -287,7 +287,7 @@ export const LEGAL_POLICIES: Policy[] = [
     title: "PRIVACY POLICY",
     eyebrow: "Legal",
     metaDescription: "What personal information Riderzpro collects, why we collect it, and how to access, correct or delete it.",
-    intro: "This policy explains what Riderzpro collects when you use this website, why, and what you can ask us to do about it.",
+    intro: "This policy explains what Riderzpro collects when you use this website or the Riderzpro app, why, and what you can ask us to do about it.",
     sections: [
       {
         id: "on-this-site",
@@ -295,6 +295,15 @@ export const LEGAL_POLICIES: Policy[] = [
         body: [
           "Your cart, your saved car, your theme choice, your recently viewed products and, when signed out, your wishlist are kept in your browser's local storage on your own device.",
           "When you sign in, a sign-in cookie keeps you signed in (60 days for shoppers). Sellers, delivery riders and our team have their own sign-in cookies. These cookies are needed for the site to work; we set no advertising or tracking cookies.",
+        ],
+      },
+      {
+        id: "in-the-app",
+        heading: "The Riderzpro app",
+        body: [
+          "The app keeps your cart, your car, your saved and recently viewed products and your recent searches on your phone. Your sign-in is kept in the phone's protected storage.",
+          "It asks for your location only when you tap \"Use my current location\", to fill in an address, and for notifications only so we can tell you about your orders. If you allow notifications, we keep your phone's notification address until you sign out, and Expo, Google and Apple deliver the messages. They contain your order number and what happened, not your name or address.",
+          "If the app crashes it sends us a technical report, and it counts how often things are done, such as how many times products are opened. Neither says who you are. The app has no advertising and does not track you.",
         ],
       },
       {
@@ -361,6 +370,34 @@ export const LEGAL_POLICIES: Policy[] = [
       },
       grievanceSection(),
       companySection(),
+    ],
+  },
+  {
+    slug: "delete-account",
+    title: "DELETE YOUR ACCOUNT",
+    eyebrow: "Legal",
+    metaDescription: "How to delete your Riderzpro account and what is removed, in the app, on the website or by email.",
+    intro: "You can delete your Riderzpro account and its data at any time. You don't need the app for it, and it costs nothing.",
+    sections: [
+      {
+        id: "how",
+        heading: "How to delete it",
+        body: [
+          "In the Riderzpro app: Account, then your name, then \"Delete my account\".",
+          "On this website: sign in, open My account → Settings, and choose to delete the account.",
+          `Can't sign in? Write to ${SITE.email} from the email on your account, or tell us its mobile number, with the subject "Delete my account". We check that the account is yours and delete it within 30 days.`,
+        ],
+      },
+      {
+        id: "what-goes",
+        heading: "What is deleted",
+        body: ["Your name, mobile number, email and password, your saved addresses, car, cart and wishlist, your sign-ins on every device, and your phone's notification address. This happens at once and can't be undone."],
+      },
+      {
+        id: "what-stays",
+        heading: "What we have to keep",
+        body: ["Records of orders, invoices and payments, for as long as tax and accounting law requires. They are no longer linked to an account."],
+      },
     ],
   },
   {

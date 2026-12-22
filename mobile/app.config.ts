@@ -22,10 +22,28 @@ const { name, id, scheme } = VARIANTS[variant];
 // The project on expo.dev, for cloud builds and push addresses. An ID, not a secret.
 const projectId = "ef1ac5b9-ce7c-4e91-9abd-66fa6ed691a1";
 
+/**
+ * Razorpay's payment page calls back into its Android code by name. Shrinking would remove or rename that
+ * code, and paying would fail in the store version only.
+ */
+const RAZORPAY_KEEP = [
+  "-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }",
+  "-keepattributes JavascriptInterface",
+  "-keepattributes *Annotation*",
+  "-keep class com.razorpay.** { *; }",
+  "-dontwarn com.razorpay.**",
+  "-optimizations !method/inlining/",
+  "-keepclasseswithmembers class * { public void onPayment*(...); }",
+].join("\n");
+
 const config: ExpoConfig = {
   name,
   slug: "riderzpro",
-  version: "0.1.0",
+  version: "1.0.0",
+  // Small fixes reach phones without a store release (EAS Update). The fingerprint makes sure an update only
+  // goes to apps built with the same native parts.
+  runtimeVersion: { policy: "fingerprint" },
+  updates: { url: `https://u.expo.dev/${projectId}`, fallbackToCacheTimeout: 0 },
   scheme,
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -37,6 +55,8 @@ const config: ExpoConfig = {
     config: { usesNonExemptEncryption: false },
     ...(variant === "production" ? { associatedDomains: ["applinks:riderzpro.com"] } : {}),
     infoPlist: {
+      // Only encrypted connections. A development build still has to reach the Mac.
+      ...(variant === "development" ? {} : { NSAppTransportSecurity: { NSAllowsArbitraryLoads: false } }),
       // UPI apps Razorpay may open. iOS hides any app that isn't named here.
       LSApplicationQueriesSchemes: ["tez", "phonepe", "paytmmp", "credpay", "bhim", "amazonpay", "whatsapp"],
     },
@@ -65,6 +85,8 @@ const config: ExpoConfig = {
     "expo-router",
     ["expo-dev-client", { addGeneratedScheme: variant === "development" }],
     "expo-font",
+    // Leaves out code nobody uses: a smaller download and a faster start.
+    ["expo-build-properties", { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, extraProguardRules: RAZORPAY_KEEP } }],
     "expo-image",
     "expo-secure-store",
     ["expo-location", { locationWhenInUsePermission: "Riderzpro uses your location only to fill in your delivery address, when you ask it to." }],

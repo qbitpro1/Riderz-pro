@@ -204,14 +204,20 @@ Solid
 
 **Needs:** products people can buy, our own photos, company details on invoices and policies, live HTTPS.
 
+Everything to copy, answer and tick is in [store/](store): `listing.md`, `privacy-answers.md`,
+`release-checklist.md` and the graphics. `node scripts/check-app-release.mjs https://riderzpro.com` says what is
+still missing on the site.
+
 Both stores
-- [ ] Name, description, keywords, screenshots, privacy policy and support pages
-- [ ] Privacy answers that match what the app really collects
+- [x] Name, description, keywords, graphics, privacy policy, account deletion and support pages
+- [ ] (phone) Screenshots, on the release build with real products and our own photos
+- [x] Privacy answers that match what the app really collects
 - [ ] A test account for reviewers that needs no code
 - [ ] Real order from placing to delivery to refund, on the release build
 
 Android first
-- [ ] Target Android 16 (API 36) or later, app signing by Google Play
+- [x] Target Android 16 (API 36)
+- [ ] App signing by Google Play
 - [ ] Internal test, then closed test. A new personal account needs 12 testers for 14 days
 - [ ] Release to 10%, then 50%, then everyone, watching crashes and orders
 
@@ -231,8 +237,10 @@ After launch
 
 ## Next
 
-1. Install Android Studio, then Xcode, and free some disk space first: both are large.
-2. Put the development build on an Android phone and an iPhone.
-3. Run the three test pages there: Razorpay, notifications and 500 products.
+1. Try every screen on the Android phone, and note what feels slow or odd.
+2. Second development build: stays signed in, finds the location, saves invoices as PDF.
+3. Razorpay with test keys, and notifications with Firebase, on that build.
+4. Domain, HTTPS, and the app's server side on the live site.
+5. The store checklist, from the top.
 
 The owner can begin the D-U-N-S and developer accounts today, since those have the longest wait.
