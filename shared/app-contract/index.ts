@@ -74,6 +74,9 @@ export type AppConfig = {
   support: { phone: string; email: string };
 };
 
+/** What the app counts, a number per day and nothing about who. */
+export type UsageEvent = "open" | "product" | "search" | "add" | "checkout" | "order" | "payment_failed";
+
 /* -------------------------------------------------------------- browsing */
 
 export type Category = { slug: string; name: string; tagline: string; image: AppImage; count: number; groups: { slug: string; name: string; count: number }[] };

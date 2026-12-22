@@ -26,6 +26,7 @@ import {
   Wrench,
   Inbox,
   Smartphone,
+  HeartPulse,
   type LucideIcon,
 } from "lucide-react";
 import { adminCounts } from "@/lib/server/admin-vendors";
@@ -81,6 +82,7 @@ export default async function AdminHub({ searchParams }: { searchParams: Promise
   const site: Tile[] = [
     { href: "/admin/products", perm: "catalog", title: "Products", text: "Riderzpro's catalogue: prices, stock, live or hidden.", icon: Boxes },
     { href: "/admin/app-home", perm: "catalog", title: "App home", text: "What the Riderzpro app's home screen shows, and in what order.", icon: Smartphone },
+    { href: "/admin/app-health", perm: "reports", title: "App health", text: "How the Riderzpro app is used, and any crashes.", icon: HeartPulse },
     { href: "/admin/builds", perm: "catalog", title: "Builds", text: "Finished customer builds for the showcase.", icon: Wrench },
     { href: "/admin/catalog", perm: "catalog", title: "Catalogue report", text: "House catalogue import and data quality.", icon: ClipboardList },
     { href: "/admin/launch", perm: "catalog", title: "Launch readiness", text: "What is live, held back, and what unblocks it.", icon: Rocket },

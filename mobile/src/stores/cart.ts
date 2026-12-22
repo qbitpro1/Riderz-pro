@@ -1,6 +1,7 @@
 import type { AppImage, CartRequestLine, ProductCard, SellerRef } from "@contract";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { count } from "@/lib/report";
 import { savedOnPhone } from "./saved";
 
 export const MAX_QTY = 99;
@@ -48,6 +49,7 @@ export const useCart = create<CartState>()(
           if (n === 0) return true;
           if (lines.length >= MAX_LINES) return false;
           set({ unsaved: true, lines: [...lines, { ...line, qty: n }] });
+          count("add");
         } else {
           set({ unsaved: true, lines: n === 0 ? lines.filter((l) => l.id !== line.id) : lines.map((l) => (l.id === line.id ? { ...l, ...line, qty: n } : l)) });
         }

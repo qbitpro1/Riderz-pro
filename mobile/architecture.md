@@ -47,7 +47,7 @@ purpose, not by accident.
 | Maps | The website's OpenStreetMap squares, drawn by the app | Shows rider, home and route. No key, no billing, no extra native library |
 | Builds and updates | EAS Build, Submit and Update | Builds iOS in the cloud, sends small fixes without a store release |
 | Icons | Lucide, one by one | The website's icon set. The whole set would add about 2.6 MB |
-| Crashes | Sentry | No names, numbers or addresses in reports |
+| Crashes | Our own server (`app/health.ts`) | No names, numbers or addresses in reports, and no other company involved |
 
 ## Folders
 

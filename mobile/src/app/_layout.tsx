@@ -6,7 +6,7 @@ import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { focusManager } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
@@ -16,11 +16,15 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { persistOptions } from "@/api/persist";
 import { queryClient } from "@/api/queries";
 import { useNotifications } from "@/features/account/notifications";
+import { UpdateGate } from "@/features/shell/UpdateGate";
 import { useAccountSync } from "@/features/account/sync";
+import { nowOn, startReporting } from "@/lib/report";
 import { testScreensOn } from "@/lib/variant";
 import { flushSaved } from "@/stores/saved";
 import { font, useColors } from "@/theme";
 import { ToastProvider } from "@/ui";
+
+export { Crashed as ErrorBoundary } from "@/features/shell/Crashed";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -40,6 +44,9 @@ export default function RootLayout() {
 
   useAccountSync();
   useNotifications();
+  useEffect(() => startReporting(), []);
+  const pattern = useSegments().join("/");
+  useEffect(() => nowOn(`/${pattern}`), [pattern]);
   // Coming back to the app refreshes what is on screen; leaving it writes the cart to the phone.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
@@ -56,6 +63,7 @@ export default function RootLayout() {
       <ToastProvider>
         <BottomSheetModalProvider>
           <StatusBar style="auto" />
+          <UpdateGate>
           <Stack
             screenOptions={{
               headerShadowVisible: false,
@@ -92,6 +100,7 @@ export default function RootLayout() {
               <Stack.Screen name="dev/push" options={{ title: "Notifications" }} />
             </Stack.Protected>
           </Stack>
+          </UpdateGate>
         </BottomSheetModalProvider>
       </ToastProvider>
       </PersistQueryClientProvider>

@@ -1685,6 +1685,17 @@ await step("app: coupons; the home screen follows Admin → App home", async () 
   assert.equal((await types())[0], "banners");
 });
 
+await step("app: crash reports and counts reach Admin → App health, with nothing about who", async () => {
+  const p = phone("app-health");
+  const crash = { message: `TypeError: E2E ${RUN} for asha.rao@example.com, 98765 43210`, stack: "at Cart (index:1:2)", screen: "/cart" };
+  for (let i = 0; i < 3; i++) await p.expect(201, "POST", "/health/crash", crash);
+  assert.equal((await p.raw("POST", "/health/usage", { counts: { stolen_name: 1 } })).status, 400);
+  await p.expect(201, "POST", "/health/usage", { counts: { open: 2, add: 1 } });
+  const page = (await admin.call("GET", "/admin/app-health")).text;
+  assert.ok(page.includes(`E2E ${RUN} for [email], [number]`), "the fault, without the person");
+  assert.ok(!page.includes("asha.rao@example.com") && !page.includes("98765 43210"));
+});
+
 await step("app: deleting the account signs the phone out and keeps the orders", async () => {
   assert.equal((await app.raw("DELETE", "/me", {})).status, 400, "it has to be confirmed");
   await app.expect(200, "DELETE", "/me", { confirm: "DELETE" });

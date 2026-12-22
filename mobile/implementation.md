@@ -176,21 +176,25 @@ app, with one notification each.
 **Goal:** the difference between working and lovely.
 
 Speed
-- [ ] Measure every target in plan.md on real phones and fix what misses
-- [ ] Smaller app download, faster start, no work during scrolling
+- [ ] (phone) Measure every target in plan.md on real phones and fix what misses
+- [ ] (phone, next build) Smaller app download, faster start, no work during scrolling
 
 Feel
-- [ ] Photo grows from card to product page
-- [ ] Add-to-cart, cart bar and order-placed moments; light haptics
-- [ ] Review every screen for spacing, wording and one-handed use, in dark and light
+- [ ] (phone) Photo grows from card to product page. Today the page opens with the card's photo already in place
+- [x] Add-to-cart, cart bar and order-placed moments; light haptics
+- [ ] (phone) Review every screen for spacing, wording and one-handed use. Done in the browser preview, dark and
+      light, down to 320 points wide
 
 Solid
-- [ ] Slow network, no network, small screens, large text, screen readers, reduced motion
-- [ ] Crash reports and usage counts without personal details
-- [ ] Maintenance and "please update" screens
-- [ ] Website deploys without downtime, so an update no longer stops orders in the app
-- [ ] Load test of the app APIs; the live server is small and may need to grow
-- [ ] Whole-app tests on both platforms
+- [ ] (phone) Large text, TalkBack and VoiceOver, reduced motion. Slow and no network, small screens and names for
+      every button are done
+- [x] Crash reports and usage counts without personal details, on our own server: Admin → App health
+- [x] Maintenance (tries again by itself) and "please update" (`APP_MIN_VERSION`) screens
+- [ ] Website deploys without downtime. Written (`deploy/release.sh`), not yet run: the server first needs 3 GB of
+      swap and the new nginx files
+- [x] Load test of the app APIs (`scripts/load-test-app.mjs`). On a Mac: about 1,000 answers a second, 150 shoppers
+      at once, 95% within 0.3 s, none failed. The live server is much smaller; it was not tested
+- [ ] (phone) Whole-app tests on both platforms
 
 **Done when** all targets are met and ten people outside the team can order without help.
 

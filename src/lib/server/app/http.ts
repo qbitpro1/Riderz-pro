@@ -22,7 +22,7 @@ const APP_HEADER = /^(android|ios)\/(\d{1,4}\.\d{1,4}\.\d{1,4})$/;
 
 export type AppInfo = { platform: "android" | "ios"; version: string };
 
-function appInfo(req: Request): AppInfo {
+export function appInfo(req: Request): AppInfo {
   const m = APP_HEADER.exec(req.headers.get("x-riderzpro-app") ?? "");
   if (!m) throw new ApiError(400, "app_header", "Please update the Riderzpro app.");
   return { platform: m[1] as AppInfo["platform"], version: m[2] };

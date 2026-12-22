@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig } from "@/api/queries";
 import { ProductGrid } from "@/features/shop/ProductGrid";
 import { ProductRow } from "@/features/shop/ProductRow";
+import { count } from "@/lib/report";
 import { useShopper } from "@/stores/shopper";
 import { font, radius, space, TOUCH, useColors } from "@/theme";
 import { Chip, EmptyState, IconButton, Pressable, Text } from "@/ui";
@@ -41,6 +42,7 @@ export default function Search() {
     setText(q);
     setAsked(q);
     searched(q);
+    count("search");
     input.current?.blur();
   };
   const searching = text.trim().length >= 2 && asked.length >= 2;

@@ -28,7 +28,10 @@ export default function TabsLayout() {
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.dim,
         tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line, height: 60 + bottom, paddingTop: 4 },
-        tabBarLabelStyle: { fontFamily: font.strong, fontSize: 11 },
+        // Fits "Categories" on the narrowest phones; the labels also stay this size with large text.
+        tabBarLabelStyle: { fontFamily: font.strong, fontSize: 10 },
+        tabBarAllowFontScaling: false,
+        tabBarItemStyle: { paddingHorizontal: 0 },
         tabBarHideOnKeyboard: true,
       }}
     >

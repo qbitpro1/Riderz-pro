@@ -12,6 +12,7 @@ import { Sum } from "@/features/checkout/Sum";
 import { Problem } from "@/features/shop/Problem";
 import { haptic } from "@/lib/haptics";
 import { rupees } from "@/lib/money";
+import { count } from "@/lib/report";
 import { countOf } from "@/stores/cart";
 import { useCheckout, useCheckoutAddress, type OrderBody, type PayBy } from "@/stores/checkout";
 import { useMe } from "@/stores/session";
@@ -39,6 +40,7 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Exclude<Outcome, { state: "placed" }> | null>(null);
 
+  useEffect(() => count("checkout"), []);
   // A payment that finished while the app was closed: straight to the order.
   useEffect(() => {
     if (!waiting) return;
@@ -80,12 +82,14 @@ export default function Checkout() {
       const o = await placeOrder(body, me.id, { name: address.name, mobile: address.mobile, email: me.email ?? undefined });
       void refreshOrders();
       if (o.state === "placed") {
+        count("order");
         haptic.success();
         router.replace({ pathname: "/placed", params: { number: o.number, total: String(o.total), ...(o.paid ? { paid: "1" } : {}) } });
         return;
       }
       haptic.error();
       setOutcome(o);
+      if (o.state === "unpaid") count("payment_failed");
       // Something moved since: show the new prices next to the words.
       if (o.state === "refused") void retry();
     } finally {

@@ -12,6 +12,7 @@ import { Problem } from "@/features/shop/Problem";
 import { ProductRow } from "@/features/shop/ProductRow";
 import { tappedCard, useWishToggle } from "@/features/shop/actions";
 import { rupees } from "@/lib/money";
+import { count } from "@/lib/report";
 import { countOf, lineFromCard, lineId, MAX_LINES, useCart, useQty } from "@/stores/cart";
 import { useShopper, useWished } from "@/stores/shopper";
 import { radius, space, useColors } from "@/theme";
@@ -43,7 +44,10 @@ export default function Product() {
   const now = p ? priced(p, choices) : null;
 
   useEffect(() => {
-    if (p && !query.isPlaceholderData) saw(asCard(p));
+    if (p && !query.isPlaceholderData) {
+      saw(asCard(p));
+      count("product");
+    }
   }, [p, query.isPlaceholderData, saw]);
 
   if (!shown) {

@@ -1391,4 +1391,30 @@ END $$;
 CREATE TRIGGER app_on_refund AFTER INSERT OR UPDATE OF status ON refunds FOR EACH ROW EXECUTE FUNCTION app_on_refund();
 `,
   },
+  {
+    // How the buyer app is doing (src/lib/server/app/health.ts): crashes grouped by kind, and plain daily
+    // counts. Nothing here says who: no customer, phone, address or search text.
+    id: "031_app_health",
+    sql: `
+CREATE TABLE app_crashes (
+  fingerprint text PRIMARY KEY,
+  message     text NOT NULL,
+  stack       text NOT NULL DEFAULT '',
+  screen      text NOT NULL DEFAULT '',
+  platform    text NOT NULL,
+  version     text NOT NULL,
+  count       integer NOT NULL DEFAULT 1,
+  first_at    timestamptz NOT NULL DEFAULT now(),
+  last_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX app_crashes_last_idx ON app_crashes (last_at DESC);
+CREATE TABLE app_usage (
+  day      date NOT NULL,
+  event    text NOT NULL,
+  platform text NOT NULL,
+  count    bigint NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, event, platform)
+);
+`,
+  },
 ];

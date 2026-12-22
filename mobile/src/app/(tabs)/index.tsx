@@ -61,7 +61,7 @@ export default function Home() {
       <View style={[styles.stick, { backgroundColor: c.bg }]}>
         <Pressable onPress={() => router.navigate({ pathname: "/search", params: { type: String(Date.now()) } })} accessibilityRole="search" accessibilityLabel="Search products" style={[styles.search, { backgroundColor: c.surface, borderColor: c.line }]}>
           <Search size={19} color={c.muted} />
-          <Text color="dim">Search covers, mats, speakers…</Text>
+          <Text color="dim" numberOfLines={1} style={styles.hint}>Search covers, mats, speakers…</Text>
         </Pressable>
       </View>
       <View style={styles.body}>
@@ -110,6 +110,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm },
   stick: { paddingHorizontal: space.lg, paddingVertical: space.md },
   search: { minHeight: TOUCH, borderRadius: radius.lg, borderWidth: 1, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", gap: space.md },
+  hint: { flex: 1 },
   body: { gap: space.xl + 4 },
   notice: { marginHorizontal: space.lg, borderWidth: 1, borderRadius: radius.md, padding: space.md },
 });
