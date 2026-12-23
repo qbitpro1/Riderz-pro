@@ -40,6 +40,8 @@ type Row = {
   mrp: number | null;
   stock: number | null;
   sort: number;
+  /** "on" / "off": the seller decided for this product. "rule": on-sale.ts decides. */
+  sale: "rule" | "on" | "off";
   updated_at: Date;
   updated_by: string | null;
 };
@@ -109,8 +111,8 @@ export function importCatalogFromFiles(): Promise<number> {
       }));
     if (fresh.length === 0) return 0;
     await sql(
-      `INSERT INTO catalog_products (slug, item_id, brand, item, detail, price, mrp, stock, sort)
-       SELECT slug, item_id, brand, item, detail, price, mrp, stock, sort
+      `INSERT INTO catalog_products (slug, item_id, brand, item, detail, price, mrp, stock, sort, vendor_id)
+       SELECT slug, item_id, brand, item, detail, price, mrp, stock, sort, (SELECT id FROM vendors WHERE house)
          FROM jsonb_to_recordset($1::jsonb)
            AS x(slug text, item_id text, brand text, item jsonb, detail jsonb, price int, mrp int, stock int, sort int)
        ON CONFLICT DO NOTHING`,
@@ -134,13 +136,18 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
   // A stock count of 0 always shows "Out of stock", even on a product the Coming soon rule holds back.
   const soldOut = r.stock === 0;
   // Held back by the "only car covers for now" rule (src/lib/catalog/on-sale.ts): shown as Coming soon.
-  const held = !soldOut && !onSaleNow({ department: r.detail.department, group: r.detail.group, sub: r.item?.sub, title: r.detail.title });
-  const comingSoon = held || r.detail.availability === "coming-soon";
+  // The seller's own choice for this product (Riderzpro's seller panel) comes before the rule.
+  const open = r.sale === "on" && r.price !== null;
+  const byRule = !onSaleNow({ department: r.detail.department, group: r.detail.group, sub: r.item?.sub, title: r.detail.title });
+  const held = !soldOut && !open && (r.sale === "off" || byRule);
+  const comingSoon = held || (!open && r.detail.availability === "coming-soon");
+  // "Sell this now" also opens a page that was kept back while its price list entry was unconfirmed.
+  const indexable = open || r.detail.indexable;
   const availability = held
     ? "coming-soon"
     : soldOut
       ? "out-of-stock"
-      : r.detail.availability === "out-of-stock"
+      : r.detail.availability === "out-of-stock" || (open && r.detail.availability === "coming-soon")
         ? "in-stock"
         : r.detail.availability;
   const stars = rating ? Math.round(rating.rating * 10) / 10 : null;
@@ -150,6 +157,7 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
     mrp: r.mrp,
     stock: r.stock,
     availability,
+    indexable,
     rating: stars,
     reviews: rating?.count ?? null,
   };
@@ -160,14 +168,16 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
     mrp: r.mrp,
     tier: r.price === r.item.price ? r.item.tier : tierFor(r.price),
     availability,
-    buyable: r.price !== null && !comingSoon && !soldOut && r.detail.indexable,
+    buyable: r.price !== null && !comingSoon && !soldOut && indexable,
     rating: stars,
     reviews: rating?.count ?? null,
     badges: held
       ? [...r.item.badges.filter((b) => b !== "Made to order" && b !== "Bestseller"), "Coming soon"]
       : soldOut
         ? [...r.item.badges.filter((b) => b !== "Made to order"), "Out of stock"]
-        : r.item.badges,
+        : open
+          ? r.item.badges.filter((b) => b !== "Coming soon")
+          : r.item.badges,
   };
   return { item, detail };
 }
@@ -179,7 +189,7 @@ async function load(): Promise<CatalogSnapshot> {
   }
   const [rows, ratings] = await Promise.all([
     sql<Row>(
-      "SELECT slug, item_id, brand, status, item, detail, price, mrp, stock, sort, updated_at, updated_by FROM catalog_products WHERE status = 'live' ORDER BY sort, slug",
+      "SELECT slug, item_id, brand, status, item, detail, price, mrp, stock, sort, sale, updated_at, updated_by FROM catalog_products WHERE status = 'live' ORDER BY sort, slug",
     ),
     sql<{ slug: string; rating: string; n: number }>(
       "SELECT product_slug AS slug, avg(rating) AS rating, count(*)::int AS n FROM reviews WHERE status = 'approved' AND product_slug IS NOT NULL GROUP BY 1",
@@ -363,6 +373,26 @@ export async function restoreHouseStock(q: Query, orderId: string): Promise<void
   );
 }
 
+/** One product as its seller edits it: the stored row, and what shoppers see of it. */
+export type HouseRow = Row & { shown: { availability: ProductDetail["availability"]; buyable: boolean } };
+
+/** Every product of Riderzpro's own range, hidden ones too, in shop order. */
+export async function houseRows(slug?: string): Promise<HouseRow[]> {
+  if (!shared.importedOnce) {
+    await importCatalogFromFiles();
+    shared.importedOnce = true;
+  }
+  const rows = await sql<Row>(
+    `SELECT slug, item_id, brand, status, item, detail, price, mrp, stock, sort, sale, updated_at, updated_by FROM catalog_products ${slug ? "WHERE slug = $1" : ""} ORDER BY sort, slug`,
+    slug ? [slug] : [],
+  );
+  return rows.map((r) => {
+    const { detail } = present(r, undefined);
+    const buyable = r.status === "live" && detail.price !== null && detail.indexable && (detail.availability === "in-stock" || detail.availability === "made-to-order");
+    return { ...r, shown: { availability: detail.availability, buyable } };
+  });
+}
+
 /* ------------------------------------------------------------- admin */
 
 export type AdminCatalogRow = {
@@ -397,7 +427,7 @@ export async function listCatalogAdmin(opts: { q?: string; brand?: string; filte
   const params = [term, opts.brand || null, opts.filter || null];
   const page = Math.max(0, (opts.page ?? 1) - 1);
   const [rows, total, counts] = await Promise.all([
-    sql<Row>(`SELECT slug, item_id, brand, status, item, detail, price, mrp, stock, sort, updated_at, updated_by FROM catalog_products WHERE ${where} ORDER BY sort, slug LIMIT ${ADMIN_PAGE} OFFSET ${page * ADMIN_PAGE}`, params),
+    sql<Row>(`SELECT slug, item_id, brand, status, item, detail, price, mrp, stock, sort, sale, updated_at, updated_by FROM catalog_products WHERE ${where} ORDER BY sort, slug LIMIT ${ADMIN_PAGE} OFFSET ${page * ADMIN_PAGE}`, params),
     sql<{ n: number }>(`SELECT count(*)::int AS n FROM catalog_products WHERE ${where}`, params),
     sql<{ k: string; n: number }>(
       `SELECT 'all' AS k, count(*)::int AS n FROM catalog_products

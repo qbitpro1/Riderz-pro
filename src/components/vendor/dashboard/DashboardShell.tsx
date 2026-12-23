@@ -32,6 +32,8 @@ type Props = {
   /** The shop's city, shown under its name. */
   city?: string | null;
   slug: string | null;
+  /** Riderzpro's own store: no payouts to itself, no shop screen, no support desk to write to. */
+  house: boolean;
   tier: string | null;
   /** "offline": the shop is open but not approved for the website, so online orders, payouts and the online store are hidden. */
   status: "approved" | "offline" | "suspended";
@@ -46,7 +48,7 @@ type Props = {
 
 type Item = { href: string; label: string; icon: LucideIcon; badge?: number };
 
-export function DashboardShell({ storeName, city, slug, tier, status, kyc, unreadNotifications, newOrders, holdMessages, children }: Props) {
+export function DashboardShell({ storeName, city, slug, house, tier, status, kyc, unreadNotifications, newOrders, holdMessages, children }: Props) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -65,7 +67,8 @@ export function DashboardShell({ storeName, city, slug, tier, status, kyc, unrea
   }, [more]);
 
   const base = "/vendor/dashboard";
-  const items: Item[] = [
+  const notHouse = new Set(["payments", "store-screen", "salesman-ai", "support"].map((p) => `${base}/${p}`));
+  const allItems: Item[] = [
     { href: base, label: "Overview", icon: LayoutDashboard },
     { href: `${base}/orders`, label: "Orders", icon: Package, badge: newOrders },
     { href: `${base}/products`, label: "Products", icon: Boxes },
@@ -79,8 +82,9 @@ export function DashboardShell({ storeName, city, slug, tier, status, kyc, unrea
     { href: `${base}/settings`, label: "Settings", icon: Settings },
     { href: `${base}/support`, label: "Support", icon: LifeBuoy },
   ];
+  const items = house ? allItems.filter((i) => !notHouse.has(i.href)) : allItems;
   // Phone bottom bar: Overview, Orders, Products and the Offline Store; the rest sit under "More".
-  const phoneBar = [base, `${base}/orders`, `${base}/products`, `${base}/store-screen`];
+  const phoneBar = [base, `${base}/orders`, `${base}/products`, house ? `${base}/inventory` : `${base}/store-screen`];
   const primary = phoneBar.map((h) => items.find((i) => i.href === h)!);
   const rest = items.filter((i) => !phoneBar.includes(i.href));
 
@@ -110,7 +114,7 @@ export function DashboardShell({ storeName, city, slug, tier, status, kyc, unrea
 
   // The Offline Store screen (the seller's own shop): separate from online selling, so it sits apart and highlighted.
   const offlineStore =
-    status !== "suspended" && slug ? (
+    status !== "suspended" && slug && !house ? (
       <Link
         href={offlineStoreHref(slug)}
         className="flex min-h-11 items-center gap-3 rounded-[2px] border border-accent/60 bg-accent/10 px-3 text-sm font-bold text-chalk transition-colors hover:bg-accent/20"

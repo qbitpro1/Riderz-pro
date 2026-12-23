@@ -177,8 +177,8 @@ export async function saveListing(
   const slug = await freeSlug(input.title);
   const { item, detail } = records(slug, input, photoIds ?? []);
   await sql(
-    `INSERT INTO catalog_products (slug, item_id, brand, status, item, detail, price, mrp, stock, sort, updated_by)
-     VALUES ($1, $2, 'riderzpro', 'live', $3, $4, $5, $6, $7, (SELECT COALESCE(max(sort), 0) + 1 FROM catalog_products), $8)`,
+    `INSERT INTO catalog_products (slug, item_id, brand, status, item, detail, price, mrp, stock, sort, updated_by, vendor_id)
+     VALUES ($1, $2, 'riderzpro', 'live', $3, $4, $5, $6, $7, (SELECT COALESCE(max(sort), 0) + 1 FROM catalog_products), $8, (SELECT id FROM vendors WHERE house))`,
     [slug, item.id, JSON.stringify(item), JSON.stringify(detail), input.price, input.mrp, input.stock, actor],
   );
   await audit({ type: "admin", id: actor }, "catalog.listing_create", { ip, detail: { slug, sku: input.sku } });

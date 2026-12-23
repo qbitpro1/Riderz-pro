@@ -144,6 +144,8 @@ export type VendorSelf = {
   rejectionReason: string | null;
   submittedAt: string | null;
   approvedAt: string | null;
+  /** Riderzpro itself: its products are the site's own range, and it pays itself no commission. */
+  house: boolean;
 };
 
 /**

@@ -58,6 +58,7 @@ export default async function AdminHub({ searchParams }: { searchParams: Promise
   ]);
   const marketplace: Tile[] = [
     { href: "/admin/vendors", perm: "sellers", title: "Seller KYC", text: "Applications, documents, approve or reject.", icon: Users, count: counts?.kyc },
+    { href: "/admin/riderzpro-store", perm: "sellers", title: "Riderzpro store", text: "Riderzpro's own seller login, for its prices, stock and products.", icon: Store },
     { href: "/admin/vendor-products", perm: "sellers", title: "Seller products", text: "Approve new products and edits to live ones.", icon: PackageCheck, count: counts?.products },
     { href: "/admin/change-requests", perm: "sellers", title: "Bank changes", text: "Verify and approve payout account changes.", icon: Landmark, count: counts?.changeRequests },
     { href: "/admin/orders", perm: "orders.view", title: "Orders", text: `Every order: confirm, cancel, returns.${counts?.newOrders ? ` ${counts.newOrders} to confirm.` : ""}${counts?.refunds ? ` ${counts.refunds} to refund.` : ""}`, icon: ShoppingBag, count: counts ? counts.newOrders + counts.refunds : null },

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CatalogCard } from "@/components/catalog/CatalogCard";
 import { Breadcrumbs } from "@/components/layout/PageHero";
@@ -13,6 +14,8 @@ import { DEPARTMENT_BY_SLUG, departmentHref, groupHref } from "@/lib/data/taxono
 import { MEDIA } from "@/lib/media";
 import { familyOf, getProductDetail, relatedProducts } from "@/lib/server/catalog";
 import { VariantPicker } from "@/components/product/VariantPicker";
+import { publicStore } from "@/lib/server/marketplace";
+import { storeHref } from "@/lib/vendor/types";
 import { productReviews } from "@/lib/server/reviews";
 import { ReviewCard } from "@/components/community/Cards";
 import { productHref, type ProductDetail, type ProductImage } from "@/lib/store/types";
@@ -93,7 +96,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const detail = await getProductDetail(slug);
   if (!detail) notFound();
 
-  const [related, reviews, members] = await Promise.all([relatedProducts(slug, 8), productReviews(slug, 6), familyOf(slug)]);
+  const [related, reviews, members, store] = await Promise.all([relatedProducts(slug, 8), productReviews(slug, 6), familyOf(slug), publicStore("riderzpro")]);
   const department = DEPARTMENT_BY_SLUG[detail.department];
 
   // A held-back or coming-soon product cannot be bought, so it advertises no price or availability.
@@ -146,6 +149,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
             <div className="min-w-0">
               <BuyBox detail={detail} picker={<VariantPicker detail={detail} members={members} />} />
+              {store?.house && (
+                <p className="mt-4 text-sm text-ash">
+                  Sold by <Link href={storeHref(store.slug)} className="font-semibold text-chalk underline underline-offset-4 hover:text-accent">{store.name}</Link>
+                </p>
+              )}
               <div className="mt-6">
                 <FitsYourCar fitment={detail.fitment} title={detail.title} code={detail.code} />
               </div>

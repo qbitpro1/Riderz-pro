@@ -207,7 +207,7 @@ export default function SettingsForm({ initial, kyc }: { initial: VendorSettings
       ) : null}
 
       {!kyc && <>
-      <Card id="profile" title="Store profile" hint="Changes here go live straight away on your online store and Offline Store screen. No review needed.">
+      <Card id="profile" title="Store profile" hint={initial.house ? "Changes here go live straight away on the Riderzpro store page." : "Changes here go live straight away on your online store and Offline Store screen. No review needed."}>
         <div className="space-y-5">
           <div className="grid gap-5 sm:grid-cols-2">
             <ImagePicker label="Logo" kind="logo" fileId={logo} onChange={setLogo} disabled={lock} />
@@ -225,6 +225,7 @@ export default function SettingsForm({ initial, kyc }: { initial: VendorSettings
         </div>
       </Card>
 
+      {!initial.house && <>
       <Card id="shipping" title="Shipping & returns" hint="Shown to shoppers on your products on the Riderzpro website.">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -305,6 +306,7 @@ export default function SettingsForm({ initial, kyc }: { initial: VendorSettings
         </button>
         <Banner msg={pickupMsg} />
       </Card>
+      </>}
 
       </>}
 
@@ -319,7 +321,7 @@ export default function SettingsForm({ initial, kyc }: { initial: VendorSettings
           ] as const) : ([
             ["Store name", ro.storeName],
             ["Online store", ro.slug ? storeHref(ro.slug) : null],
-            ["Offline Store screen", ro.slug ? offlineStoreHref(ro.slug) : null],
+            ...(initial.house ? [] : [["Offline Store screen", ro.slug ? offlineStoreHref(ro.slug) : null] as const]),
             ["Legal name", ro.legalName],
             ["Trade name", ro.tradeName],
             ["GSTIN", ro.gstExempt ? "GST exempt" : ro.gstin],
@@ -339,12 +341,14 @@ export default function SettingsForm({ initial, kyc }: { initial: VendorSettings
         </dl>
         {kyc ? (
           <p className="mt-4 text-xs text-ash">To sell on the Riderzpro website and add your bank account for payouts, <Link href={kyc} className="text-accent hover:underline">continue your KYC</Link>.</p>
+        ) : initial.house ? (
+          <p className="mt-4 text-xs text-ash">The owner changes the sign-in email and mobile in Admin, Riderzpro store.</p>
         ) : (
           <p className="mt-4 text-xs text-ash">Need to change one? <Link href="/vendor/dashboard/support" className="text-accent hover:underline">Contact support</Link>.</p>
         )}
       </Card>
 
-      {!kyc && <Card id="bank" title="Payout bank account" hint="Payouts go to this account. Changes are checked by our team before they apply.">
+      {!kyc && !initial.house && <Card id="bank" title="Payout bank account" hint="Payouts go to this account. Changes are checked by our team before they apply.">
         {initial.bank ? (
           <p className="text-sm">
             <span className="text-chalk">{initial.bank.holderName}</span> · <span className="font-mono">{initial.bank.maskedAccount}</span> · <span className="font-mono">{initial.bank.ifsc}</span>

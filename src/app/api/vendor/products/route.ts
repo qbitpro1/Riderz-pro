@@ -20,6 +20,7 @@ export const GET = route(async (req: Request) => {
 export const POST = route(async (req: Request) => {
   guardMutation(req);
   const vendor = await requireVendor(CAN_RUN_SHOP);
+  if (vendor.house) throw new ApiError(409, "house", "Riderzpro's products are added on the Products page.");
   await rateLimit(`product-create:${vendor.id}`, 200, 60 * 60);
   const body = await readJson(req, createProductSchema, 256 * 1024);
   return ok({ product: await createProduct(vendor.id, { ...body, submit: body.submit && CAN_SELL.includes(vendor.status) }) }, 201);
