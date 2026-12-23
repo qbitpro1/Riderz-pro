@@ -115,8 +115,8 @@
 }
 
 @theme {
-  --font-display: var(--font-archivo), "Arial Black", system-ui, sans-serif;
-  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-archivo-rupee), var(--font-archivo), "Arial Black", system-ui, sans-serif;
+  --font-sans: var(--font-inter-rupee), var(--font-inter), system-ui, -apple-system, sans-serif;
 
   --radius-card: 4px;
   --radius-cl: 12px;

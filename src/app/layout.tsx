@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -28,6 +29,27 @@ const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
+});
+
+// The rupee sign alone, cut from the same two fonts (Google Fonts, SIL Open Font License). Google keeps
+// it in the "latin-ext" files, so every page with a price loaded 117 KB more for one character.
+const interRupee = localFont({
+  src: "./fonts/inter-rupee.woff2",
+  weight: "100 900",
+  variable: "--font-inter-rupee",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+20B9" }],
+});
+const archivoRupee = localFont({
+  src: "./fonts/archivo-rupee.woff2",
+  weight: "600 800",
+  variable: "--font-archivo-rupee",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+20B9" }],
 });
 
 const DEFAULT_TITLE = "Riderzpro: Car & Bike Accessories";
@@ -114,7 +136,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const groups = await liveGroups().catch(() => undefined);
   return (
     // `data-theme` is corrected before paint by THEME_SCRIPT, hence suppressHydrationWarning.
-    <html lang="en-IN" data-theme="light" className={`${archivo.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang="en-IN" data-theme="light" className={`${archivo.variable} ${inter.variable} ${archivoRupee.variable} ${interRupee.variable}`} suppressHydrationWarning>
       <head>
         <InlineScript html={THEME_SCRIPT} />
       </head>
