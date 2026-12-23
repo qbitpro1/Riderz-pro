@@ -1,0 +1,70 @@
+import { forCar } from "./family";
+import { brandLabel, facetsFor, filterCatalog, type BrandKey, type CatalogFacets, type CatalogFilters } from "./filters";
+import type { ShopItem } from "./types";
+
+/**
+ * WHAT A LISTING PAGE IS SENT WITH
+ *
+ * Only the products it shows first, and the counts for its filters. The browser fetches the whole
+ * list (/api/catalog/list) when the shopper is about to filter, search or see more, and from then on
+ * filters by itself. Client-safe.
+ */
+
+/** Products shown at first, and added by each "Show more". */
+export const PAGE = 24;
+
+/** Lowest and highest price in a listing, for the ends of the price slider. */
+export type PriceBounds = { min: number; max: number } | null;
+
+export type ListingView = {
+  /** Products that match the filters. */
+  count: number;
+  /** Products in the listing, filtered or not. */
+  total: number;
+  /** The first of the matching products (all of them, once the browser has the whole list). */
+  items: ShopItem[];
+  facets: CatalogFacets;
+  priceBounds: PriceBounds;
+  /** Names of the chosen brands. */
+  brandNames: Partial<Record<BrandKey, string>>;
+  hasOe: boolean;
+};
+
+/** `list` names the products for /api/catalog/list (src/lib/server/listing.ts). */
+export type Listing = ListingView & { list: string };
+
+/** The cheapest and dearest buyable item, rounded outwards. */
+function priceBounds(items: ShopItem[]): PriceBounds {
+  const prices = items.filter((i) => i.buyable && i.price !== null).map((i) => i.price as number);
+  if (prices.length < 2) return null;
+  return { min: Math.floor(Math.min(...prices) / 100) * 100, max: Math.ceil(Math.max(...prices) / 100) * 100 };
+}
+
+export function viewOf(items: ShopItem[], filters: CatalogFilters): ListingView {
+  const matching = filterCatalog(items, filters);
+  const label = brandLabel(items);
+  return {
+    count: matching.length,
+    total: items.length,
+    items: matching,
+    facets: facetsFor(items, filters),
+    priceBounds: priceBounds(items),
+    brandNames: Object.fromEntries(filters.brands.map((b) => [b, label(b)])),
+    hasOe: items.some((i) => i.oe),
+  };
+}
+
+/** A card needs neither the words the search box looks in nor the other cars of a listing family. */
+function forCard(item: ShopItem): ShopItem {
+  const card = { ...item, keywords: "" };
+  if (item.family) {
+    const { cars, colours, colour } = item.family;
+    card.family = { cars, colours, colour };
+  }
+  return card;
+}
+
+export function listingOf(list: string, items: ShopItem[], filters: CatalogFilters): Listing {
+  const view = viewOf(items, filters);
+  return { ...view, list, items: view.items.slice(0, PAGE).map((i) => forCard(forCar(i, filters.fits))) };
+}

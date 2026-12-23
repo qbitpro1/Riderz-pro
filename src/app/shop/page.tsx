@@ -11,9 +11,10 @@ import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { CATEGORIES } from "@/lib/data/products";
 import { DEPARTMENT_BY_SLUG } from "@/lib/data/taxonomy";
 import { filtersFromQuery, type CatalogQuery } from "@/lib/catalog";
-import { catalogSnapshot } from "@/lib/server/catalog";
+import { catalogTotals } from "@/lib/server/catalog";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
-import { liveVendorItems } from "@/lib/server/marketplace";
 
 export const metadata: Metadata = pageMeta({
   title: "Car Accessories Online India: Interior, Exterior, Audio, Lighting & Off-Road",
@@ -24,9 +25,7 @@ export const metadata: Metadata = pageMeta({
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<CatalogQuery> }) {
   const filters = filtersFromQuery(await searchParams);
-  // Approved sellers' live products follow the house range; empty when there is no database.
-  const { items: CATALOG, totals: CATALOG_TOTALS } = await catalogSnapshot();
-  const items = [...CATALOG, ...(await liveVendorItems())];
+  const [items, CATALOG_TOTALS] = await Promise.all([listingItems("shop"), catalogTotals()]);
 
   return (
     <>
@@ -105,7 +104,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             title="The full catalogue"
             blurb={`${CATALOG_TOTALS.products} products across ${CATALOG_TOTALS.brands} brands. Filter by brand, category, type, price band or fitment. ${gstRegistered() ? "Prices include GST; installation" : "Installation"} is quoted separately.`}
           />
-          <CatalogBrowser items={items} initial={filters} />
+          <CatalogBrowser listing={listingOf("shop", items ?? [], filters)} initial={filters} />
         </div>
       </section>
 

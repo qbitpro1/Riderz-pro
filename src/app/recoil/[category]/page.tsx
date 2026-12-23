@@ -3,10 +3,11 @@ import { pageMeta } from "@/lib/data/seo";
 import { notFound } from "next/navigation";
 import { PageHero, Breadcrumbs } from "@/components/layout/PageHero";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
-import { itemsBySlug } from "@/components/shop/catalogLookup";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
 import { filtersFromQuery, type CatalogQuery } from "@/lib/catalog";
 import { SectionHead } from "@/components/ui/Section";
-import { CATEGORIES, getCategory, productsInCategory } from "@/lib/data/recoil";
+import { CATEGORIES, getCategory } from "@/lib/data/recoil";
 import type { MediaKey } from "@/lib/media";
 
 export function generateStaticParams() {
@@ -61,7 +62,8 @@ export default async function RecoilCategoryPage({
   const cat = getCategory(category);
   if (!cat) notFound();
 
-  const items = await itemsBySlug(productsInCategory(cat.slug).map((p) => p.slug));
+  const list = `recoil:${cat.slug}`;
+  const items = (await listingItems(list)) ?? [];
   const filters = { ...filtersFromQuery(query), brands: ["recoil" as const] };
   const hero = HERO[cat.slug] ?? { media: "studioMonitors" as MediaKey, line: cat.name.toUpperCase() };
 
@@ -84,7 +86,7 @@ export default async function RecoilCategoryPage({
               { label: cat.name },
             ]}
           />
-          <CatalogBrowser items={items} initial={filters} locked={["brands"]} showBrandOnCards={false} />
+          <CatalogBrowser listing={listingOf(list, items, filters)} initial={filters} locked={["brands"]} showBrandOnCards={false} />
         </div>
       </section>
 

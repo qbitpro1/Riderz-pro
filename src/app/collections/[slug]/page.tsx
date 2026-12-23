@@ -5,6 +5,8 @@ import { PageHero, Breadcrumbs } from "@/components/layout/PageHero";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { filtersFromQuery, sortItems, type CatalogQuery } from "@/lib/catalog";
 import { getCatalog } from "@/lib/server/catalog";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
 import { COLLECTIONS, COLLECTION_BY_SLUG } from "@/lib/data/collections";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 
@@ -32,7 +34,8 @@ export default async function CollectionPage({
   if (!c) notFound();
   const catalog = await getCatalog();
   const LIVE = COLLECTIONS.filter((x) => catalog.some(x.match));
-  const items = catalog.filter(c.match);
+  const list = `collection:${c.slug}`;
+  const items = (await listingItems(list)) ?? [];
   if (items.length === 0) notFound();
 
   const query = await searchParams;
@@ -73,7 +76,7 @@ export default async function CollectionPage({
               </Link>
             ))}
           </div>
-          <CatalogBrowser key={c.slug} items={items} initial={filters} />
+          <CatalogBrowser key={c.slug} listing={listingOf(list, items, filters)} initial={filters} />
         </div>
       </section>
     </>

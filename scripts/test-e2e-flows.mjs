@@ -533,8 +533,11 @@ await step("offline shop: dashboard says finish KYC; website orders, payouts and
   }
 });
 
-/** The website's pages where a seller's car cover shows once it is live (checked below with an approved one). */
-const WEBSITE_PAGES = ["/shop", "/shop/covers-guards", "/search-index.json", "/sitemap.xml"];
+/**
+ * Where the website shows a seller's car cover once it is live (checked below with an approved one). A shop
+ * page itself carries only its first 24 products; the lists hold all of them.
+ */
+const WEBSITE_PAGES = ["/api/catalog/list?list=shop", "/api/catalog/list?list=department:covers-guards", "/search-index.json", "/sitemap.xml"];
 const onWebsite = async (slug) => {
   const found = [];
   for (const url of WEBSITE_PAGES) if ((await cust.call("GET", url)).text.includes(slug)) found.push(url);
@@ -764,7 +767,7 @@ await step("seller products: hidden until approved; edits to a live product wait
   assert.equal((await cust.call("GET", url)).status, 404, "draft not public");
   await seller.expect(200, "PATCH", `/api/vendor/products/${p.id}`, { submit: true });
   assert.equal((await cust.call("GET", url)).status, 404, "waiting for review: not public");
-  assert.ok(!(await cust.call("GET", "/shop/interior")).text.includes(p.slug), "not in the shop");
+  assert.ok(!(await cust.call("GET", "/api/catalog/list?list=shop")).text.includes(p.slug), "not in the shop");
   assert.equal((await order([{ id: `vendor:${p.slug}`, qty: 1, install: false }])).status, 409, "can't be ordered");
   const queue = await admin.expect(200, "GET", "/api/admin/vendor-products");
   assert.ok(JSON.stringify(queue).includes(p.id), "in the admin's product queue");
@@ -1309,6 +1312,29 @@ await step("catalogue: products come from the database; admin price change shows
   const search = await cust.expect(200, "GET", "/search-index.json");
   assert.ok(JSON.stringify(search).includes(String(price)), "search shows the new price");
   ctx.housePrice = price;
+});
+
+await step("shop: a page carries its first 24 products; the whole list comes separately, is current and holds nothing private", async () => {
+  const list = async (name) => (await cust.expect(200, "GET", `/api/catalog/list?list=${name}`)).items;
+  const all = await list("shop");
+  assert.ok(all.length > 24, "more than a page of products");
+  assert.equal(all.find((i) => i.slug === HOUSE)?.price, ctx.housePrice, "the price changed a moment ago is in it");
+  const shown = async (url) => new Set([...(await cust.call("GET", url)).text.matchAll(/<h3[^>]*><a[^>]*href="([^"]+)"/g)].map((m) => m[1]));
+  const first = await shown("/shop");
+  assert.equal(first.size, 24, "24 cards on the page");
+  assert.ok([...first].every((href) => all.some((i) => i.href === href)), "all of them from the list");
+  const dear = all.filter((i) => i.buyable && i.price !== null).sort((a, b) => b.price - a.price)[0];
+  assert.ok((await shown("/shop?sort=price-desc")).has(dear.href), "a link with a sort order is answered by the server");
+  assert.equal((await shown(`/shop?q=${encodeURIComponent(dear.title)}`)).has(dear.href), true, "and one with a search");
+  for (const [name, belongs] of [["department:interior", (i) => i.category === "interior"], ["brand:recoil", (i) => i.brand === "recoil"]]) {
+    const some = await list(name);
+    assert.ok(some.length > 0 && some.every(belongs), `${name} holds only its own products`);
+  }
+  for (const name of ["", "nope", "department:nope", "brand:", "collection:constructor", "store:no-such-store"]) assert.equal((await cust.call("GET", `/api/catalog/list?list=${name}`)).status, 404, name);
+  for (const secret of ["email", "mobile", "dealer", "cost_price", "gstin", "bank"]) assert.ok(!all.some((i) => secret in i || secret in (i.seller ?? {})), `no ${secret}`);
+  const url = `${BASE}/api/catalog/list?list=shop`;
+  const etag = (await fetch(url)).headers.get("etag");
+  assert.equal((await fetch(url, { headers: { "If-None-Match": `W/${etag}` } })).status, 304, "nothing changed: a short answer");
 });
 
 /** What the cart says about one line of the house product (POST /api/cart/check). */

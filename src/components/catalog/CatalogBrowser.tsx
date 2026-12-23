@@ -1,10 +1,10 @@
 "use client";
 
 import { forCar } from "@/lib/catalog/family";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ListingCard } from "./ListingCard";
-import { FilterSections, type LockedDimension, type PriceBounds, type ToggleFn, type ToggleKey } from "./FilterSidebar";
+import { FilterSections, type LockedDimension, type ToggleFn, type ToggleKey } from "./FilterSidebar";
 import { Sheet, SortSheet } from "./MobileSheets";
 import { VehicleBar } from "./VehicleBar";
 import { carTitle } from "./vehicleBarState";
@@ -15,24 +15,25 @@ import { useGarage } from "@/lib/client/garage";
 import {
   activeFilterCount,
   AVAILABILITY_LABELS,
-  brandLabel,
   categoryName,
-  facetsFor,
-  filterCatalog,
+  brandName,
+  filtersFromQuery,
   itemFits,
   queryFromFilters,
   SORTS,
   TIER_LABELS,
+  type BrandKey,
   type CatalogFilters,
   type SortKey,
 } from "@/lib/catalog/filters";
 import { SPEAKER_SIZE_LABELS } from "@/lib/catalog/speaker-size";
+import { PAGE, viewOf, type Listing } from "@/lib/catalog/listing";
 import type { ShopItem } from "@/lib/catalog/types";
+import { fetchedList, fetchWholeList, readPlace, writePlace } from "./wholeList";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 
 export type { LockedDimension } from "./FilterSidebar";
 
-const PAGE = 24;
 const LISTING_ATTR = "data-listing";
 
 /** The page header a listing can carry: breadcrumb and title, plus the brand pills. */
@@ -47,18 +48,20 @@ export type ListingHeader = {
  * stores, car pages). Filtering, facets and the URL are the filter engine's (lib/catalog/filters);
  * this is the layout around them.
  *
+ *   listing      the first products and the filter counts. The whole list is fetched when the shopper
+ *                reaches for a filter, the search box or "Show more" (lib/catalog/listing)
  *   header       the page header (breadcrumb, H1, brand pills) — department pages
  *   vehicleBar   "What do you drive?" — with a saved car, results are filtered to parts that fit
  */
 export function CatalogBrowser({
-  items,
+  listing,
   initial,
   locked = [],
   showBrandOnCards = true,
   header,
   vehicleBar = false,
 }: {
-  items: ShopItem[];
+  listing: Listing;
   initial: CatalogFilters;
   locked?: LockedDimension[];
   showBrandOnCards?: boolean;
@@ -73,6 +76,21 @@ export function CatalogBrowser({
   const searchId = useId();
   const sortId = useId();
 
+  /* The whole list, once it is needed. Until then the page shows what the server sent. */
+  const list = listing.list;
+  const [all, setAll] = useState<ShopItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const asked = useRef(false);
+  const load = useCallback(() => {
+    if (asked.current) return;
+    asked.current = true;
+    setFailed(false);
+    fetchWholeList(list).then(setAll, () => {
+      asked.current = false;
+      setFailed(true);
+    });
+  }, [list]);
+
   /* A client-side navigation to the same route with different query params re-renders this
      component rather than remounting it, so the incoming filters are adopted explicitly. Our own
      filtering only calls replaceState, which leaves `initial` untouched, so this can't loop. */
@@ -81,13 +99,40 @@ export function CatalogBrowser({
   if (incoming !== adopted) {
     setAdopted(incoming);
     setFilters(initial);
+    setVisible(PAGE);
   }
 
-  /* The filtered view is a real URL (shareable, bookmarkable). Replace rather than push. */
+  /* Back to this listing: the filters are in the address, the rest is with the history entry. */
+  const backTo = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const place = readPlace(list);
+    if (!place) return;
+    backTo.current = place.y;
+    const f = filtersFromQuery(Object.fromEntries(new URLSearchParams(window.location.search)));
+    if (locked.includes("brands")) f.brands = initial.brands;
+    if (locked.includes("categories")) f.categories = initial.categories;
+    if (!new URLSearchParams(window.location.search).has("sort")) f.sort = initial.sort;
+    // The history entry can only be read here: the server and the first render don't know it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (queryFromFilters(f) !== incoming) setFilters(f);
+    if (place.shown > PAGE) setVisible(place.shown);
+    setAll(fetchedList(list));
+    // Only for the entry this component was opened on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* The filtered view is a real URL (shareable, bookmarkable). Replace rather than push. A moment later,
+     because on the first page of a visit Next.js only then listens to replaceState; before that the call
+     would wipe its notes, and Back to this page would load it from the start. */
   useEffect(() => {
-    const qs = queryFromFilters(filters);
-    window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
-  }, [filters]);
+    const t = setTimeout(() => {
+      const qs = queryFromFilters(filters);
+      const search = qs ? `?${qs}` : "";
+      if (window.location.search !== search) window.history.replaceState(null, "", window.location.pathname + search);
+      writePlace({ list, shown: visible, y: backTo.current });
+    }, 100);
+    return () => clearTimeout(t);
+  }, [filters, visible, list]);
 
   /* Tells the floating AI button to step aside on listing pages (see AssistantFab / globals.css). */
   useEffect(() => {
@@ -101,31 +146,72 @@ export function CatalogBrowser({
   const effective = useMemo(() => (autoFit ? { ...filters, fits: autoFit } : filters), [filters, autoFit]);
   const fitsModel = garage ? carTitle(VEHICLE_BRANDS, garage).model : null;
 
-  const labelOf = useMemo(() => brandLabel(items), [items]);
-  const results = useMemo(() => filterCatalog(items, effective), [items, effective]);
-  const facets = useMemo(() => facetsFor(items, effective), [items, effective]);
+  /* What the server sent answers its own filters; any others need the whole list. While that is on its
+     way the products stay, dimmed. */
+  const served = queryFromFilters(effective) === incoming;
+  const view = useMemo(() => (all ? viewOf(all, effective) : listing), [all, effective, listing]);
+  const stale = !all && !served;
+  const waiting = !all && !failed && (!served || visible > PAGE);
+  const { facets, priceBounds } = view;
+  const results = view.items;
+  const labelOf = useCallback((b: BrandKey) => view.brandNames[b] ?? facets.brands.find((f) => f.value === b)?.label ?? brandName(b), [view, facets]);
+  // A listing family's card opens the saved car's own product, which only the whole list knows.
+  const needsAll = !served || visible > PAGE || (garage !== null && listing.items.some((i) => i.family));
+  useEffect(() => {
+    if (needsAll) load();
+  }, [needsAll, load]);
 
-  // New filters start from the first page again (adjusting state while rendering, not in an effect).
-  const [pagedFor, setPagedFor] = useState(effective);
-  if (pagedFor !== effective) {
-    setPagedFor(effective);
+  /* Scroll to where the shopper left, as soon as the list is long enough again, unless they move first. */
+  useLayoutEffect(() => {
+    if (backTo.current === null || waiting) return;
+    const y = backTo.current;
+    window.scrollTo({ top: y, behavior: "instant" });
+    // Again before the screen is drawn: when Next.js had to fetch this page it then goes to the top.
+    const frame = requestAnimationFrame(() => {
+      if (backTo.current !== null) window.scrollTo({ top: y, behavior: "instant" });
+      backTo.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [waiting, view, visible]);
+  useEffect(() => {
+    const leave = () => (backTo.current = null);
+    window.addEventListener("wheel", leave, { passive: true });
+    window.addEventListener("touchmove", leave, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", leave);
+      window.removeEventListener("touchmove", leave);
+    };
+  }, []);
+
+  /* The next products are fetched while the last ones shown are still a screen away. */
+  const more = useRef<HTMLDivElement>(null);
+  const hasMore = visible < view.count;
+  useEffect(() => {
+    if (!hasMore || !more.current) return;
+    const o = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && load(), { rootMargin: "800px" });
+    o.observe(more.current);
+    return () => o.disconnect();
+  }, [hasMore, load]);
+
+  // New filters start from the first page again.
+  const change = useCallback((next: (f: CatalogFilters) => CatalogFilters) => {
+    setFilters(next);
     setVisible(PAGE);
-  }
-
-  const patch = useCallback((next: Partial<CatalogFilters>) => setFilters((f) => ({ ...f, ...next })), []);
+  }, []);
+  const patch = useCallback((next: Partial<CatalogFilters>) => change((f) => ({ ...f, ...next })), [change]);
   const toggle: ToggleFn = useCallback(
     <K extends ToggleKey>(key: K, value: CatalogFilters[K][number]) =>
-      setFilters((f) => {
+      change((f) => {
         const current = f[key] as CatalogFilters[K][number][];
         const has = current.includes(value);
         return { ...f, [key]: has ? current.filter((v) => v !== value) : [...current, value] } as CatalogFilters;
       }),
-    [],
+    [change],
   );
 
   const clearAll = useCallback(
     () =>
-      setFilters((f) => ({
+      change((f) => ({
         ...f,
         brands: locked.includes("brands") ? f.brands : [],
         categories: locked.includes("categories") ? f.categories : [],
@@ -141,7 +227,7 @@ export function CatalogBrowser({
         installation: false,
         q: "",
       })),
-    [locked],
+    [locked, change],
   );
 
   const lockedCount =
@@ -155,21 +241,32 @@ export function CatalogBrowser({
   const title = group?.name ?? header?.title ?? "";
   const crumbs = header ? (group ? [...header.crumbs.map((c, i, a) => (i === a.length - 1 ? { ...c, href: c.href ?? `/shop/${dept!.slug}` } : c)), { label: group.name }] : header.crumbs) : [];
 
-  // The slider's ends: the cheapest and dearest buyable item in this listing, rounded outwards.
-  const priceBounds: PriceBounds = useMemo(() => {
-    const prices = items.filter((i) => i.buyable && i.price !== null).map((i) => i.price as number);
-    if (prices.length < 2) return null;
-    return { min: Math.floor(Math.min(...prices) / 100) * 100, max: Math.ceil(Math.max(...prices) / 100) * 100 };
-  }, [items]);
-
   const sections = <FilterSections filters={filters} facets={facets} locked={locked} priceBounds={priceBounds} onToggle={toggle} onPatch={patch} />;
   const applied = (
     <ActiveChips inPanel filters={filters} locked={locked} onToggle={toggle} onPatch={patch} brandOf={labelOf} onClear={clearAll} onEmpty={() => countRef.current?.focus()} />
   );
-  const shownCount = results.length;
+  const shownCount = view.count;
+
+  // Next to what the shopper just used: the filters above, or "Show more" below.
+  const problem = failed && needsAll && (
+    <p role="alert" className="mt-4 flex flex-wrap items-center justify-center gap-3 text-[14px]">
+      The products couldn&apos;t be loaded. Check your connection.
+      <button type="button" onClick={load} className="cl-btn cl-btn-outline">
+        Try again
+      </button>
+    </p>
+  );
 
   const body = (
-    <div className="lg:grid lg:grid-cols-[264px_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div
+      className="lg:grid lg:grid-cols-[264px_minmax(0,1fr)] lg:items-start lg:gap-8"
+      // Reaching for the filters or the search box: have the whole list ready by the time they are used.
+      onFocus={load}
+      onPointerEnter={(e) => e.pointerType === "mouse" && load()}
+      onTouchStart={(e) => (e.target as Element).closest("button, input, select, label") && load()}
+      // Opening a product: remember the place for Back.
+      onClickCapture={(e) => (e.target as Element).closest("a") && writePlace({ list, shown: visible, y: window.scrollY })}
+    >
       {/* sidebar: one card, no inner scrolling ---------------------------- */}
       {/* Sticks beside the grid as it scrolls, so the column under it never sits empty. Taller than
           the screen (many sections open) it scrolls on its own rather than hiding its foot. */}
@@ -240,7 +337,7 @@ export function CatalogBrowser({
 
         <div className="mt-3 flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-2">
           <p ref={countRef} tabIndex={-1} className="text-[14px] text-cl-muted tnum outline-none" aria-live="polite">
-            <strong className="font-bold text-cl-ink">{shownCount}</strong> of {items.length} product{items.length === 1 ? "" : "s"}
+            <strong className="font-bold text-cl-ink">{shownCount}</strong> of {view.total} product{view.total === 1 ? "" : "s"}
           </p>
           {/* Desktop shows the applied filters in the sidebar; phones see them here. */}
           <div className="contents lg:hidden">
@@ -248,15 +345,16 @@ export function CatalogBrowser({
           </div>
         </div>
 
-        <div className="mt-4">
-          {results.length === 0 && filters.oe && items.every((i) => !i.oe) ? (
+        {stale && problem}
+        <div className={`mt-4 transition-opacity duration-150 ${stale ? "opacity-50" : ""}`} aria-busy={waiting}>
+          {!stale && results.length === 0 && filters.oe && !view.hasOe ? (
             <Empty title="Original Equipment">
               Original Equipment parts for {oeDepartment} are being added. Ask us about OE availability.
               <EnquiryButton topic="product" message={`Hi Riderzpro, do you have Original Equipment (OE) parts for ${oeDepartment}?`} className="cl-btn cl-btn-primary mt-5">
                 Ask
               </EnquiryButton>
             </Empty>
-          ) : results.length === 0 ? (
+          ) : !stale && results.length === 0 ? (
             <Empty title="Nothing matches those filters">
               {autoFit ? "Nothing here is listed for your car yet. Change the car or clear some filters." : "We stock far more than we list. Clear a filter, or ask us and we'll check availability and fitment."}
               <button type="button" onClick={clearAll} className="cl-btn cl-btn-outline mt-5">
@@ -272,10 +370,11 @@ export function CatalogBrowser({
                   </li>
                 ))}
               </ul>
-              {visible < results.length && (
-                <div className="mt-8 text-center">
-                  <button type="button" onClick={() => setVisible((v) => v + PAGE)} className="cl-btn cl-btn-outline px-6">
-                    Show more · <span className="tnum">{Math.min(visible, results.length)} of {results.length}</span>
+              {!stale && problem}
+              {(hasMore || waiting) && (
+                <div ref={more} className="mt-8 text-center">
+                  <button type="button" disabled={waiting} onClick={() => setVisible((v) => v + PAGE)} className="cl-btn cl-btn-outline px-6">
+                    {waiting ? "Loading…" : "Show more"} · <span className="tnum">{Math.min(visible, results.length)} of {view.count}</span>
                   </button>
                 </div>
               )}
@@ -394,7 +493,7 @@ function ActiveChips({
   locked: LockedDimension[];
   onToggle: ToggleFn;
   onPatch: (next: Partial<CatalogFilters>) => void;
-  brandOf: ReturnType<typeof brandLabel>;
+  brandOf: (brand: BrandKey) => string;
   onClear: () => void;
   /** Called when removing the last chip leaves nothing to focus. */
   onEmpty: () => void;

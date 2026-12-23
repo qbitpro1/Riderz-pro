@@ -7,8 +7,9 @@ import { SectionHead } from "@/components/ui/Section";
 import { Icon } from "@/components/ui/Icon";
 import { Accordion } from "@/components/ui/Accordion";
 import { LANDING_MODELS, findModelBySlug } from "@/lib/data/vehicles";
-import { EMPTY_FILTERS, sortItems } from "@/lib/catalog";
-import { itemsForModel } from "@/lib/server/catalog";
+import { filtersFromQuery, sortItems, type CatalogQuery } from "@/lib/catalog";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
 import { FACELIFT_CONVERSIONS } from "@/lib/data/services";
 import { rupees } from "@/lib/format";
 import type { MediaKey } from "@/lib/media";
@@ -66,14 +67,18 @@ const HERO_MEDIA: Record<string, MediaKey> = {
 
 export default async function VehicleAccessoriesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ vehicle: string }>;
+  searchParams: Promise<CatalogQuery>;
 }) {
   const { vehicle } = await params;
+  const filters = filtersFromQuery(await searchParams);
   const model = findModelBySlug(vehicle);
   if (!model) notFound();
 
-  const products = await itemsForModel(model.slug);
+  const list = `car:${model.slug}`;
+  const products = (await listingItems(list)) ?? [];
   const facelift = FACELIFT_CONVERSIONS.filter((f) => f.modelSlug === model.slug);
 
   const recommended = [
@@ -149,7 +154,7 @@ export default async function VehicleAccessoriesPage({
             title={`PARTS THAT FIT YOUR ${model.name.toUpperCase()}.`}
             blurb={`${products.length} products currently listed for the ${model.name}, plus everything else we stock but haven't put online yet.`}
           />
-          <CatalogBrowser items={products} initial={EMPTY_FILTERS} />
+          <CatalogBrowser listing={listingOf(list, products, filters)} initial={filters} />
         </div>
       </section>
 

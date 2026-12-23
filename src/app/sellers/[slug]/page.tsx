@@ -9,8 +9,9 @@ import { policyFacts, sinceLabel } from "@/components/marketplace/storeFacts";
 import { filtersFromQuery, type CatalogQuery } from "@/lib/catalog/filters";
 import { DEPARTMENT_BY_SLUG } from "@/lib/data/taxonomy";
 import { absUrl, breadcrumbLd, ldJson, pageMeta } from "@/lib/data/seo";
-import { getCatalog } from "@/lib/server/catalog";
-import { liveVendorItems, publicStore } from "@/lib/server/marketplace";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
+import { publicStore } from "@/lib/server/marketplace";
 import { fileHref, storeHref } from "@/lib/vendor/types";
 
 // Rendered per request: stock and approvals change without a deploy.
@@ -42,7 +43,8 @@ export default async function StorePage({
   const store = await publicStore(slug);
   if (!store) notFound();
 
-  const items = store.house ? await getCatalog() : await liveVendorItems({ vendorId: store.id });
+  const list = `store:${store.slug}`;
+  const items = (await listingItems(list)) ?? [];
   const brands = store.house ? [...new Set(items.map((i) => i.brandName))].sort() : store.brands;
   const filters = filtersFromQuery(await searchParams);
   const since = sinceLabel(store.approvedAt);
@@ -182,7 +184,7 @@ export default async function StorePage({
               </Link>
             </div>
           ) : (
-            <CatalogBrowser items={items} initial={filters} showBrandOnCards />
+            <CatalogBrowser listing={listingOf(list, items, filters)} initial={filters} showBrandOnCards />
           )}
         </div>
       </section>

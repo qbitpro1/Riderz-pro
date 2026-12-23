@@ -6,9 +6,9 @@ import { SectionHead } from "@/components/ui/Section";
 import { Icon } from "@/components/ui/Icon";
 import { CATEGORIES, getCategory, type CategorySlug } from "@/lib/data/products";
 import { filtersFromQuery, sortItems, type CatalogQuery } from "@/lib/catalog";
-import { getCatalog } from "@/lib/server/catalog";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
-import { liveVendorItems } from "@/lib/server/marketplace";
 
 export function generateStaticParams() {
   return CATEGORIES.map((c) => ({ category: c.slug }));
@@ -42,7 +42,8 @@ export default async function CategoryPage({
   if (!cat) notFound();
 
   const slug = cat.slug as CategorySlug;
-  const items = [...(await getCatalog()).filter((i) => i.category === slug), ...(await liveVendorItems({ department: slug }))];
+  const list = `department:${slug}`;
+  const items = (await listingItems(list)) ?? [];
   // The category is the page; everything else stays a filter the visitor owns.
   const filters = { ...filtersFromQuery(await searchParams), categories: [slug] };
 
@@ -63,7 +64,7 @@ export default async function CategoryPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(breadcrumbLd([{ name: "Home", path: "/" }, { name: "Shop", path: "/shop" }, { name: cat.name, path: `/shop/${cat.slug}` }])) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(itemListLd("Products", sortItems(items, "popular").slice(0, 24).map((i) => ({ name: i.title, path: i.href })))) }} />
       <CatalogBrowser
-        items={items}
+        listing={listingOf(list, items, filters)}
         initial={filters}
         locked={["categories"]}
         vehicleBar

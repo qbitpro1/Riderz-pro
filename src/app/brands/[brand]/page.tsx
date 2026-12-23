@@ -15,7 +15,8 @@ import {
   type CatalogQuery,
 } from "@/lib/catalog";
 import { CATEGORIES } from "@/lib/data/products";
-import { catalogFor } from "@/lib/server/catalog";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 
@@ -45,7 +46,8 @@ export default async function BrandPage({
   const b = getBrand(brand);
   if (!b) notFound();
 
-  const items = await catalogFor(b.slug);
+  const list = `brand:${b.slug}`;
+  const items = (await listingItems(list)) ?? [];
   const query = await searchParams;
   // The brand is the page, not a filter the visitor can clear.
   const filters = { ...filtersFromQuery(query), brands: [b.slug] };
@@ -102,7 +104,7 @@ export default async function BrandPage({
               <div className="mb-8">
                 <FitmentPicker compact />
               </div>
-              <CatalogBrowser items={items} initial={filters} locked={["brands"]} showBrandOnCards={false} />
+              <CatalogBrowser listing={listingOf(list, items, filters)} initial={filters} locked={["brands"]} showBrandOnCards={false} />
             </>
           )}
         </div>

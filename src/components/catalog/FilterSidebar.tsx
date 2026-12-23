@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Slider } from "@/components/ui/slider";
 import type { CatalogFacets, CatalogFilters } from "@/lib/catalog/filters";
+import type { PriceBounds } from "@/lib/catalog/listing";
 import type { SpeakerSize } from "@/lib/catalog/speaker-size";
 
 export type LockedDimension = "brands" | "categories";
@@ -13,9 +14,6 @@ export type ToggleFn = <K extends ToggleKey>(key: K, value: CatalogFilters[K][nu
 
 /** Asks the floating AI assistant (components/layout/AssistantFab) to open. */
 export const OPEN_ASSISTANT_EVENT = "riderzpro:open-assistant";
-
-/** Lowest and highest price in the listing, for the price slider's ends. */
-export type PriceBounds = { min: number; max: number } | null;
 
 /** A long checkbox list shows this many, then "Show all". */
 const SHORT_LIST = 6;

@@ -9,7 +9,8 @@ import { itemsBySlug } from "@/components/shop/catalogLookup";
 import { BrandShopBar } from "@/components/catalog/BrandShopBar";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { filtersFromQuery, type CatalogQuery } from "@/lib/catalog";
-import { catalogFor } from "@/lib/server/catalog";
+import { listingOf } from "@/lib/catalog/listing";
+import { listingItems } from "@/lib/server/listing";
 import {
   CATALOG_SUMMARY,
   CATEGORIES,
@@ -131,7 +132,7 @@ export default async function RecoilPage({ searchParams }: { searchParams: Promi
       <section className="section border-t border-tint/8" id="range">
         <div className="shell">
           <SectionHead eyebrow="Every model" title="FILTER THE WHOLE RANGE." blurb="The same catalogue as the rest of the shop, locked to RECOIL." />
-          <CatalogBrowser items={await catalogFor("recoil")} initial={filters} locked={["brands"]} showBrandOnCards={false} />
+          <CatalogBrowser listing={listingOf("brand:recoil", (await listingItems("brand:recoil")) ?? [], filters)} initial={filters} locked={["brands"]} showBrandOnCards={false} />
         </div>
       </section>
 

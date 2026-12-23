@@ -1,0 +1,49 @@
+import "server-only";
+
+import type { CategorySlug } from "@/lib/data/products";
+import { getCategory } from "@/lib/data/products";
+import { getCategory as recoilCategory, productsInCategory } from "@/lib/data/recoil";
+import { COLLECTION_BY_SLUG } from "@/lib/data/collections";
+import { findModelBySlug } from "@/lib/data/vehicles";
+import { getBrand } from "@/lib/catalog";
+import type { ShopItem } from "@/lib/catalog/types";
+import { itemsBySlug } from "@/components/shop/catalogLookup";
+import { catalogFor, getCatalog, itemsForModel } from "./catalog";
+import { liveVendorItems, publicStore } from "./marketplace";
+
+/**
+ * The products of one listing page, by name: "shop", "department:interior", "brand:recoil",
+ * "collection:…", "car:thar", "recoil:amplifiers", "store:…". The page and /api/catalog/list both
+ * read them here, so the rest of a list always belongs to its first page. Null for an unknown name.
+ */
+export async function listingItems(list: string): Promise<ShopItem[] | null> {
+  const [kind, slug = ""] = list.split(":");
+  switch (kind) {
+    case "shop":
+      // Approved sellers' live products follow the house range; empty when there is no database.
+      return [...(await getCatalog()), ...(await liveVendorItems())];
+    case "department": {
+      if (!getCategory(slug)) return null;
+      const department = slug as CategorySlug;
+      return [...(await getCatalog()).filter((i) => i.category === department), ...(await liveVendorItems({ department }))];
+    }
+    case "brand": {
+      const brand = getBrand(slug);
+      return brand ? catalogFor(brand.slug) : null;
+    }
+    case "collection": {
+      const c = Object.hasOwn(COLLECTION_BY_SLUG, slug) ? COLLECTION_BY_SLUG[slug] : undefined;
+      return c ? (await getCatalog()).filter(c.match) : null;
+    }
+    case "car":
+      return findModelBySlug(slug) ? itemsForModel(slug) : null;
+    case "recoil":
+      return recoilCategory(slug) ? itemsBySlug(productsInCategory(slug as Parameters<typeof productsInCategory>[0]).map((p) => p.slug)) : null;
+    case "store": {
+      const store = await publicStore(slug);
+      return store ? (store.house ? getCatalog() : liveVendorItems({ vendorId: store.id })) : null;
+    }
+    default:
+      return null;
+  }
+}
