@@ -17,7 +17,10 @@ export default function CartPage() {
       <div className="shell">
         <p className="eyebrow mb-3">Your order</p>
         <h1 className="display-2 mb-8">CART</h1>
-        <CartView />
+        {/* Tall enough that the footer stays put while the cart is read. */}
+        <div className="min-h-[80svh]">
+          <CartView />
+        </div>
       </div>
     </section>
   );

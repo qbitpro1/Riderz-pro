@@ -4,7 +4,8 @@ import { useGst } from "@/components/tax/GstContext";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { useCart } from "./CartContext";
+import { InlineScript } from "@/components/theme/InlineScript";
+import { CART_KEY, useCart } from "./CartContext";
 import { useAccount } from "@/components/account/AccountContext";
 import { rupees } from "@/lib/format";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
@@ -53,9 +54,7 @@ export function CartView() {
     };
   }, [cartKey, coupon, lines]);
 
-  if (!ready) {
-    return <div className="card p-10 text-center text-sm text-dim">Loading your cart…</div>;
-  }
+  if (!ready) return <CartBeforeReady />;
 
   if (placed) {
     const heading =
@@ -116,24 +115,7 @@ export function CartView() {
   }
 
   if (lines.length === 0) {
-    return (
-      <div className="card p-10 text-center">
-        <Icon name="bag" size={32} className="mx-auto text-dim" />
-        <p className="mt-4 font-display text-xl uppercase">Nothing in here yet</p>
-        <p className="mx-auto mt-2 max-w-sm text-sm text-ash">
-          Start with the accessories store, or tell us what you drive and we&apos;ll only show parts that
-          fit.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/shop" className="btn btn-primary btn-sm">
-            Shop accessories
-          </Link>
-          <Link href="/build" className="btn btn-outline btn-sm">
-            Configure a build
-          </Link>
-        </div>
-      </div>
-    );
+    return <EmptyCart />;
   }
 
   const listShipping = shippingFor(subtotal);
@@ -263,6 +245,68 @@ export function CartView() {
           </button>
         </div>
       </aside>
+    </div>
+  );
+}
+
+function EmptyCart() {
+  return (
+    <div className="card p-10 text-center">
+      <Icon name="bag" size={32} className="mx-auto text-dim" />
+      <p className="mt-4 font-display text-xl uppercase">Nothing in here yet</p>
+      <p className="mx-auto mt-2 max-w-sm text-sm text-ash">
+        Start with the accessories store, or tell us what you drive and we&apos;ll only show parts that
+        fit.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Link href="/shop" className="btn btn-primary btn-sm">
+          Shop accessories
+        </Link>
+        <Link href="/build" className="btn btn-outline btn-sm">
+          Configure a build
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The cart is in this browser, so the server can't know it, and until React has started (a few seconds on
+ * a slow phone) the page would only say it is loading. This one line looks while the page is read: an empty
+ * cart says so at once, and one with products shows where they will be.
+ */
+const LOOK = `try{var c=JSON.parse(localStorage.getItem(${JSON.stringify(CART_KEY)})||"[]");document.currentScript.parentNode.dataset.cart=c.length?"full":"empty"}catch(e){}`;
+
+function CartBeforeReady() {
+  const bar = "rounded-sm bg-tint/8";
+  return (
+    <div className="group" aria-busy="true" suppressHydrationWarning>
+      <InlineScript html={LOOK} />
+      <div className="hidden group-data-[cart=empty]:block">
+        <EmptyCart />
+      </div>
+      <div className="grid gap-6 group-data-[cart=empty]:hidden lg:grid-cols-[1.6fr_1fr] lg:items-start">
+        <p className="sr-only" role="status">
+          Loading your cart…
+        </p>
+        <div className="animate-pulse divide-y divide-tint/8 border-y border-tint/8 motion-reduce:animate-none" aria-hidden="true">
+          {[0, 1].map((n) => (
+            <div key={n} className="flex items-center gap-4 py-4">
+              <div className={`h-20 w-20 shrink-0 ${bar}`} />
+              <div className="flex-1 space-y-3">
+                <div className={`h-4 w-3/4 ${bar}`} />
+                <div className={`h-3 w-1/3 ${bar}`} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="card animate-pulse space-y-4 p-5 motion-reduce:animate-none" aria-hidden="true">
+          <div className={`h-4 w-1/2 ${bar}`} />
+          <div className={`h-3 ${bar}`} />
+          <div className={`h-3 ${bar}`} />
+          <div className={`h-11 ${bar}`} />
+        </div>
+      </div>
     </div>
   );
 }

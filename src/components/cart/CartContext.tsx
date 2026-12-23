@@ -35,7 +35,8 @@ type CartState = {
   closeCart: () => void;
 };
 
-const KEY = "riderzpro.cart.v1";
+export const CART_KEY = "riderzpro.cart.v1";
+const KEY = CART_KEY;
 /** The most of one line the cart — and the checkout endpoint — accepts. */
 export const MAX_QTY = 99;
 
