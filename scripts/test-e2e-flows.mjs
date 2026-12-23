@@ -401,6 +401,46 @@ await step("admin: an owner can be disabled while there is another way in", asyn
   await admin.expect(200, "POST", `/api/admin/team/${id}`, { action: "disable" });
 });
 
+await step("customer: a forgotten password: staff make a one-use link, only owner and support, and using it ends every session", async () => {
+  const id = mobile(46);
+  const me = client("forgot");
+  await me.expect(201, "POST", "/api/account/password/sign-up", { name: "Forgot It", identifier: id, password: "first-pass-1" });
+  const other = client("forgot-phone");
+  await other.expect(200, "POST", "/api/account/password/sign-in", { identifier: id, password: "first-pass-1" });
+  const cus = /\/admin\/customers\/(cus_[A-Za-z0-9_-]+)/.exec((await admin.call("GET", `/admin/customers?q=${id}`)).text)[1];
+  const url = `/api/admin/customers/${cus}/password-link`;
+  // Every role signs in for real: only the owner and support may.
+  for (const [role, status] of [["manager", 403], ["operations", 403], ["catalog", 403], ["finance", 403], ["support", 201]]) {
+    const { invite } = await admin.expect(201, "POST", "/api/admin/team", { email: `pw-${role}${RUN}@example.test`, name: `Pw ${role}`, role });
+    const staff = client(`pw-${role}`);
+    await staff.expect(200, "POST", "/api/admin/auth/invite", { token: new URL(invite.link).searchParams.get("token"), name: `Pw ${role}`, password: "a long test password 1", confirm: "a long test password 1" });
+    assert.equal((await staff.call("POST", url, { checked: true })).status, status, role);
+  }
+  assert.equal((await admin.call("POST", url, {})).status, 400, "not without saying the person was checked");
+  assert.equal((await admin.call("POST", "/api/admin/customers/cus_doesnotexist00/password-link", { checked: true })).status, 404);
+  const make = async () => {
+    const r = await admin.expect(201, "POST", url, { checked: true });
+    assert.equal(r.minutes, 30);
+    return new URL(r.link).hash.slice(1);
+  };
+  const first = await make();
+  const second = await make();
+  const use = (token, password, who = client("forgot-new")) => who.call("POST", "/api/account/password/link", { token, password });
+  assert.equal((await use(first, "second-pass-2")).status, 410, "a newer link ends the older one");
+  assert.equal((await use("x".repeat(43), "second-pass-2")).status, 410, "a made-up one");
+  assert.equal((await use(second, "short")).status, 400, "the password rules hold, and don't use the link up");
+  const back = client("forgot-back");
+  assert.equal((await use(second, "second-pass-2", back)).status, 200);
+  assert.equal((await back.expect(200, "GET", "/api/account/me")).customer?.name, "Forgot It", "signed in with it");
+  assert.equal((await use(second, "third-pass-3")).status, 410, "works once");
+  for (const old of [me, other]) assert.equal((await old.call("GET", "/api/account/addresses")).status, 401, "every other device is signed out");
+  assert.equal((await client("forgot-old").call("POST", "/api/account/password/sign-in", { identifier: id, password: "first-pass-1" })).status, 401);
+  await client("forgot-ok").expect(200, "POST", "/api/account/password/sign-in", { identifier: id, password: "second-pass-2" });
+  const log = (await admin.call("GET", "/admin/audit")).text;
+  assert.ok(log.includes("customer.password_link") && log.includes("customer.password_reset"), "both are in the audit log");
+  assert.ok(!log.includes(second), "the link itself is not");
+});
+
 await step("customer: wishlist saved and read back", async () => {
   const item = { slug: "e2e-item", href: "/products/e2e-item", title: "E2E item", brandName: "Test", price: 100, mrp: 120, hasOptions: false, savedAt: Date.now() };
   await cust.expect(200, "PUT", "/api/account/wishlist", { items: [item] });
@@ -777,6 +817,15 @@ await step("seller products: hidden until approved; edits to a live product wait
   await seller.expect(200, "PATCH", `/api/vendor/products/${p.id}`, { content: { title: `E2E Car Cover Plus ${RUN} PRO MAX` } });
   const still = await cust.call("GET", url);
   assert.ok(!still.text.includes("PRO MAX"), "edited title waits for review");
+  // The seller changes it again while the admin is looking at the first edit.
+  const looked = async () => (await admin.expect(200, "GET", "/api/admin/vendor-products?state=revisions")).items.find((x) => x.id === p.id).stamp;
+  const seen = await looked();
+  await seller.expect(200, "PATCH", `/api/vendor/products/${p.id}`, { content: { title: `E2E Something Else ${RUN}` } });
+  assert.equal((await admin.call("POST", `/api/admin/vendor-products/${p.id}/decision`, { action: "approve", seen })).json.error, "changed", "nobody approves an edit they didn't see");
+  const { results } = await admin.expect(200, "POST", "/api/admin/vendor-products/bulk", { ids: [p.id], seen: { [p.id]: seen } });
+  assert.equal(results[0].ok, false, "nor in bulk");
+  await seller.expect(200, "PATCH", `/api/vendor/products/${p.id}`, { content: { title: `E2E Car Cover Plus ${RUN} PRO MAX` } });
+  assert.equal(await looked(), seen, "the same content has the same mark");
   await admin.expect(200, "POST", `/api/admin/vendor-products/${p.id}/decision`, { action: "approve" });
   assert.ok((await cust.call("GET", url)).text.includes("PRO MAX"), "approved edit is live");
 });
@@ -1156,6 +1205,24 @@ await step("coupon: admin creates it, checkout applies it, redemption recorded",
     lines, couponCode: code,
   });
   ctx.couponOrder = r.order.number;
+  // Cash on delivery goes by what is collected: ₹10,100 less ₹200 is within the ₹10,000 limit.
+  const cover = (await admin.expect(200, "GET", "/api/admin/products?q=all-weather-body-cover")).rows.find((x) => x.slug === "all-weather-body-cover");
+  const priced = (price) => admin.expect(200, "PUT", "/api/admin/products/all-weather-body-cover", { price, mrp: null, stock: cover.stock, status: "live" });
+  const cashCode = `CASH${RUN}`;
+  await admin.expect(201, "POST", "/api/admin/coupons", { code: cashCode, title: "E2E cash limit", kind: "flat", value: 200, perCustomer: 5, public: false });
+  try {
+    await priced(10_100);
+    await sleep(1100);
+    const cash = (couponCode) => cust.call("POST", "/api/orders", { customer: { name: "Test Customer", mobile: custMobile, address: addr.address, city: addr.city, state: addr.state, pincode: addr.pincode }, lines: lines.slice(0, 1), paymentMethod: "cod", ...(couponCode ? { couponCode } : {}) }, { headers: { "x-forwarded-for": "10.9.8.7" } });
+    assert.equal((await cash()).json.error, "cod_limit", "over the limit without the coupon");
+    const within = await cash(cashCode);
+    assert.equal(within.status, 201, within.text.slice(0, 200));
+    const placed = (await admin.expect(200, "GET", `/api/admin/orders?q=${within.json.order.number}`)).orders[0];
+    await admin.expect(200, "POST", `/api/admin/orders/${placed.id}/order-status`, { to: "cancelled" });
+  } finally {
+    await admin.expect(200, "PUT", "/api/admin/products/all-weather-body-cover", { price: cover.price, mrp: cover.mrp, stock: cover.stock, status: "live" });
+    await sleep(1100);
+  }
   const list = await admin.expect(200, "GET", "/api/admin/coupons");
   const c = list.coupons.find((x) => x.code === code);
   assert.ok(c && JSON.stringify(c).match(/"(used|uses|redemptions|redeemed)":1/), `redemption counted: ${JSON.stringify(c).slice(0, 300)}`);
@@ -1329,7 +1396,7 @@ await step("shop: a page carries its first 24 products; the whole list comes sep
   for (const q of ["headlight", "floormat", "seat covr", "4ch amp"]) {
     const page = await shown(`/shop?q=${encodeURIComponent(q)}`);
     assert.ok(page.size > 0, `the shop finds "${q}"`);
-    const inApp = await cust.expect(200, "GET", `/api/app/v1/products?q=${encodeURIComponent(q)}`);
+    const inApp = await (await fetch(`${BASE}/api/app/v1/products?q=${encodeURIComponent(q)}`, { headers: { "x-riderzpro-app": "android/1.0.0" } })).json();
     assert.deepEqual([...page].map((h) => h.split("/").pop()), inApp.products.map((p) => p.slug), `"${q}" gives the same products in the same order in the app`);
   }
   for (const [name, belongs] of [["department:interior", (i) => i.category === "interior"], ["brand:recoil", (i) => i.brand === "recoil"]]) {

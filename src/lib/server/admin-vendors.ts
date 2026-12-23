@@ -6,7 +6,7 @@ import { DEPARTMENT_BY_SLUG } from "@/lib/data/taxonomy";
 import { findModelBySlug } from "@/lib/data/vehicles";
 import { ApiError, rateLimit } from "./http";
 import { bankPayloadSchema } from "./vendor-account";
-import { seal, unseal } from "./security";
+import { seal, unseal, sha256 } from "./security";
 import { audit, notifyVendor, toVendorSelf, vendorById } from "./vendors";
 import { addAdminHoldMessage } from "./vendor-hold";
 import { sendVendorApprovedEmail } from "./vendor-emails";
@@ -495,6 +495,8 @@ export type ProductListItem = {
   imageId: string | null;
   submittedAt: string | null;
   department: string;
+  /** See reviewStamp. */
+  stamp: string;
 };
 
 export async function listVendorProducts(state: ProductState, q: string): Promise<{ items: ProductListItem[]; counts: Record<string, number> }> {
@@ -544,6 +546,7 @@ export async function listVendorProducts(state: ProductState, q: string): Promis
         imageId: images[0] ?? null,
         submittedAt: iso(r.submitted_at),
         department: (content as { department: string }).department,
+        stamp: reviewStamp(r),
       };
     }),
   };
@@ -625,7 +628,15 @@ function similarity(a: string, b: string): number {
 
 export type DuplicateHit = { source: "vendor" | "house"; id: string; title: string; detail: string; reason: "sku" | "title"; href: string | null };
 
+/** What is under review, as a short mark: a decision carries it, so nobody approves an edit they didn't see. */
+function reviewStamp(r: VendorProductRow): string {
+  const content = r.status === "live" ? r.pending_revision : [r.title, r.brand, r.department, r.group_slug, r.part_type, r.hsn, r.gst_rate, r.warranty_months, r.summary, r.highlights, r.specs, r.fitment, r.images, r.variant, r.mrp, r.price];
+  return sha256(JSON.stringify(content)).slice(0, 24);
+}
+
 export type ProductReview = {
+  /** See reviewStamp. */
+  stamp: string;
   product: VendorProduct;
   /** The content under review: the pending revision if there is one, else the product's own. */
   content: VendorProductContent;
@@ -719,6 +730,7 @@ export async function productReview(id: string): Promise<ProductReview | null> {
   }
 
   return {
+    stamp: reviewStamp(row),
     product,
     content,
     contentRows,
@@ -738,9 +750,11 @@ export const productDecisionSchema = z.object({
   action: z.enum(["approve", "request_changes", "reject"]),
   note: z.string().trim().max(1000).optional(),
   fields: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  /** The mark of what the admin looked at (ProductReview.stamp). */
+  seen: z.string().max(64).optional(),
 });
 export type ProductDecision = z.infer<typeof productDecisionSchema>;
-export const bulkApproveSchema = z.object({ ids: z.array(z.string().min(1).max(60)).min(1).max(50) });
+export const bulkApproveSchema = z.object({ ids: z.array(z.string().min(1).max(60)).min(1).max(50), seen: z.record(z.string().max(60), z.string().max(64)).optional() });
 
 export async function decideProduct(productId: string, input: ProductDecision, actor: string, ip: string): Promise<{ status: string }> {
   if (input.action !== "approve" && (input.note ?? "").length < 5) {
@@ -748,11 +762,14 @@ export async function decideProduct(productId: string, input: ProductDecision, a
   }
   const by = { type: "admin" as const, id: actor };
   return transaction(async (q: Query) => {
-    const row = (await q<VendorProductRow>("SELECT * FROM vendor_products WHERE id = $1", [productId]))[0];
+    const row = (await q<VendorProductRow>("SELECT * FROM vendor_products WHERE id = $1 FOR UPDATE", [productId]))[0];
     if (!row) throw new ApiError(404, "not_found", "Product not found.");
     const isRevision = row.status === "live" && row.pending_revision !== null;
     const isNew = row.status === "pending_review";
     if (!isNew && !isRevision) throw stale();
+    if (input.seen !== undefined && input.seen !== reviewStamp(row)) {
+      throw new ApiError(409, "changed", "The seller changed this product after you opened it. Look at it again, then decide.");
+    }
     const vendor = await vendorById(row.vendor_id, q);
     if (!vendor) throw new ApiError(404, "not_found", "Seller not found.");
     const link = `/vendor/dashboard/products/${productId}`;
@@ -862,11 +879,11 @@ export async function decideProduct(productId: string, input: ProductDecision, a
   });
 }
 
-export async function bulkApprove(ids: string[], actor: string, ip: string) {
+export async function bulkApprove(ids: string[], actor: string, ip: string, seen: Record<string, string> = {}) {
   const results: { id: string; ok: boolean; message?: string }[] = [];
   for (const id of [...new Set(ids)]) {
     try {
-      await decideProduct(id, { action: "approve" }, actor, ip);
+      await decideProduct(id, { action: "approve", seen: seen[id] }, actor, ip);
       results.push({ id, ok: true });
     } catch (err) {
       results.push({ id, ok: false, message: err instanceof ApiError ? err.message : "Could not approve." });

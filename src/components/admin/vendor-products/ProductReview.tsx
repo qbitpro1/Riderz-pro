@@ -30,7 +30,7 @@ export default function ProductReview({ review }: { review: Review }) {
     setMsg(null);
     setErrors({});
     try {
-      await api(`/api/admin/vendor-products/${product.id}/decision`, { body: { action, note, fields } });
+      await api(`/api/admin/vendor-products/${product.id}/decision`, { body: { action, note, fields, seen: review.stamp } });
       setMsg({ tone: "ok", text: action === "approve" ? "Approved. It is on the shop now." : action === "reject" ? "Rejected. The seller has been told why." : "Sent back to the seller with your notes." });
       setDialog(null);
       setNote("");

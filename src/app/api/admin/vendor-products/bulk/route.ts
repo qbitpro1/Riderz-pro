@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export const POST = route(async (req: Request) => {
   guardMutation(req);
   const me = await requireAdmin("sellers");
-  const { ids } = await readJson(req, bulkApproveSchema);
-  return ok({ results: await bulkApprove(ids, me.email, clientIp(req)) });
+  const { ids, seen } = await readJson(req, bulkApproveSchema);
+  return ok({ results: await bulkApprove(ids, me.email, clientIp(req), seen) });
 });

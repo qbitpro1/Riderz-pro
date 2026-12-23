@@ -250,9 +250,12 @@ export async function placeOrder(
   let shipping = listShipping;
   let discount = 0;
   let total = subtotal + shipping;
-  if (method === "cod" && total > codMaxTotal()) {
-    throw new ApiError(409, "cod_limit", `Cash on delivery is for orders up to ₹${codMaxTotal().toLocaleString("en-IN")}. Please pay online for this order.`);
-  }
+  /** The limit is on what is collected at the door: after a coupon. */
+  const withinCash = (t: number) => {
+    if (method === "cod" && t > codMaxTotal()) {
+      throw new ApiError(409, "cod_limit", `Cash on delivery is for orders up to ₹${codMaxTotal().toLocaleString("en-IN")}. Please pay online for this order.`);
+    }
+  };
 
   /* ---- 2. write everything at once ---- */
   const orderId = newId("ord");
@@ -262,7 +265,10 @@ export async function placeOrder(
       throw new ApiError(409, "price_changed", `Prices changed since you opened your cart. The total is now ₹${t.toLocaleString("en-IN")}. Check it and place the order again.`);
     }
   };
-  if (!input.couponCode) agreed(total);
+  if (!input.couponCode) {
+    withinCash(total);
+    agreed(total);
+  }
   type Placed = { vendorId: string; vendorOrderId: string; count: number };
   type Low = { vendorId: string; title: string; stock: number };
 
@@ -273,6 +279,7 @@ export async function placeOrder(
       discount = coupon.discount;
       shipping = coupon.shipping;
       total = subtotal + shipping - discount;
+      withinCash(total);
       agreed(total);
     }
     let number = "";

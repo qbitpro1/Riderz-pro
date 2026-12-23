@@ -21,7 +21,7 @@ export default function ProductQueue({ items, canBulk }: { items: ProductListIte
     setBusy(true);
     setMsg(null);
     try {
-      const res = await api<{ results: { id: string; ok: boolean; message?: string }[] }>("/api/admin/vendor-products/bulk", { body: { ids: picked } });
+      const res = await api<{ results: { id: string; ok: boolean; message?: string }[] }>("/api/admin/vendor-products/bulk", { body: { ids: picked, seen: Object.fromEntries(items.filter((i) => picked.includes(i.id)).map((i) => [i.id, i.stamp])) } });
       const failed = res.results.filter((r) => !r.ok);
       setMsg(
         failed.length === 0

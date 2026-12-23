@@ -118,16 +118,23 @@ async function safely<T>(fallback: T, run: () => Promise<T>): Promise<T> {
   }
 }
 
-type JoinedRow = VendorProductRow & {
+type ListedRow = VendorProductRow & {
   v_id: string;
   v_store_name: string | null;
   v_slug: string | null;
+};
+type JoinedRow = ListedRow & {
   v_approved_at: Date | null;
   v_onboarding: VendorOnboarding | null;
 };
 
 const JOINED_COLUMNS = `p.*, v.id AS v_id, v.store_name AS v_store_name, v.slug AS v_slug,
   v.approved_at AS v_approved_at, v.onboarding AS v_onboarding`;
+
+/** Lists don't need the seller's whole application with every product. */
+const LISTED_COLUMNS = "p.*, v.id AS v_id, v.store_name AS v_store_name, v.slug AS v_slug";
+/** Far above today's number: a stop for the server's memory, not a page size. Reaching it is logged. */
+const MOST_LISTED = 5_000;
 
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
 
@@ -216,7 +223,7 @@ function toPublicProduct(r: VendorProductRow, coversOnly: boolean): PublicVendor
 }
 
 /** The shop item for one live product. `buyable` means "has stock"; out-of-stock items stay listed. */
-function toShopItem(r: JoinedRow, coversOnly: boolean): ShopItem | null {
+function toShopItem(r: ListedRow, coversOnly: boolean): ShopItem | null {
   if (!r.v_slug || !r.v_store_name) return null;
   const inStock = r.stock > 0;
   // 0 stock shows "Out of stock", not Coming soon.
@@ -295,11 +302,12 @@ async function readVendorItems(opts: { department?: DepartmentSlug; vendorId?: s
       params.push(opts.vendorId);
       where += ` AND p.vendor_id = $${params.length}`;
     }
-    const rows = await sql<JoinedRow>(
-      `SELECT ${JOINED_COLUMNS} FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id
-       WHERE ${where} ORDER BY p.approved_at DESC NULLS LAST, p.created_at DESC LIMIT 500`,
+    const rows = await sql<ListedRow>(
+      `SELECT ${LISTED_COLUMNS} FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id
+       WHERE ${where} ORDER BY p.approved_at DESC NULLS LAST, p.created_at DESC LIMIT ${MOST_LISTED}`,
       params,
     );
+    if (rows.length === MOST_LISTED) console.error(`[marketplace] more than ${MOST_LISTED} live seller products: the oldest are not listed`);
     const coversOnly = await sellerCoversOnly();
     const variants = new Map(rows.map((r) => [`mp:${r.slug}`, shopVariant(r.vendor_id, r.variant ?? null)]));
     const items = rows.map((r) => toShopItem(r, coversOnly)).filter((i): i is NonNullable<typeof i> => i !== null);
