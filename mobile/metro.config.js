@@ -3,6 +3,12 @@ const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
 
+/** The store version is built without the test pages (src/app/dev), so no link can open one. */
+if (process.env.APP_VARIANT === "production") {
+  const kept = config.resolver.blockList;
+  config.resolver.blockList = [...(Array.isArray(kept) ? kept : kept ? [kept] : []), /[\\/]src[\\/]app[\\/]dev[\\/].*/];
+}
+
 /**
  * While developing, the app asks the address it was loaded from for its data, and this passes those calls
  * on to the website running on this Mac (port 3005, or API_PORT). A phone then needs one address, and the

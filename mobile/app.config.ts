@@ -82,7 +82,8 @@ const config: ExpoConfig = {
   },
   web: { output: "single", favicon: "./assets/favicon.png" },
   plugins: [
-    "expo-router",
+    // The router's own list of every page is for testing too.
+    ["expo-router", { sitemap: variant !== "production" }],
     ["expo-dev-client", { addGeneratedScheme: variant === "development" }],
     "expo-font",
     // Leaves out code nobody uses: a smaller download and a faster start.
