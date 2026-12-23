@@ -1,6 +1,7 @@
 import type { Cart } from "@contract";
 import { useEffect, useState } from "react";
 import { useCartPrices } from "@/api/queries";
+import { useHeldKey } from "@/features/checkout/held";
 import { roughTotal, toRequest, useCart, type SavedLine } from "@/stores/cart";
 
 const WAIT_MS = 350;
@@ -18,7 +19,7 @@ export function usePricedCart() {
     const t = setTimeout(() => setAsked(lines), WAIT_MS);
     return () => clearTimeout(t);
   }, [lines]);
-  const prices = useCartPrices(toRequest(asked));
+  const prices = useCartPrices(toRequest(asked), useHeldKey());
   const priced = prices.data && same(prices.data, lines) ? prices.data : null;
   return { lines, priced, /** The last answer, for each line's note while a new one is on its way. */ last: prices.data ?? null, items: priced?.totals.items ?? roughTotal(lines), error: prices.error, retry: prices.refetch };
 }

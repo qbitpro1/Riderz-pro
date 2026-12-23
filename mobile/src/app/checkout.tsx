@@ -17,7 +17,7 @@ import { countOf } from "@/stores/cart";
 import { useCheckout, useCheckoutAddress, type OrderBody, type PayBy } from "@/stores/checkout";
 import { useMe } from "@/stores/session";
 import { radius, space, useColors } from "@/theme";
-import { Button, Card, EmptyState, Input, Pressable, Sheet, Skeleton, Text, type SheetRef } from "@/ui";
+import { Button, Card, EmptyState, Input, Pressable, Sheet, Skeleton, Text, useAnnounce, type SheetRef } from "@/ui";
 import { Banknote, Check, CreditCard, MapPin, Plus, ShoppingBag, type LucideIcon } from "@/ui/icons";
 
 /** One screen, one button: where it goes, how it is paid, what it costs. */
@@ -128,7 +128,7 @@ export default function Checkout() {
         <Text variant="heading" accessibilityRole="header">
           Pay with
         </Text>
-        <Card style={styles.list}>
+        <Card style={styles.list} accessibilityRole="radiogroup">
           <Way icon={CreditCard} title="UPI, card or netbanking" body={online ? "Paid now, through Razorpay" : "Not available right now"} on={pay === "online"} off={!online} onPress={() => setPicked("online")} />
           <Way
             icon={Banknote}
@@ -255,13 +255,15 @@ function Notice({ text, action, onPress }: { text: string; action: string; onPre
 
 function Result({ outcome: o }: { outcome: Exclude<Outcome, { state: "placed" }> }) {
   const c = useColors();
+  const title = o.state === "unpaid" ? `Order ${o.number} is waiting for payment` : o.state === "unknown" ? "No answer yet" : "Your order wasn't placed";
+  useAnnounce(`${title}. ${o.message}`);
   return (
     <View style={[styles.result, { borderColor: o.state === "unpaid" && !o.sure ? c.gold : c.danger }]} accessibilityLiveRegion="assertive">
-      <Text variant="strong">{o.state === "unpaid" ? `Order ${o.number} is waiting for payment` : o.state === "unknown" ? "No answer yet" : "Your order wasn't placed"}</Text>
+      <Text variant="strong">{title}</Text>
       <Text color="muted">{o.message}</Text>
       {o.state === "unpaid" && o.sure && (
         <Text variant="small" color="dim">
-          We hold it for 30 minutes. If it isn&apos;t paid by then it is cancelled by itself.
+          We hold it for 30 minutes. If you choose another way to pay, or don&apos;t pay by then, it is cancelled by itself.
         </Text>
       )}
     </View>

@@ -42,7 +42,7 @@ const alnum = (n) => randomBytes(n).toString("base64").replace(/[^A-Za-z0-9]/g, 
 
 /* ------------------------------------------------- mock Razorpay + own dev server */
 
-const mock = { orders: [], payments: {}, orderPayments: {}, refunds: [], pushes: [] };
+const mock = { orders: [], payments: {}, orderPayments: {}, refunds: [], pushes: [], /** true: Razorpay can't be asked about payments. */ silent: false };
 const mockServer = http.createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -72,6 +72,7 @@ const mockServer = http.createServer(async (req, res) => {
     return p ? send(200, p) : send(400, { error: { code: "BAD_REQUEST_ERROR", description: "The id provided does not exist" } });
   }
   if (req.method === "GET" && (m = url.pathname.match(/^\/v1\/orders\/([^/]+)\/payments$/))) {
+    if (mock.silent) return send(503, { error: { code: "SERVER_ERROR", description: "unavailable" } });
     return send(200, { entity: "collection", items: mock.orderPayments[m[1]] ?? [] });
   }
   if (req.method === "POST" && (m = url.pathname.match(/^\/v1\/payments\/([^/]+)\/refund$/))) {
@@ -1601,6 +1602,84 @@ await step("app: order page, tracking and GST invoice; a cancelled order's key d
   const late = await app.raw("POST", "/orders", body, key);
   assert.equal(late.status, 409);
   assert.equal(late.json.error, "order_expired");
+});
+
+await step("app: choosing cash after an unpaid online order frees that order first, even for the last piece", async () => {
+  const buyer = phone("app-switch");
+  await buyer.signIn(mobile(67));
+  const setStock = async (stock) => {
+    await admin.expect(200, "PUT", `/api/admin/products/${HOUSE}`, { price: ctx.house.price, mrp: ctx.house.mrp, stock, status: "live" });
+    await sleep(1100);
+  };
+  const stock = async () => (await admin.expect(200, "GET", `/api/admin/products?q=${HOUSE}`)).rows.find((r) => r.slug === HOUSE).stock;
+  const code = `SWITCH${RUN}`;
+  await admin.expect(201, "POST", "/api/admin/coupons", { code, title: "Once", kind: "flat", value: 50, minOrder: 1, usageLimit: 1, perCustomer: 1, public: false });
+  const lines = [{ id: HOUSE, qty: 1, install: false }, { id: `vendor:${ctx.product.slug}`, qty: 1, install: false }];
+  const once = () => ({ "idempotency-key": requestId() });
+  const place = (paymentMethod, total, key, couponCode) =>
+    buyer.raw("POST", "/orders", { customer: { ...appWho, mobile: mobile(67) }, lines, paymentMethod, expectedTotal: total, ...(couponCode ? { couponCode } : {}) }, key);
+  const online = async (total, couponCode) => {
+    const key = once();
+    const r = await place("online", total, key, couponCode);
+    assert.equal(r.status, 201, r.text.slice(0, 300));
+    return { key, number: r.json.order.number, rp: r.json.payment.razorpayOrderId, paise: r.json.payment.amountPaise };
+  };
+  const giveUp = (key, who = buyer) => who.raw("DELETE", "/orders", undefined, key);
+  const payment = (o, status, more = {}) => ({ id: `pay_${alnum(14)}`, entity: "payment", order_id: o.rp, amount: o.paise, currency: "INR", status, method: "upi", ...more });
+  try {
+    await setStock(1);
+    const full = (await buyer.expect(200, "POST", "/cart", { lines })).cart.totals.total;
+    const total = (await buyer.expect(200, "POST", "/coupons/check", { code, lines })).coupon.total;
+    const first = await online(total, code);
+    assert.equal(await stock(), 0);
+
+    // Their own order holds the last piece and the coupon's only use: neither is "gone" for them, and both are for others.
+    assert.equal((await buyer.expect(200, "POST", "/cart", { lines })).cart.ready, false);
+    assert.equal((await buyer.expect(200, "POST", "/cart", { lines }, first.key)).cart.ready, true);
+    assert.equal((await buyer.expect(200, "POST", "/cart", { lines: [{ ...lines[0], qty: 2 }] }, first.key)).cart.lines[0].left, 1);
+    assert.equal((await buyer.expect(200, "POST", "/coupons/check", { code, lines }, first.key)).coupon.total, total);
+    const stranger = phone("app-switch-other");
+    await stranger.signIn(mobile(68));
+    assert.equal((await stranger.expect(200, "POST", "/cart", { lines }, first.key)).cart.ready, false);
+    assert.equal((await giveUp(first.key, stranger)).json.order, null, "someone else's key finds nothing");
+    assert.equal((await giveUp(first.key, phone("app-no-one"))).status, 401);
+    assert.equal(await stock(), 0, "and frees nothing");
+
+    // In doubt, nothing changes: Razorpay can't be asked, or the shopper may still approve the payment.
+    mock.silent = true;
+    assert.equal((await giveUp(first.key)).json.error, "payment_unknown");
+    mock.silent = false;
+    mock.orderPayments[first.rp] = [payment(first, "created", { created_at: Math.floor(Date.now() / 1000) - 30 })];
+    assert.equal((await giveUp(first.key)).json.error, "payment_open");
+    mock.orderPayments[first.rp] = [payment(first, "authorized")];
+    assert.equal((await giveUp(first.key)).json.error, "payment_pending");
+    assert.equal(await stock(), 0);
+
+    // Not paid: given up, however many ask at once, and the stock comes back once.
+    mock.orderPayments[first.rp] = [payment(first, "failed"), payment(first, "created", { created_at: Math.floor(Date.now() / 1000) - 1200 })];
+    const answers = await Promise.all(Array.from({ length: 4 }, () => giveUp(first.key)));
+    assert.ok(answers.every((r) => r.status === 200 && r.json.order.status === "cancelled" && !r.json.order.paid), answers.map((r) => r.text.slice(0, 120)).join(" | "));
+    assert.equal(await stock(), 1);
+    await sleep(1100);
+    const key = once();
+    const cash = await place("cod", total, key, code);
+    assert.equal(cash.status, 201, cash.text.slice(0, 300));
+    assert.equal(await stock(), 0);
+    const kept = await giveUp(key);
+    assert.equal(kept.json.order.status, "placed", "a cash order is never given up this way");
+    assert.equal(await stock(), 0);
+
+    // It was paid after all: the order stands, and the answer says so.
+    await setStock(1);
+    const second = await online(full);
+    mock.orderPayments[second.rp] = [payment(second, "captured")];
+    const paid = await Promise.all([giveUp(second.key), giveUp(second.key)]);
+    assert.ok(paid.every((r) => r.json.order.paid && r.json.order.status === "confirmed" && r.json.order.number === second.number), paid.map((r) => r.text.slice(0, 120)).join(" | "));
+    assert.equal(await stock(), 0);
+  } finally {
+    mock.silent = false;
+    await setStock(ctx.house.stock);
+  }
 });
 
 await step("app: each order event reaches the customer's phones once, and nobody else's", async () => {

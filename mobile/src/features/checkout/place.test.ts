@@ -55,21 +55,21 @@ it("no answer: keeps the cart, and pressing again sends the same key", async () 
 });
 
 it("no answer, then another cart: finds the first order instead of making a second", async () => {
-  answers({ "POST /orders": [offline()], "GET /orders": [{ order: { number: "RZP-AAAAAA", total: 500, status: "placed", paid: false } }] });
+  answers({ "POST /orders": [offline()], "DELETE /orders": [{ order: { number: "RZP-AAAAAA", total: 500, status: "placed", paid: false } }] });
   await placeOrder(body(), "c1", who);
   expect(await placeOrder(body({ expectedTotal: 900 }), "c1", who)).toMatchObject({ state: "placed", number: "RZP-AAAAAA" });
   expect(keys()).toHaveLength(1);
 });
 
 it("no answer, then another cart, and the first never arrived: a new order with a new key", async () => {
-  answers({ "POST /orders": [offline(), cod], "GET /orders": [{ order: null }] });
+  answers({ "POST /orders": [offline(), cod], "DELETE /orders": [{ order: null }] });
   await placeOrder(body(), "c1", who);
   expect((await placeOrder(body({ expectedTotal: 900 }), "c1", who)).state).toBe("placed");
   expect(new Set(keys()).size).toBe(2);
 });
 
 it("won't risk a second order while it can't ask about the first", async () => {
-  answers({ "POST /orders": [offline()], "GET /orders": [offline()] });
+  answers({ "POST /orders": [offline()], "DELETE /orders": [offline()] });
   await placeOrder(body(), "c1", who);
   expect((await placeOrder(body({ expectedTotal: 900 }), "c1", who)).state).toBe("unknown");
   expect(keys()).toHaveLength(1);
@@ -110,6 +110,34 @@ it("online: paid but unconfirmed says not to pay again", async () => {
   answers({ "POST /orders": [online], "POST /payments/verify": [refused("bad_signature")], "GET /me/orders/RZP-BBBBBB": [order("pending")] });
   expect(await placeOrder(body({ paymentMethod: "online" }), "c1", who)).toMatchObject({ state: "unpaid", sure: false });
   expect(attempt()?.number).toBe("RZP-BBBBBB");
+});
+
+const unpaidThenCash = async (list: Record<string, unknown[]>) => {
+  razorpay.mockResolvedValue({ state: "cancelled" });
+  answers({ "GET /me/orders/RZP-BBBBBB": [order("pending")], ...list });
+  await placeOrder(body({ paymentMethod: "online" }), "c1", who);
+  return placeOrder(body(), "c1", who);
+};
+const was = (status: string, paid = false) => ({ order: { number: "RZP-BBBBBB", total: 500, status, paid } });
+const calls = () => call.mock.calls.map(([p, o]) => `${o?.method ?? "GET"} ${p}`);
+
+it("switching to cash gives up the unpaid order before placing the new one", async () => {
+  expect(await unpaidThenCash({ "POST /orders": [online, cod], "DELETE /orders": [was("cancelled")] })).toMatchObject({ state: "placed", number: "RZP-AAAAAA", paid: false });
+  expect(calls().filter((c) => c.endsWith(" /orders"))).toEqual(["POST /orders", "DELETE /orders", "POST /orders"]);
+  expect(call.mock.calls.find(([, o]) => o?.method === "DELETE")![1].once).toBe(keys()[0]);
+  expect(new Set(keys()).size).toBe(2);
+});
+
+it("switching to cash when the first payment did go through shows that order, and places no other", async () => {
+  expect(await unpaidThenCash({ "POST /orders": [online], "DELETE /orders": [was("confirmed", true)] })).toMatchObject({ state: "placed", number: "RZP-BBBBBB", paid: true });
+  expect(keys()).toHaveLength(1);
+});
+
+it.each([["the server is unsure about the payment", refused("payment_open"), "refused"], ["there is no answer", offline(), "unknown"]])("switching to cash when %s: orders nothing and can be pressed again", async (_, answer, state) => {
+  expect((await unpaidThenCash({ "POST /orders": [online], "DELETE /orders": [answer] })).state).toBe(state);
+  expect(keys()).toHaveLength(1);
+  expect(attempt()).toMatchObject({ key: keys()[0], number: "RZP-BBBBBB" });
+  expect(inCart()).toBe(1);
 });
 
 it("another customer on the same phone never continues the last one's order", async () => {

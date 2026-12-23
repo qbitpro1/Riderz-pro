@@ -33,9 +33,13 @@ function done(): void {
 
 type Known = { number: string; total: number; status: string; paid: boolean };
 
-/** An earlier press with another cart or address: did it become an order after all? */
-async function earlier(a: Attempt): Promise<Known | null> {
-  const { order } = await api<{ order: Known | null }>("/orders", { once: a.key });
+/**
+ * An earlier press with another cart, address or way to pay: did it become an order after all? If it did
+ * and was never paid, the server cancels it (after asking Razorpay), so it doesn't hold the stock and the
+ * coupon this order needs. A cash order and a paid one stand.
+ */
+async function settleEarlier(a: Attempt): Promise<Known | null> {
+  const { order } = await api<{ order: Known | null }>("/orders", { method: "DELETE", once: a.key });
   return order;
 }
 
@@ -46,9 +50,8 @@ export async function placeOrder(body: OrderBody, customerId: string, shopper: {
     if (sameBody(attempt.body, body)) key = attempt.key;
     else {
       try {
-        const o = await earlier(attempt);
-        // A cash order or a paid one stands. An unpaid online one is left to run out; it was never paid.
-        if (o && o.status !== "cancelled" && (o.paid || attempt.body.paymentMethod === "cod")) {
+        const o = await settleEarlier(attempt);
+        if (o && o.status !== "cancelled") {
           done();
           return { state: "placed", number: o.number, total: o.total, paid: o.paid };
         }

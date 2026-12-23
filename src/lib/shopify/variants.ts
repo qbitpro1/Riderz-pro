@@ -74,7 +74,8 @@ export type BuyableFailure = "gone" | "coming_soon" | "sold_out";
  * indexable, and every option choice is present, known and available.
  * `wanted` maps option name -> value label, which is how Shopify names variants.
  */
-export async function checkBuyable(id: string): Promise<Buyable> {
+/** `held`: pieces of it the shopper's own unpaid order holds, which are not sold out for them. */
+export async function checkBuyable(id: string, held = 0): Promise<Buyable> {
   const no = (code: BuyableFailure, reason: string): Buyable => ({ ok: false, reason, code });
   // Marketplace items are not in Shopify; they are paid for through /api/orders (Razorpay).
   if (isVendorLineSlug(id)) return no("gone", "Marketplace items check out on this site");
@@ -84,7 +85,7 @@ export async function checkBuyable(id: string): Promise<Buyable> {
   if (!detail) return no("gone", "Unknown product");
   if (detail.price === null) return no("coming_soon", "Price on request");
   if (detail.availability === "coming-soon") return no("coming_soon", "Not available to order yet");
-  if (detail.availability === "out-of-stock") return no("sold_out", `${detail.title} is out of stock`);
+  if (detail.availability === "out-of-stock" && held === 0) return no("sold_out", `${detail.title} is out of stock`);
   if (!detail.indexable) return no("coming_soon", "Not available to order yet");
 
   const wanted = new Map<string, string>();
