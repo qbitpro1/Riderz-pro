@@ -151,7 +151,7 @@ export default function Checkout() {
           <Sum label="Total" value={total === null ? "…" : rupees(total)} strong />
           {config && (
             <Text variant="small" color="dim">
-              Dispatched within {config.delivery.dispatchHours} hours. Prices include GST.
+              Dispatched within {config.delivery.dispatchHours} hours.{config.gst ? " Prices include GST." : ""}
             </Text>
           )}
         </Card>

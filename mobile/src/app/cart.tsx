@@ -20,7 +20,8 @@ export default function Cart() {
   const me = useMe();
   const { bottom } = useSafeAreaInsets();
   const { lines, priced, last, items, error } = usePricedCart();
-  const freeOver = useConfig().data?.delivery.freeOver;
+  const config = useConfig().data;
+  const freeOver = config?.delivery.freeOver;
 
   const coupon = useCoupon(lines, priced?.ready === true);
 
@@ -53,9 +54,11 @@ export default function Cart() {
         {coupon.answer && coupon.answer.discount > 0 && <Sum label={`Coupon ${coupon.answer.code}`} value={`−${rupees(coupon.answer.discount)}`} good />}
         {t && <Sum label="Delivery" value={delivery === 0 ? "Free" : rupees(delivery)} good={delivery === 0} />}
         {t && <Sum label="Total" value={rupees(total)} strong />}
-        <Text variant="small" color="dim">
-          Prices include GST.
-        </Text>
+        {config?.gst && (
+          <Text variant="small" color="dim">
+            Prices include GST.
+          </Text>
+        )}
       </Card>
     </ScrollView>
       <View style={[styles.foot, { paddingBottom: bottom + space.md, borderTopColor: c.line }]}>

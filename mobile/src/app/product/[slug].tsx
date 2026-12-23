@@ -27,6 +27,7 @@ const asCard = (p: ProductDetail): ProductCard => ({
 });
 
 export default function Product() {
+  const gst = useConfig().data?.gst;
   const c = useColors();
   const router = useRouter();
   const { top, bottom } = useSafeAreaInsets();
@@ -105,7 +106,7 @@ export default function Product() {
             <View style={styles.price}>
               <Price price={price} mrp={mrp} size="lg" from={from} />
               <Text variant="small" color="dim">
-                GST included
+                {gst ? "GST included" : "Nothing extra at checkout beyond delivery"}
               </Text>
             </View>
           )}

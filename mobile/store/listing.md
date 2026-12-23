@@ -28,7 +28,7 @@ WHAT YOU CAN DO
 • Add to your cart in one tap; the cart is shared with riderzpro.com
 • Pay by UPI, card or netbanking through Razorpay, or in cash on delivery for orders up to ₹10,000
 • Follow your order step by step, and see your rider on the map where a Riderzpro rider delivers
-• Get your GST invoice, order again, and write reviews
+• See the bill of every order, order again, and write reviews
 • Save products for later
 
 GOOD TO KNOW
@@ -36,7 +36,7 @@ GOOD TO KNOW
 • Delivery is free for orders over ₹2,000
 • If a part we confirmed for your car doesn't fit, we collect it and refund you in full
 • Some products are marked "Coming soon". You can look at them and save them; they can't be ordered yet
-• We deliver in India. Prices are in rupees and include GST
+• We deliver in India. Prices are in rupees, with nothing extra at checkout beyond delivery
 
 YOUR PRIVACY
 No advertising and no tracking. Your location is used only when you ask the app to fill in your address. You can delete your account inside the app.
@@ -66,7 +66,7 @@ Accessories that fit your car
 
 ### Promotional text (170)
 ```
-Pick your car once and see what fits: covers and accessories, with cash on delivery, live order tracking and a GST invoice for every order.
+Pick your car once and see what fits: covers and accessories, with cash on delivery, and step-by-step order tracking.
 ```
 
 ### Keywords (100 bytes, no spaces after commas)

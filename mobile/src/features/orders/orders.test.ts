@@ -12,6 +12,9 @@ describe("progress", () => {
   });
   it("says how it ended when it ended otherwise, and survives a status it doesn't know", () => {
     expect(progress(part("returned"), order("completed")).ended).toBe("Returned");
+    // Riderzpro's own parcel is never "packed".
+    expect(progress({ ...part("shipped"), key: "house" }, order("confirmed"))).toMatchObject({ done: 3, steps: ["Placed", "Confirmed", "Shipped", "Delivered"] });
+    expect(progress({ ...part("accepted"), key: "house" }, order("confirmed")).done).toBe(2);
     expect(progress(part(null), order("cancelled")).ended).toBe("Cancelled");
     expect(progress(part("teleported"), order("placed"))).toMatchObject({ done: 1, ended: null });
   });

@@ -85,7 +85,7 @@ export default function RootLayout() {
             <Stack.Screen name="cart" options={{ title: "Cart" }} />
             <Stack.Screen name="checkout" options={{ title: "Checkout" }} />
             <Stack.Screen name="orders/[number]" options={{ title: "Order" }} />
-            <Stack.Screen name="orders/invoice" options={{ title: "Invoice" }} />
+            <Stack.Screen name="orders/invoice" options={{ title: "Bill" }} />
             <Stack.Screen name="account/settings" options={{ title: "Settings" }} />
             <Stack.Screen name="help/index" options={{ title: "Help" }} />
             <Stack.Screen name="help/message" options={{ title: "Message us" }} />

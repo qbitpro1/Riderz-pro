@@ -33,7 +33,7 @@ export default function Placed() {
           {number}
         </Text>
         <Text color="muted" center>
-          {paid ? `${amount ? `${amount} paid. ` : "Paid. "}Your GST invoice comes with the order.` : amount ? `Pay ${amount} in cash when it arrives.` : "Pay in cash when it arrives."}
+          {paid ? `${amount ? `${amount} paid. ` : "Paid. "}Its bill will be in My orders.` : amount ? `Pay ${amount} in cash when it arrives.` : "Pay in cash when it arrives."}
         </Text>
         {hours !== undefined && (
           <Text color="muted" center>

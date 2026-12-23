@@ -1,7 +1,7 @@
 import type { Order, OrderPart } from "@contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrder, useTracking } from "@/api/account";
 import { Sum } from "@/features/checkout/Sum";
@@ -107,7 +107,7 @@ export default function OrderScreen() {
         )}
       </Card>
 
-      {(o.status === "confirmed" || o.status === "completed") && <Button title="GST invoice" icon={FileText} kind="outline" full onPress={() => router.push({ pathname: "/orders/invoice", params: { number: o.number } })} />}
+      {(o.status === "confirmed" || o.status === "completed") && <Button title={o.bill === "invoice" ? "Tax invoice" : "Order receipt"} icon={FileText} kind="outline" full onPress={() => router.push({ pathname: "/orders/invoice", params: { number: o.number } })} />}
       <Button title="Order again" icon={RotateCcw} kind="outline" full busy={adding} onPress={() => void again()} />
       <Button title="Get help with this order" icon={MessageCircle} kind="ghost" full onPress={() => router.push({ pathname: "/help/message", params: { order: o.number } })} />
 
@@ -186,6 +186,7 @@ function Parcel({ part: p, order: o, live }: { part: OrderPart; order: Order; li
           {p.shippedAt ? ` · shipped ${day(p.shippedAt)}` : ""}
         </Text>
       )}
+      {p.trackingUrl && <Button title="Track parcel" icon={Package} kind="outline" onPress={() => void Linking.openURL(p.trackingUrl!).catch(() => {})} />}
 
       {p.items.map((i) => (
         <Pressable

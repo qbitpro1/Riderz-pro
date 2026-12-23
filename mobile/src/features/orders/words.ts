@@ -16,9 +16,11 @@ export const ORDER_STATUS: Record<OrderStatus, { text: string; color: keyof Colo
 
 export type Progress = { steps: string[]; /** How many are done. */ done: number; /** Said instead of the steps when it ended another way. */ ended: string | null };
 
+/** Riderzpro's own parcel is never "packed": it goes from confirmed to shipped. */
+const OWN = ["new", "accepted", "shipped", "delivered"];
 const SELLER = ["new", "accepted", "packed", "shipped", "delivered"];
 
-/** How far one parcel is. A seller's part has its own progress; Riderzpro's items follow the order. */
+/** How far one parcel is. A server older than Riderzpro's own shipping step says nothing for its items: they follow the order. */
 export function progress(part: OrderPart, order: Pick<Order, "status" | "payment">): Progress {
   if (part.status === null) {
     if (order.status === "cancelled") return { steps: [], done: 0, ended: "Cancelled" };
@@ -28,6 +30,7 @@ export function progress(part: OrderPart, order: Pick<Order, "status" | "payment
   const ended = { cancelled: "Cancelled", return_requested: "Return requested", returned: "Returned" }[part.status];
   if (ended) return { steps: [], done: 0, ended };
   // A status newer than this app counts as "received" rather than breaking the page.
+  if (part.key === "house") return { steps: ["Placed", "Confirmed", "Shipped", "Delivered"], done: Math.max(1, OWN.indexOf(part.status) + 1), ended: null };
   return { steps: ["Received", "Confirmed", "Packed", "Shipped", "Delivered"], done: Math.max(1, SELLER.indexOf(part.status) + 1), ended: null };
 }
 
