@@ -1,0 +1,68 @@
+# A cash order from an empty phone to its order page. It PLACES A REAL ORDER on the site the app talks to,
+# so it runs only when asked: ORDERS=yes, with a development build and the website on this Mac.
+appId: ${APP_ID}
+name: cash-order
+tags:
+  - places-order
+---
+- assertTrue: ${typeof ORDERS !== 'undefined' && ORDERS === 'yes'}
+- runFlow: parts/open.yaml
+- runFlow: parts/add-one.yaml
+- tapOn: "View cart: .*"
+- extendedWaitUntil:
+    visible: "Checkout · ₹.*"
+    timeout: 20000
+- tapOn: "Checkout · ₹.*"
+- runFlow: parts/password.yaml
+- extendedWaitUntil:
+    visible: "Deliver to"
+    timeout: 20000
+# A new account has no address yet.
+- extendedWaitUntil:
+    visible: "Add a delivery address|Change address"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Add a delivery address"
+    commands:
+      - tapOn: "Add a delivery address"
+      - tapOn: "Name"
+      - eraseText
+      - inputText: "Test Buyer"
+      - tapOn: "Mobile number"
+      - eraseText
+      - inputText: "9876543210"
+      - tapOn: "House, street and area"
+      - inputText: "12 Test Street"
+      - tapOn: "Pincode"
+      - inputText: "560038"
+      - tapOn: "City"
+      - inputText: "Bengaluru"
+      - pressKey: enter
+      - scrollUntilVisible:
+          element: "State: .*"
+      - tapOn: "State: .*"
+      - scrollUntilVisible:
+          element: "Karnataka"
+      - tapOn: "Karnataka"
+      - scrollUntilVisible:
+          element: "Save address"
+      - tapOn: "Save address"
+- scrollUntilVisible:
+    element: "Cash on delivery\\..*"
+- tapOn: "Cash on delivery\\..*"
+- extendedWaitUntil:
+    visible: "Place order · ₹.*"
+    timeout: 20000
+- tapOn: "Place order · ₹.*"
+- extendedWaitUntil:
+    visible: "Order placed"
+    timeout: 30000
+- assertVisible: "RZP-[A-Z0-9]{6}"
+- tapOn: "Follow this order"
+- extendedWaitUntil:
+    visible: "Delivery address"
+    timeout: 20000
+- assertVisible: "RZP-[A-Z0-9]{6}"
+- scrollUntilVisible:
+    element: "Order again"

@@ -1,0 +1,17 @@
+# Finds a cover for the chosen car and puts one in the cart.
+appId: ${APP_ID}
+---
+- runFlow: choose-car.yaml
+- tapOn: "Search products"
+- inputText: "car cover"
+- pressKey: enter
+- tapOn: "In stock"
+- extendedWaitUntil:
+    visible: "Add .* to cart"
+    timeout: 20000
+- tapOn:
+    text: "Add .* to cart"
+    index: 0
+- extendedWaitUntil:
+    visible: "View cart: 1 item, .*"
+    timeout: 10000

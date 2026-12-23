@@ -1,0 +1,11 @@
+# Whole-app tests. How to run them: ../README.md
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - browse
+    - search-with-car
+    - cart
+    - sign-in
+    - cash-order
