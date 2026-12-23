@@ -20,10 +20,12 @@ import { MIGRATIONS } from "./migrations";
 
 export type Row = Record<string, unknown>;
 
+/** `slow`: work that may take minutes (migrations, the catalogue import), not a visitor waiting for a page. */
+type Pace = { slow?: boolean };
 type Driver = {
-  query<T extends Row>(text: string, params?: unknown[]): Promise<T[]>;
+  query<T extends Row>(text: string, params?: unknown[], pace?: Pace): Promise<T[]>;
   /** Runs `fn` inside one transaction on one connection. `exec` runs a multi-statement script (migrations). */
-  transaction<T>(fn: (q: Driver["query"], exec: (script: string) => Promise<void>) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (q: Driver["query"], exec: (script: string) => Promise<void>) => Promise<T>, pace?: Pace): Promise<T>;
 };
 
 export class DatabaseNotConfigured extends Error {
@@ -45,6 +47,16 @@ export function databaseSchema(): string | null {
   return raw;
 }
 
+/**
+ * How long anything waits for the database. Without limits a database that stops answering keeps every page
+ * loading for ever, and its connections with it. The server ends a statement at STATEMENT_MS; READ_MS is ours,
+ * for when the server doesn't answer at all.
+ */
+const CONNECT_MS = 5_000;
+const STATEMENT_MS = 15_000;
+const READ_MS = 20_000;
+const SLOW_MS = 30 * 60_000;
+
 async function postgresDriver(url: string): Promise<Driver> {
   const { Pool } = await import("pg");
   const schema = databaseSchema();
@@ -52,36 +64,50 @@ async function postgresDriver(url: string): Promise<Driver> {
     connectionString: url,
     max: Number(process.env.DATABASE_POOL_MAX ?? 10),
     idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: CONNECT_MS,
+    statement_timeout: STATEMENT_MS,
+    query_timeout: READ_MS,
+    idle_in_transaction_session_timeout: 60_000,
+    keepAlive: true,
     // Hosted Postgres (Neon, Supabase…) requires TLS; local servers usually do not.
     ssl: /sslmode=require|neon\.tech|supabase\.co/.test(url) ? { rejectUnauthorized: true } : undefined,
     ...(schema ? { options: `-c search_path=${schema}` } : {}),
   });
   if (schema) await pool.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
   pool.on("error", (err) => console.error("[db] idle client error", err.message));
+  /** pg reads a time limit from the query itself; its types leave it out. */
+  const limited = (text: string, values: unknown[] | undefined, ms: number) => ({ text, values, query_timeout: ms }) as import("pg").QueryConfig;
+  const transaction: Driver["transaction"] = async (fn, pace) => {
+    const ms = pace?.slow ? SLOW_MS : READ_MS;
+    const client = await pool.connect();
+    let broken = false;
+    try {
+      await client.query("BEGIN");
+      if (pace?.slow) await client.query(`SET LOCAL statement_timeout = ${SLOW_MS}; SET LOCAL idle_in_transaction_session_timeout = ${SLOW_MS}`);
+      const out = await fn(
+        async (text, params) => (await client.query(limited(text, params as unknown[], ms))).rows,
+        async (script) => {
+          await client.query(limited(script, undefined, ms));
+        },
+      );
+      await client.query("COMMIT");
+      return out;
+    } catch (err) {
+      // A connection that can't even roll back is thrown away, so nobody else is handed it.
+      await client.query(limited("ROLLBACK", undefined, 2_000)).catch(() => {
+        broken = true;
+      });
+      throw err;
+    } finally {
+      client.release(broken);
+    }
+  };
   return {
-    async query(text, params) {
-      const res = await pool.query(text, params as unknown[]);
-      return res.rows;
+    async query(text, params, pace) {
+      if (pace?.slow) return transaction((q) => q(text, params), pace);
+      return (await pool.query(text, params as unknown[])).rows;
     },
-    async transaction(fn) {
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        const out = await fn(
-          async (text, params) => (await client.query(text, params as unknown[])).rows,
-          async (script) => {
-            await client.query(script);
-          },
-        );
-        await client.query("COMMIT");
-        return out;
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => {});
-        throw err;
-      } finally {
-        client.release();
-      }
-    },
+    transaction,
   };
 }
 
@@ -174,7 +200,7 @@ async function migrate(driver: Driver): Promise<void> {
       await exec(m.sql);
       await q("INSERT INTO schema_migrations (id) VALUES ($1)", [m.id]);
     }
-  });
+  }, { slow: true });
 }
 
 /** Kept on globalThis so dev hot reloads do not open a new pool each time. */
@@ -219,6 +245,11 @@ export function databaseAvailable(): boolean {
 /** Run one parameterised statement; returns the rows. */
 export async function sql<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
   return (await driver()).query<T>(text, params);
+}
+
+/** `sql` for one statement that may take minutes. Never for something a visitor waits for. */
+export async function sqlSlow<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
+  return (await driver()).query<T>(text, params, { slow: true });
 }
 
 /** First row or null. */

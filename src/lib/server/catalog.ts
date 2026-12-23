@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "@/lib/zod";
-import { sql, type Query } from "@/lib/db/client";
+import { sql, sqlSlow, type Query } from "@/lib/db/client";
 import { productHref } from "@/lib/store/types";
 import { BRANDS, LIVE_BRANDS, itemFits, tierFor, type BrandSlug, type CatalogItem } from "@/lib/catalog";
 import { forCar } from "@/lib/catalog/family";
@@ -110,7 +110,7 @@ export function importCatalogFromFiles(): Promise<number> {
         sort,
       }));
     if (fresh.length === 0) return 0;
-    await sql(
+    await sqlSlow(
       `INSERT INTO catalog_products (slug, item_id, brand, item, detail, price, mrp, stock, sort, vendor_id)
        SELECT slug, item_id, brand, item, detail, price, mrp, stock, sort, (SELECT id FROM vendors WHERE house)
          FROM jsonb_to_recordset($1::jsonb)

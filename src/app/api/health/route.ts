@@ -5,6 +5,9 @@ import { checkConfig } from "@/lib/server/config-check";
 
 export const dynamic = "force-dynamic";
 
+/** Long enough for a busy database, short enough for release.sh and the uptime check (5 s and more). */
+const ANSWER_MS = 3_000;
+
 const same = (a: string, b: string) => {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
@@ -20,7 +23,11 @@ export async function GET(req: Request) {
   let db = false;
   let migration: string | null = null;
   try {
-    const r = await sqlOne<{ id: string }>("SELECT id FROM schema_migrations ORDER BY id DESC LIMIT 1");
+    // A database that hangs is as good as gone: say so while the uptime check is still listening.
+    const r = await Promise.race([
+      sqlOne<{ id: string }>("SELECT id FROM schema_migrations ORDER BY id DESC LIMIT 1"),
+      new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), ANSWER_MS).unref()),
+    ]);
     db = true;
     migration = r?.id ?? null;
   } catch {
