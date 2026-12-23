@@ -1498,4 +1498,13 @@ UPDATE orders o SET receipt_at = now()
  WHERE o.status IN ('confirmed','completed') AND NOT EXISTS (SELECT 1 FROM customer_invoices c WHERE c.order_id = o.id);
 `,
   },
+  {
+    // Asked every second (catalogVersion in catalog.ts), and with every seller order: no full scans.
+    id: "038_speed_indexes",
+    sql: `
+CREATE INDEX IF NOT EXISTS catalog_products_updated ON catalog_products(updated_at);
+CREATE INDEX IF NOT EXISTS reviews_decided ON reviews(decided_at);
+CREATE INDEX IF NOT EXISTS order_items_vendor_order ON order_items(vendor_order_id);
+`,
+  },
 ];

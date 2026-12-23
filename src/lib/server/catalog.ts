@@ -67,7 +67,14 @@ const CHECK_MS = 1_000;
 // so the snapshot lives on globalThis. Other processes and server instances notice a change through
 // the version stamp (the latest product or review change), checked at most once a second.
 type Cached = { version: string; checkedAt: number; snap: Promise<CatalogSnapshot> };
-type Shared = { cached: Cached | null; importedOnce: boolean };
+type Shared = {
+  cached: Cached | null;
+  importedOnce: boolean;
+  /** The check now under way: everyone who asks meanwhile waits for this one. */
+  checking?: Promise<CatalogSnapshot> | null;
+  /** Counts the changes made in this process, so a check that began before one isn't kept. */
+  changes?: number;
+};
 const shared: Shared = ((globalThis as { __riderzproCatalog?: Shared }).__riderzproCatalog ??= { cached: null, importedOnce: false });
 
 /** Changes whenever a product row or a review decision changes. */
@@ -82,6 +89,8 @@ async function catalogVersion(): Promise<string> {
 /** Forget the snapshot (after any change to catalog_products or reviews). */
 export function invalidateCatalog() {
   shared.cached = null;
+  shared.checking = null;
+  shared.changes = (shared.changes ?? 0) + 1;
 }
 
 /* ------------------------------------------------------------- import */
@@ -309,11 +318,23 @@ export function collapseFamilies<T extends ShopItem>(items: T[], variantOf: (ite
   return out;
 }
 
-export async function catalogSnapshot(): Promise<CatalogSnapshot> {
-  const now = Date.now();
+export function catalogSnapshot(): Promise<CatalogSnapshot> {
   const c = shared.cached;
-  if (c && now - c.checkedAt < CHECK_MS) return c.snap;
+  if (c && Date.now() - c.checkedAt < CHECK_MS) return c.snap;
+  if (shared.checking) return shared.checking;
+  const checking = checkCatalog().finally(() => {
+    if (shared.checking === checking) shared.checking = null;
+  });
+  return (shared.checking = checking);
+}
+
+/** The snapshot if nothing changed since it was made, else a new one. */
+async function checkCatalog(): Promise<CatalogSnapshot> {
+  const now = Date.now();
+  const changes = shared.changes;
   const version = await catalogVersion();
+  // Changed here while we asked: what we were told may already be old.
+  if (shared.changes !== changes) return catalogSnapshot();
   if (shared.cached && shared.cached.version === version) {
     shared.cached.checkedAt = now;
     return shared.cached.snap;

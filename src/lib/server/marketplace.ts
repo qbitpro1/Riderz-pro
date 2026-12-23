@@ -262,11 +262,28 @@ function toShopItem(r: JoinedRow, coversOnly: boolean): ShopItem | null {
 
 /* ---------------------------------------------------------------- queries */
 
+const KEEP_MS = 1_000;
+// On globalThis for the same reason as the catalogue's snapshot (./catalog.ts).
+type Recent = Map<string, { at: number; items: Promise<ShopItem[]> }>;
+const recent: Recent = ((globalThis as { __riderzproVendorItems?: Recent }).__riderzproVendorItems ??= new Map());
+
 /**
  * Every live product of every approved seller, as shop items.
  * Newest approvals first (the shop's "popular" sort keeps this order after the house items).
+ * Kept for a second, like the catalogue: a change by a seller or the team shows within that time.
  */
-export async function liveVendorItems(opts: { department?: DepartmentSlug; vendorId?: string } = {}): Promise<ShopItem[]> {
+export function liveVendorItems(opts: { department?: DepartmentSlug; vendorId?: string } = {}): Promise<ShopItem[]> {
+  const key = `${opts.department ?? ""}|${opts.vendorId ?? ""}`;
+  const now = Date.now();
+  const kept = recent.get(key);
+  if (kept && now - kept.at < KEEP_MS) return kept.items;
+  for (const [k, v] of recent) if (now - v.at >= KEEP_MS) recent.delete(k);
+  const items = readVendorItems(opts);
+  recent.set(key, { at: now, items });
+  return items;
+}
+
+async function readVendorItems(opts: { department?: DepartmentSlug; vendorId?: string }): Promise<ShopItem[]> {
   return safely<ShopItem[]>([], async () => {
     const params: unknown[] = [];
     let where = `${LIVE_PRODUCT_WHERE} AND v.slug IS NOT NULL`;
