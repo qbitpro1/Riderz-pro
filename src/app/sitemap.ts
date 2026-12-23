@@ -16,8 +16,10 @@ import { catalogSnapshot } from "@/lib/server/catalog";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { marketplaceUrls } from "@/lib/server/marketplace";
 
+// Made when it is asked for: a sitemap made with the build misses products added since the last release.
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   // Approved storefronts and live seller products; empty (never an error) when there is no database.
   const market = await marketplaceUrls();
   // Products from the database; without one the sitemap still lists every other page.
@@ -31,7 +33,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     path: string,
     priority: number,
     changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] = "weekly",
-  ) => ({ url: url(path), lastModified: now, changeFrequency, priority });
+    // Only where it is known: a date that is always today tells a search engine nothing.
+    lastModified?: Date,
+  ) => ({ url: url(path), ...(lastModified ? { lastModified } : {}), changeFrequency, priority });
 
   const all = [
     entry("/", 1),
@@ -68,16 +72,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...RECOIL_CATEGORIES.map((c) => entry(`/recoil/${c.slug}`, 0.7)),
     // Every indexable product once, at its unified URL. Held-back products
     // (coming-soon, unpriced) are not indexable and stay out.
-    ...PRODUCT_DETAILS.filter((d) => d.indexable).map((d) => entry(productHref(d.slug), 0.65)),
+    ...PRODUCT_DETAILS.filter((d) => d.indexable).map((d) => entry(productHref(d.slug), 0.65, "weekly", snap?.updated.get(d.slug))),
     ...CATEGORIES.map((c) => entry(`/shop/${c.slug}`, 0.8)),
     ...LANDING_MODELS.map((m) => entry(`/accessories/${m.slug}`, 0.8)),
     ...BUILDS.map((b) => entry(`/builds/${b.slug}`, 0.6)),
-    ...market.map((m) => ({
-      url: url(m.path),
-      lastModified: m.lastModified ?? now,
-      changeFrequency: "weekly" as const,
-      priority: m.path.split("/").length > 3 ? 0.6 : 0.7,
-    })),
+    ...market.map((m) => entry(m.path, m.path.split("/").length > 3 ? 0.6 : 0.7, "weekly", m.lastModified ?? undefined)),
     entry("/faq", 0.5, "monthly"),
     entry("/track-order", 0.3, "yearly"),
     entry("/offers", 0.5, "daily"),

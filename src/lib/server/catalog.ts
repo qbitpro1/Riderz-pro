@@ -58,6 +58,8 @@ export type CatalogSnapshot = {
   liveGroups: Record<string, string[]>;
   /** Listing families (`ProductDetail.variant`): every live member, in catalogue order. */
   families: Map<string, ProductDetail[]>;
+  /** When each live product last changed (the sitemap). */
+  updated: Map<string, Date>;
 };
 
 /** How often (at most) the snapshot asks the database whether anything changed. */
@@ -252,6 +254,7 @@ async function load(): Promise<CatalogSnapshot> {
     totals: { products: items.length, brands: LIVE_BRANDS.length, categories: CATEGORIES.length, subcategories: new Set(items.map((i) => i.sub)).size },
     liveGroups: Object.fromEntries([...groups].map(([d, g]) => [d, [...g]])),
     families,
+    updated: new Map(rows.map((r) => [r.slug, new Date(r.updated_at)])),
   };
 }
 
