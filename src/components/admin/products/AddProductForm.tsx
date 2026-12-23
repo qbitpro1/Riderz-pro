@@ -19,7 +19,7 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[₹,\s]/
  * product page). After a save the family, department and photos stay filled in, so the next car of
  * the same cover is quick to add.
  */
-export function AddProductForm({ families }: { families: Family[] }) {
+export function AddProductForm({ families, apiBase = "/api/admin" }: { families: Family[]; /** The seller panel uses the same form with its own routes. */ apiBase?: string }) {
   const [sku, setSku] = useState("");
   const [title, setTitle] = useState("");
   const [department, setDepartment] = useState<DepartmentSlug>("covers-guards");
@@ -91,7 +91,7 @@ export function AddProductForm({ families }: { families: Family[] }) {
     setFields({});
     try {
       const l = listing();
-      const res = await api<{ slug: string; created: boolean }>("/api/admin/products", { method: "POST", body: { listing: l, photos: photos.map((p) => p.id) } });
+      const res = await api<{ slug: string; created: boolean }>(`${apiBase}/products`, { method: "POST", body: { listing: l, photos: photos.map((p) => p.id) } });
       setSaved({ ...res, title: l.title });
       // Ready for the next member of the same family: the car-specific fields are cleared.
       setSku("");
@@ -301,7 +301,7 @@ export function AddProductForm({ families }: { families: Family[] }) {
 
       <fieldset className="card p-5">
         <legend className="eyebrow px-1">Photos</legend>
-        <PhotoPicker kind="catalog_photo" photos={photos} onChange={setPhotos} max={MAX_PHOTOS} />
+        <PhotoPicker uploadTo={`${apiBase}/uploads`} kind="catalog_photo" photos={photos} onChange={setPhotos} max={MAX_PHOTOS} />
       </fieldset>
 
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

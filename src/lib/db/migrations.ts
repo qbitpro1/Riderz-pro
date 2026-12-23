@@ -1417,4 +1417,16 @@ CREATE TABLE app_usage (
 );
 `,
   },
+  {
+    // Riderzpro as a seller of its own (src/lib/server/house-store.ts). Its products stay in
+    // catalog_products, with their options, made-to-order and page addresses; 'vendor_id' says whose they
+    // are. 'sale' is the seller's word on one product, over the "only covers for now" rule (on-sale.ts).
+    id: "032_riderzpro_seller",
+    sql: `
+ALTER TABLE vendors ADD COLUMN house boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX vendors_one_house ON vendors (house) WHERE house;
+ALTER TABLE catalog_products ADD COLUMN vendor_id text REFERENCES vendors(id) ON DELETE SET NULL;
+ALTER TABLE catalog_products ADD COLUMN sale text NOT NULL DEFAULT 'rule' CHECK (sale IN ('rule','on','off'));
+`,
+  },
 ];

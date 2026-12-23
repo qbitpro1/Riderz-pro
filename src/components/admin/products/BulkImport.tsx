@@ -38,7 +38,7 @@ async function pool<T>(items: T[], n: number, work: (item: T) => Promise<void>) 
  * the folder of photos (as downloaded from Google Drive and unzipped). Nothing is saved until
  * "Import": first a preview shows each row as new or an update, its photos and anything wrong.
  */
-export function BulkImport() {
+export function BulkImport({ apiBase = "/api/admin" }: { apiBase?: string }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [sheetName, setSheetName] = useState("");
   const [files, setFiles] = useState<Picked[]>([]);
@@ -59,7 +59,7 @@ export function BulkImport() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const res = await api<{ rows: Row[] }>("/api/admin/products/import/parse", { form });
+      const res = await api<{ rows: Row[] }>(`${apiBase}/products/import/parse`, { form });
       setRows(res.rows);
       setSheetName(file.name);
     } catch (e) {
@@ -90,7 +90,7 @@ export function BulkImport() {
     const form = new FormData();
     form.append("kind", "catalog_photo");
     form.append("file", p.file);
-    const res = await api<{ file: { id: string } }>("/api/admin/uploads", { form });
+    const res = await api<{ file: { id: string } }>(`${apiBase}/uploads`, { form });
     // A photo shared by many rows (e.g. the colour's common photos) is uploaded once.
     uploaded.current.set(p.path, res.file.id);
     return res.file.id;
@@ -106,7 +106,7 @@ export function BulkImport() {
       try {
         const ids: string[] = [];
         for (const p of photos.get(r.line) ?? []) ids.push(await upload(p));
-        const res = await api<{ slug: string; created: boolean; photoErrors: string[] }>("/api/admin/products/import/row", {
+        const res = await api<{ slug: string; created: boolean; photoErrors: string[] }>(`${apiBase}/products/import/row`, {
           method: "POST",
           body: { listing: r.input, photos: ids, imageUrls: ids.length ? [] : r.imageUrls },
         });
@@ -172,7 +172,7 @@ export function BulkImport() {
             </button>
             {!running && finished > 0 && (
               <span className="text-accent">
-                Done: {finished} saved{failed ? `, ${failed} failed` : ""}. <Link href="/admin/products" className="underline underline-offset-4">See products</Link>
+                Done: {finished} saved{failed ? `, ${failed} failed` : ""}. <Link href={apiBase === "/api/admin" ? "/admin/products" : "/vendor/dashboard/products"} className="underline underline-offset-4">See products</Link>
               </span>
             )}
           </div>

@@ -55,6 +55,8 @@ export type PublicStore = {
   gstRegistered: boolean;
   /** ISO date the store was approved. */
   approvedAt: string | null;
+  /** Riderzpro's own store: it lists the site's own range, and nobody vetted it but itself. */
+  house: boolean;
 };
 
 export type PublicVendorProduct = {
@@ -157,6 +159,7 @@ function toPublicStore(r: {
   slug: string | null;
   approved_at: Date | null;
   onboarding: VendorOnboarding | null;
+  house?: boolean;
 }): PublicStore | null {
   if (!r.slug || !r.store_name) return null;
   const o = r.onboarding ?? {};
@@ -172,14 +175,15 @@ function toPublicStore(r: {
     departments: store?.departments ?? [],
     brands: (store?.brands ?? []).map((b) => b.name),
     sellerType: store?.sellerType ?? null,
-    pickupCity: ship?.pickup.city ?? null,
-    pickupState: ship?.pickup.state ?? null,
+    pickupCity: ship?.pickup?.city ?? null,
+    pickupState: ship?.pickup?.state ?? null,
     handlingDays: ship?.handlingDays ?? null,
     shipsTo: ship?.shipsTo ?? null,
     acceptsReturns: ship ? ship.acceptsReturns : null,
     returnWindowDays: ship?.acceptsReturns ? ship.returnWindowDays : null,
     gstRegistered: Boolean(o.tax && !o.tax.gstExempt && o.tax.gstin),
     approvedAt: iso(r.approved_at),
+    house: r.house === true,
   };
 }
 
@@ -344,9 +348,10 @@ export async function publicStore(slug: string): Promise<PublicStore | null> {
         store_name: string | null;
         slug: string | null;
         approved_at: Date | null;
-              onboarding: VendorOnboarding | null;
+        onboarding: VendorOnboarding | null;
+        house: boolean;
       }>(
-        "SELECT id, store_name, slug, approved_at, onboarding FROM vendors WHERE slug = $1 AND status = 'approved'",
+        "SELECT id, store_name, slug, approved_at, onboarding, house FROM vendors WHERE slug = $1 AND status = 'approved'",
         [slug],
       )
     )[0];

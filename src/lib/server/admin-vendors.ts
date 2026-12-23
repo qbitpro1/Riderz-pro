@@ -424,6 +424,9 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
         break;
       }
       case "suspend": {
+        if ((await q("SELECT 1 FROM vendors WHERE id = $1 AND house", [vendorId]))[0]) {
+          throw new ApiError(409, "house", "Riderzpro's own store can't be frozen. Hide its products, or change its login on the Riderzpro store page.");
+        }
         // Any open shop can be frozen; its status is kept so lifting the freeze never approves anyone.
         await move([...OPEN_SHOP_STATUSES], "status_before_suspension = status, status = 'suspended', rejection_reason = $3", [input.reason]);
         await endScreenSessions(q, vendorId);

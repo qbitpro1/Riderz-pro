@@ -14,6 +14,7 @@ export const maxDuration = 300;
 export const POST = route(async (req: Request) => {
   guardMutation(req);
   const vendor = await requireVendor(CAN_RUN_SHOP);
+  if (vendor.house) throw new ApiError(409, "house", "Riderzpro's products are imported on its own Bulk import page.");
   // A sheet goes in parts of 50 products, or 8 when rows carry photo links (chunkRows): 500 rows are at most 63 requests.
   await rateLimit(`product-import:${vendor.id}`, 240, 60 * 60);
   const body = await readJson(req, importRequestSchema, 2 * 1024 * 1024);

@@ -6,7 +6,7 @@ import { ApiFailure } from "@/lib/vendor/client";
 export type PickedPhoto = { id: string; url: string };
 
 /** Upload and order photos for a car, a build or a catalogue product. The first photo is the cover. */
-export function PhotoPicker({ kind, photos, onChange, error, max = 20 }: { kind: "car_photo" | "build_photo" | "catalog_photo"; photos: PickedPhoto[]; onChange: (p: PickedPhoto[]) => void; error?: string; max?: number }) {
+export function PhotoPicker({ kind, photos, onChange, error, max = 20, uploadTo = "/api/admin/uploads" }: { kind: "car_photo" | "build_photo" | "catalog_photo"; photos: PickedPhoto[]; onChange: (p: PickedPhoto[]) => void; error?: string; max?: number; uploadTo?: string }) {
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState<string | null>(null);
 
@@ -20,7 +20,7 @@ export function PhotoPicker({ kind, photos, onChange, error, max = 20 }: { kind:
         const form = new FormData();
         form.append("kind", kind);
         form.append("file", f);
-        const res = await fetch("/api/admin/uploads", { method: "POST", body: form, credentials: "same-origin" });
+        const res = await fetch(uploadTo, { method: "POST", body: form, credentials: "same-origin" });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new ApiFailure(res.status, data.error ?? "error", data.message ?? "Upload failed.");
         added.push({ id: data.file.id, url: data.file.url });

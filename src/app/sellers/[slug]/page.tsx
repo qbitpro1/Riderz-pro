@@ -9,6 +9,7 @@ import { policyFacts, sinceLabel } from "@/components/marketplace/storeFacts";
 import { filtersFromQuery, type CatalogQuery } from "@/lib/catalog/filters";
 import { DEPARTMENT_BY_SLUG } from "@/lib/data/taxonomy";
 import { absUrl, breadcrumbLd, ldJson, pageMeta } from "@/lib/data/seo";
+import { getCatalog } from "@/lib/server/catalog";
 import { liveVendorItems, publicStore } from "@/lib/server/marketplace";
 import { fileHref, storeHref } from "@/lib/vendor/types";
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const store = await publicStore(slug);
   if (!store) return { title: "Store not found", robots: { index: false, follow: false } };
   return pageMeta({
-    title: `${store.name}: Verified Seller on Riderzpro`,
+    title: store.house ? "Riderzpro Store: Our Own Range" : `${store.name}: Verified Seller on Riderzpro`,
     description:
       store.description.slice(0, 155) ||
       `Shop car and bike accessories from ${store.name}, a KYC-verified seller on Riderzpro.`,
@@ -41,7 +42,8 @@ export default async function StorePage({
   const store = await publicStore(slug);
   if (!store) notFound();
 
-  const items = await liveVendorItems({ vendorId: store.id });
+  const items = store.house ? await getCatalog() : await liveVendorItems({ vendorId: store.id });
+  const brands = store.house ? [...new Set(items.map((i) => i.brandName))].sort() : store.brands;
   const filters = filtersFromQuery(await searchParams);
   const since = sinceLabel(store.approvedAt);
   const facts = policyFacts(store);
@@ -100,7 +102,7 @@ export default async function StorePage({
             <div className="min-w-0">
               <p className="eyebrow mb-2 flex items-center gap-2">
                 <Icon name="shield" size={13} />
-                {since ? `Verified seller since ${since}` : "Verified seller"}
+                {store.house ? "Riderzpro's own store" : since ? `Verified seller since ${since}` : "Verified seller"}
               </p>
               <h1 className="display-2 text-balance">{store.name}</h1>
               {(store.sellerType || store.pickupCity) && (
@@ -136,11 +138,11 @@ export default async function StorePage({
                 </div>
               )}
 
-              {store.brands.length > 0 && (
+              {brands.length > 0 && (
                 <div>
                   <p className="eyebrow mb-2">Brands</p>
                   <ul className="flex flex-wrap gap-2">
-                    {store.brands.map((b) => (
+                    {brands.map((b) => (
                       <li key={b} className="chip">
                         {b}
                       </li>
@@ -153,15 +155,10 @@ export default async function StorePage({
             <aside className="card p-5" aria-label="Seller policies">
               <p className="eyebrow mb-3">Seller facts</p>
               <ul className="space-y-2.5 text-sm text-ash">
-                <li className="flex gap-2.5">
-                  <Icon name="check" size={15} className="mt-0.5 shrink-0 text-accent" />
-                  Passed Riderzpro KYC
-                </li>
-                <li className="flex gap-2.5">
-                  <Icon name="check" size={15} className="mt-0.5 shrink-0 text-accent" />
-                  {store.gstRegistered ? "GST-registered seller" : "Not GST-registered"}
-                </li>
-                {facts.map((f) => (
+                {(store.house
+                  ? ["Sold and sent by Riderzpro itself"]
+                  : ["Passed Riderzpro KYC", store.gstRegistered ? "GST-registered seller" : "Not GST-registered", ...facts]
+                ).map((f) => (
                   <li key={f} className="flex gap-2.5">
                     <Icon name="check" size={15} className="mt-0.5 shrink-0 text-accent" />
                     {f}

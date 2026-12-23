@@ -1206,6 +1206,113 @@ await step("catalogue: hidden products leave the shop and their page; restored a
   assert.equal(bad.status, 400, "price above MRP refused");
 });
 
+/* ------------------------------------------------- Riderzpro as a seller */
+
+const house = client("house-seller");
+const housePath = (slug = HOUSE) => `/api/vendor/house/products/${slug}`;
+const appProduct = async (slug) => (await fetch(`${BASE}/api/app/v1/products/${slug}`, { headers: { "x-riderzpro-app": "android/1.0.0" } })).json();
+
+await step("riderzpro store: the owner makes its login; the whole range belongs to it; its panel opens", async () => {
+  const login = { email: `house${RUN}@example.test`, mobile: mobile(7), fullName: "House Tester", businessType: "Proprietorship", password: "housepass12345" };
+  assert.equal((await admin.call("PUT", "/api/admin/house-store", { ...login, password: "short" })).status, 400);
+  assert.equal((await admin.call("PUT", "/api/admin/house-store", { ...login, email: sellerEmail })).status, 409, "another seller's email is refused");
+  const { store } = await admin.expect(200, "PUT", "/api/admin/house-store", login);
+  await house.expect(200, "POST", "/api/vendor/auth/signin", { identifier: login.email, password: login.password });
+  const { products } = await house.expect(200, "GET", "/api/vendor/house/products");
+  assert.equal(products.length, store.products, "every product is its own");
+  assert.ok(products.length > 300 && products.some((p) => p.slug === HOUSE));
+  for (const p of ["", "/products", "/products/new", "/products/import", `/products/${HOUSE}`, "/inventory", "/pricing", "/orders", "/settings", "/notifications"]) {
+    assert.equal((await house.call("GET", `/vendor/dashboard${p}`)).status, 200, `panel page ${p || "/"}`);
+  }
+  const page = (await cust.call("GET", "/sellers/riderzpro")).text;
+  assert.ok(page.includes("own store") && page.includes("Sold and sent by Riderzpro itself"));
+  assert.ok((await cust.call("GET", `/products/${HOUSE}`)).text.includes('href="/sellers/riderzpro"'));
+  assert.equal((await admin.call("GET", "/admin/riderzpro-store")).status, 200);
+});
+
+await step("riderzpro store: only Riderzpro can use it; it can't be frozen; another seller can't touch its products", async () => {
+  for (const who of [seller, cust]) {
+    const want = who === seller ? 403 : 401;
+    assert.equal((await who.call("GET", "/api/vendor/house/products")).status, want);
+    assert.equal((await who.call("PATCH", housePath(), { price: 1 })).status, want);
+    assert.equal((await who.call("POST", "/api/vendor/house/products", {})).status, want);
+    assert.equal((await who.call("POST", "/api/vendor/house/orders/x", { to: "cancelled" })).status, want);
+    assert.equal((await who.call("POST", "/api/vendor/house/uploads", undefined, { form: upload("catalog_photo", PNG, "a.png", "image/png") })).status, want);
+  }
+  const me = (await house.expect(200, "GET", "/api/vendor/me")).vendor;
+  assert.equal((await admin.call("POST", `/api/admin/vendors/${me.id}/decision`, { action: "suspend", reason: "Trying to freeze the house" })).status, 409);
+});
+
+await step("riderzpro store: price, details, photos and stock change on the website and the app at once", async () => {
+  const before = (await house.expect(200, "GET", housePath())).product;
+  const { file } = await house.expect(201, "POST", "/api/vendor/house/uploads", undefined, { form: upload("catalog_photo", PNG, "a.png", "image/png") });
+  const price = 1234;
+  try {
+    const { product } = await house.expect(200, "PATCH", housePath(), {
+      price, mrp: 2345, stock: 3, stockWas: before.stock, title: `House edit ${RUN}`, highlights: ["Changed by the seller"], photos: [file.id, ...before.photos.map((_, i) => i)],
+    });
+    assert.equal(product.photos.length, before.photos.length + 1);
+    await sleep(1100);
+    const page = (await cust.call("GET", `/products/${HOUSE}`)).text;
+    assert.ok(page.includes(`House edit ${RUN}`) && page.includes("Changed by the seller") && page.includes(file.id));
+    assert.ok(JSON.stringify(await cust.expect(200, "GET", "/search-index.json")).includes(`House edit ${RUN}`), "search too");
+    const inApp = JSON.stringify(await appProduct(HOUSE));
+    assert.ok(inApp.includes(`House edit ${RUN}`) && inApp.includes(String(price)), "the app too");
+    assert.equal((await house.call("PATCH", housePath(), { stock: 9, stockWas: 99 })).status, 409, "a stale stock count is refused");
+    assert.equal((await house.call("PATCH", housePath(), { price: 9999 })).status, 400, "price above MRP");
+    assert.equal((await house.call("PATCH", housePath(), { photos: ["fil_notarealphoto1"] })).status, 400);
+    assert.equal((await house.call("PATCH", housePath("no-such-product"), { price: 1 })).status, 404);
+  } finally {
+    await house.expect(200, "PATCH", housePath(), {
+      price: before.price, mrp: before.mrp, stock: before.stock, title: before.title, highlights: before.highlights, photos: before.photos.map((_, i) => i + 1),
+    });
+  }
+  const after = (await house.expect(200, "GET", housePath())).product;
+  assert.deepEqual([after.title, after.price, after.stock, after.photos, after.options], [before.title, before.price, before.stock, before.photos, before.options]);
+});
+
+await step("riderzpro store: “Sell now” opens a product the covers-only rule holds; “Coming soon” closes one", async () => {
+  const { products } = await house.expect(200, "GET", "/api/vendor/house/products");
+  const held = products.find((p) => p.state === "soon" && p.price && p.sale === "rule");
+  const noPrice = products.find((p) => p.state === "no_price");
+  assert.equal((await cartCheck(1, held.slug)).state, "coming_soon");
+  try {
+    assert.equal((await house.expect(200, "PATCH", housePath(held.slug), { sale: "on" })).product.state, "selling");
+    await sleep(1100);
+    const line = await cartCheck(1, held.slug);
+    assert.ok(line.state === "ok" || line.price > 0, JSON.stringify(line));
+    if (noPrice) assert.equal((await house.call("PATCH", housePath(noPrice.slug), { sale: "on" })).status, 400, "not without a price");
+    await house.expect(200, "PATCH", housePath(), { sale: "off" });
+    await sleep(1100);
+    assert.equal((await cartCheck(1)).state, "coming_soon");
+  } finally {
+    await house.expect(200, "PATCH", housePath(held.slug), { sale: "rule" });
+    await house.expect(200, "PATCH", housePath(), { sale: "rule" });
+  }
+  await sleep(1100);
+  assert.equal((await cartCheck(1)).state, "ok");
+});
+
+await step("riderzpro store: an order for its product is confirmed and delivered from the panel", async () => {
+  // The same customer on another network, so this order does not use up the per-visitor limit.
+  const elsewhere = client("customer-on-mobile-data");
+  for (const [k, v] of cust.jar) elsewhere.jar.set(k, v);
+  const r = await elsewhere.expect(201, "POST", "/api/orders", {
+    customer: { name: "Test Customer", mobile: mobile(houseSeq++), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" },
+    lines: [{ id: HOUSE, qty: 1, install: false }], paymentMethod: "cod",
+  });
+  const page = (await house.call("GET", "/vendor/dashboard/orders")).text;
+  assert.ok(page.includes(r.order.number), "it is on the orders page");
+  const all = await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`);
+  const id = all.orders[0].id;
+  await house.expect(200, "POST", `/api/vendor/house/orders/${id}`, { to: "confirmed" });
+  await house.expect(200, "POST", `/api/vendor/house/orders/${id}`, { to: "completed" });
+  const done = (await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`)).orders[0];
+  assert.deepEqual([done.status, done.paymentStatus], ["completed", "paid"]);
+  const others = (await admin.expect(200, "GET", `/api/admin/orders?q=${ctx.orderNumber}`)).orders[0];
+  assert.equal((await house.call("POST", `/api/vendor/house/orders/${others.id}`, { to: "cancelled" })).status, 404, "not another seller's order");
+});
+
 /* ---------------------------------------------------------------- reviews */
 
 await step("reviews: only delivered orders can be reviewed, once; nothing shows before approval", async () => {

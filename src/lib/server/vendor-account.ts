@@ -55,6 +55,8 @@ export type PendingBankChange = { id: string; summary: string; createdAt: string
 export type VendorSettings = {
   status: VendorSelf["status"];
   canEdit: boolean;
+  /** Riderzpro's own store: the site's shipping and returns apply, and no payouts. */
+  house: boolean;
   readOnly: {
     storeName: string | null;
     slug: string | null;
@@ -91,6 +93,7 @@ export async function getSettings(vendor: VendorSelf): Promise<VendorSettings> {
   return {
     status: vendor.status,
     canEdit: vendor.status === "approved",
+    house: vendor.house,
     readOnly: {
       storeName: vendor.storeName,
       slug: vendor.slug,

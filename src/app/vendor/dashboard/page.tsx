@@ -2,6 +2,8 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, Boxes, ClipboardList, IndianRupee, MonitorSmartphone, PackageCheck, Truck, Warehouse, type LucideIcon } from "lucide-react";
 import { offlineStoreHref, storeHref } from "@/lib/vendor/types";
 import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
+import { HouseOverview } from "@/components/vendor/house/HouseOverview";
+import { houseOverview } from "@/lib/server/house-store";
 import { vendorOverview } from "@/lib/server/vendor-catalogue";
 import { screenProducts } from "@/lib/server/store-screen";
 import { shopDaySummary } from "@/lib/server/store-summary";
@@ -15,6 +17,7 @@ const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short
 
 export default async function OverviewPage() {
   const vendor = await vendorPage(CAN_SEE_DASHBOARD, "/vendor/dashboard");
+  if (vendor.house) return <HouseOverview data={await houseOverview()} />;
   const open = isShopOpen(vendor.status);
   const offlineOnly = isOfflineOnly(vendor.status);
   const [{ kpis, recentOrders, attention }, onScreen, shopToday] = await Promise.all([
