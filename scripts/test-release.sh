@@ -53,7 +53,7 @@ tool npm <<'X'
 case "$1" in
   ci) [ ! -f BROKEN_INSTALL ] || exit 1; rm -rf node_modules; mkdir node_modules; cp package-lock.json node_modules/installed ;;
   run) [ ! -f BROKEN_BUILD ] || { echo "build error"; exit 1; }
-    rm -rf .next; mkdir -p .next/static; cp VERSION .next/BUILD; echo "script" > ".next/static/$(cat VERSION).js" ;;
+    rm -rf .next/static; mkdir -p .next/static .next/cache/webpack; cp VERSION .next/BUILD; echo "script" > ".next/static/$(cat VERSION).js" ;;
   start) shift 2; while [ $# -gt 0 ]; do [ "$1" = -p ] && PORT=$2; shift; done; export PORT; exec node server.js ;;
 esac
 X
@@ -153,8 +153,11 @@ version v2
 try "a normal release, 26 commits on" "ok *" v2
 also "the settings went along, private" '[ "$(cat "$HOME/riderzpro-next/.env")" = SECRET=1 ] && [ -n "$(find "$HOME/riderzpro-next/.env" -perm 600)" ]'
 also "a page opened before the release still gets its scripts" 'curl -sf -o /dev/null http://127.0.0.1:8088/_next/static/v1.js'
+also "resized photos are kept, in the folder both versions use" 'echo photo > "$HOME/riderzpro/.next/cache/images/one" && [ "$(cat "$HOME/riderzpro-photos/one")" = photo ]'
+also "the build cache isn't copied to the live folder" '[ ! -e "$HOME/riderzpro/.next/cache/webpack" ] && [ -d "$HOME/riderzpro-next/.next/cache/webpack" ]'
 try "nothing new" "already-live *" v2
 try "the same version again" "ok *" v2 --again
+also "and the photos are still there" '[ "$(cat "$HOME/riderzpro/.next/cache/images/one")" = photo ]'
 
 touch BROKEN_BUILD; version v3
 try "a build that fails" "build-failed (nothing changed)" v2

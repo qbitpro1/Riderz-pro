@@ -139,7 +139,9 @@ run on the real server.
    cd ~/riderzpro && pm2 delete riderzpro
    pm2 start npm --name riderzpro --kill-timeout 20000 -- start -- -H 127.0.0.1 -p 3000 && pm2 save
    ```
-5. Settings must be in `~/riderzpro/.env`: only that file is copied to the new version.
+5. The photos the app has resized are kept in `~/riderzpro-photos`, outside the builds, from the first release with
+   this script on (up to 700 MB). It starts empty: the ones in the old build are in sizes no longer used.
+6. Settings must be in `~/riderzpro/.env`: only that file is copied to the new version.
 
 **Each release**, after a database snapshot:
 
@@ -253,14 +255,31 @@ sudo nginx -t && sudo systemctl reload nginx
 Everything the server needs besides the app is in `deploy/`. Set it up once, from the checkout on the server:
 
 ```bash
-sudo mkdir -p /var/www/riderzpro-maintenance /var/www/letsencrypt
+sudo mkdir -p /var/www/riderzpro-maintenance /var/www/letsencrypt /var/cache/nginx
 sudo install -m 644 deploy/maintenance/index.html deploy/maintenance/logo.png /var/www/riderzpro-maintenance/
 sudo install -m 644 deploy/nginx/proxy.conf /etc/nginx/snippets/riderzpro-proxy.conf
 sudo install -m 644 deploy/nginx/locations.conf /etc/nginx/snippets/riderzpro-locations.conf
-sudo install -m 644 deploy/nginx/riderzpro.conf /etc/nginx/sites-available/riderzpro
+sudo install -m 644 deploy/nginx/http.conf /etc/nginx/conf.d/riderzpro-http.conf
+sudo install -m 644 deploy/nginx/riderzpro.conf /etc/nginx/sites-available/riderzpro   # on https: riderzpro-https.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+- **To update a server that is already running**, copy what is there first, install `proxy.conf`, `locations.conf`
+  and `http.conf` with the lines above (leave the site file alone), and reload only if the test passes:
+  ```bash
+  sudo cp -a /etc/nginx ~/nginx-before-$(date +%F) && sudo mkdir -p /var/cache/nginx
+  # ... the three install lines ...
+  sudo nginx -t && sudo systemctl reload nginx
+  curl -sI "https://riderzpro.com/_next/image?url=%2Fmedia%2FspeakerCone.webp&w=640&q=75" | grep -i x-photo-cache   # MISS, then HIT
+  ```
+  The three belong together: `locations.conf` uses what `http.conf` defines. If `nginx -t` complains, put the copy
+  back; nothing has changed for visitors until the reload. `http.conf` needs port 3009, on the server itself only.
+  Changes to these files are tried with `bash scripts/test-nginx.sh`, on a computer with nginx.
+- **Photos.** nginx keeps every resized photo (up to 700 MB in `/var/cache/nginx/riderzpro-photos`) and passes
+  photos it doesn't have to the app 8 a second, so many new photos at once don't slow the pages. To empty the
+  store: stop nginx, delete that folder, start nginx (never while it runs).
+- **Limits.** Sign-in, passwords and codes: 40 at once per address and one more every second, then a short "wait a
+  minute" answer. The app's own limits per number, email and address are stricter and stay.
 - **Maintenance page.** While the app is down for an update, visitors get `deploy/maintenance/index.html`
   ("We'll be back in under 15 minutes") with a 503 status, which reloads itself when the site is back; API
   calls get a short JSON answer. To change the wording, edit the file and run the `install` line again.

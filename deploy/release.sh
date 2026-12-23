@@ -17,6 +17,7 @@ set -uo pipefail
 LIVE="$HOME/riderzpro"
 NEXT="$HOME/riderzpro-next"
 KEEP="$HOME/riderzpro-before"
+PHOTOS="$HOME/riderzpro-photos" # photos in the sizes screens ask for; every version uses this one folder
 TRIES="${RELEASE_TRIES:-45}" # health checks, 2 seconds apart; the rehearsal waits less
 
 stop() { echo "RESULT $1 $(date +%T)"; exit "${2:-1}"; }
@@ -34,6 +35,21 @@ healthy() {
 }
 in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 drop_next() { pm delete riderzpro-next 2>/dev/null; }
+
+# A new build starts without the photos the old one had already resized, and every visitor would wait for
+# them again. So they live in one folder outside the builds, which never has to be copied either.
+share_photos() {
+  mkdir -p "$PHOTOS" "$1/.next/cache" && rm -rf "$1/.next/cache/images" && ln -s "$PHOTOS" "$1/.next/cache/images"
+}
+# The build without its cache: what the next build wants to reuse stays in its own folder.
+copy_build() {
+  local f
+  mkdir -p "$2/.next" || return 1
+  for f in "$1/.next"/*; do
+    [ "${f##*/}" = cache ] || cp -a "$f" "$2/.next/" || return 1
+  done
+  share_photos "$2"
+}
 
 # After the switch has begun: back to the old build, whatever had been moved by then.
 undo() {
@@ -88,6 +104,7 @@ main() {
     cp -a "$LIVE/.next/static/." "$NEXT/.next/static/" || stop "copy-failed (nothing changed)"
     find "$NEXT/.next/static" -type f -mtime +14 -delete
   fi
+  share_photos "$NEXT" || stop "copy-failed (nothing changed)"
 
   # 2. Try it for real, next to the old one.
   (cd "$NEXT" && pm start npm --name riderzpro-next --kill-timeout 20000 -- start -- -H 127.0.0.1 -p 3001)
@@ -95,7 +112,7 @@ main() {
 
   # 3. The main copy. While it restarts nginx sends everyone to 3001.
   rm -rf "${KEEP:?}"
-  if ! { mkdir -p "$KEEP/ready" && cp -a "$NEXT/.next" "$KEEP/ready/.next" && cp -a "$NEXT/node_modules" "$KEEP/ready/node_modules"; }; then
+  if ! { mkdir -p "$KEEP/ready" && copy_build "$NEXT" "$KEEP/ready" && cp -a "$NEXT/node_modules" "$KEEP/ready/node_modules"; }; then
     rm -rf "${KEEP:?}"
     drop_next
     stop "copy-failed (nothing changed)"
