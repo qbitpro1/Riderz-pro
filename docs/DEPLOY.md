@@ -115,7 +115,52 @@ else the last `x-forwarded-for` entry. On a host that is not Vercel, make sure i
 The server runs the `main` branch. Changes go into `stage` first (pull requests), are tested there,
 and `main` is moved up to `stage` when they are ready.
 
-The quick way is the script on the server, which keeps the previous build and puts it back by itself
+### Without downtime: `deploy/release.sh`
+
+It builds the new version in its own folder, tries it on port 3001, and only then moves port 3000 to it while
+nginx sends visitors to 3001. If anything fails the old version stays, or comes back by itself. It has been
+rehearsed with `bash scripts/test-release.sh` (on a computer with nginx, never on the server); it has not yet
+run on the real server.
+
+**Prepare the server once**, at a quiet hour:
+
+1. Swap of 3 GB or more: the build shares its memory with the running site. If `free -m` shows less and there is
+   no `/swapfile` yet:
+   ```bash
+   sudo fallocate -l 3G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+2. 5 GB or more free on the disk (`df -h ~`): three copies of the build and its packages exist for a while.
+3. The nginx files from `deploy/nginx` (section 7), with the line `server 127.0.0.1:3001 backup max_fails=0;`.
+   On https install `riderzpro-https.conf`, not `riderzpro.conf`. Then `sudo nginx -t && sudo systemctl reload nginx`.
+4. Give the app 20 seconds to finish what it is doing when it is stopped, instead of pm2's 1.6. This restarts the
+   site, so it shows the maintenance page for a few seconds:
+   ```bash
+   cd ~/riderzpro && pm2 delete riderzpro
+   pm2 start npm --name riderzpro --kill-timeout 20000 -- start -- -H 127.0.0.1 -p 3000 && pm2 save
+   ```
+5. Settings must be in `~/riderzpro/.env`: only that file is copied to the new version.
+
+**Each release**, after a database snapshot:
+
+```bash
+nohup bash ~/riderzpro/deploy/release.sh >> ~/deploy-main.log 2>&1 < /dev/null &
+tail -f ~/deploy-main.log     # until the RESULT line
+```
+
+| RESULT | Meaning |
+| --- | --- |
+| `ok <commit>` | The new version is live. |
+| `… (nothing changed)`, `install-failed`, `fetch-failed` and other reasons before the switch | Visitors noticed nothing. Read the lines above it. |
+| `rolled-back` | The new version failed on port 3000; the old one is back. |
+| `ROLLBACK-UNHEALTHY` | Port 3001 still serves the new version, and neither copy is healthy on 3000. Look at `pm2 logs riderzpro` at once. |
+
+After a change in `.env` that needs a build, add `--again`. Database changes are applied when the new version is
+tried, and stay applied after a rollback.
+
+### The older way
+
+The older script on the server takes the site down for a moment. It keeps the previous build and puts it back by itself
 if the new one doesn't start:
 
 ```bash
