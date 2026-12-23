@@ -208,13 +208,13 @@ try {
       const u = new URL(url);
       assert.equal(u.origin + u.pathname, "https://control.msg91.com/api/v5/otp");
       assert.equal(u.searchParams.get("template_id"), "tmpl_otp_456");
-      assert.equal(u.searchParams.get("mobile"), "919811122233");
+      assert.equal(u.searchParams.get("mobile"), "919000000001");
       assert.equal(u.searchParams.get("otp_expiry"), "10");
       assert.match(u.searchParams.get("otp"), /^\d{6}$/);
       return new Response(JSON.stringify({ type: "success", message: "3769776d3334363836383934" }), { status: 200 });
     };
 
-    await otp.sendOtp({ vendorId: null, channel: "mobile", target: "9811122233", purpose: "rider_login" });
+    await otp.sendOtp({ vendorId: null, channel: "mobile", target: "9000000001", purpose: "rider_login" });
     assert.equal(sentRequests.length, 1);
     assert.equal(sentRequests[0].init.headers.authkey, "test_auth_key_123");
   });

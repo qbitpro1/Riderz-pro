@@ -372,7 +372,7 @@ online marketplace made on 16 Oct (commit `449a110`) and keeps the Offline Store
 - **Demo store:** Indus Enterprises is in Delhi. The `/admin/vendors` demo panel can now change the demo
   seller's login email and mobile as well as its password, and accepts a short (5+ character) demo
   password; real sellers still need 10+ characters with letters and numbers. On a new database: open
-  `/admin/vendors` → Demo store → enter login email `indus@riderzpro.com`, a mobile and the demo
+  `/admin/vendors` → Demo store → enter a login email, a mobile and the demo
   password → Create. The demo password is not stored in the repository.
 - **Verified:** production build clean (533 pages), no dealer prices in any built file; `/shop`,
   department pages, `/sellers/indus-enterprises` and its product pages, sitemap and robots checked on
