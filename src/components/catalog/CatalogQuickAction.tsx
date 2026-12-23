@@ -13,16 +13,24 @@ import type { ShopItem } from "@/lib/catalog/types";
  *   firm price, nothing to choose → Add to cart
  *   a choice is needed first      → Choose options  (opens the product page)
  *   no price / coming soon / held back → View details
+ *   a seller's product with no stock   → Out of stock
  */
 export function CatalogQuickAction({ item, className }: { item: ShopItem; className?: string }) {
   const { add } = useCart();
   const cls = className ?? "btn btn-outline btn-sm btn-block min-h-10";
+
+  const open = (label: string) => (
+    <Link href={item.href} className={cls}>
+      {label}
+    </Link>
+  );
 
   /* Marketplace item: sold by an approved vendor. Added under a prefixed line slug so it never
      collides with a house product; out of stock cannot be added. */
   if (item.seller) {
     const seller = item.seller;
     const price = item.price;
+    if (item.availability === "coming-soon") return open("View details");
     if (price === null || !item.buyable) {
       return (
         <button type="button" className={cls} disabled>
@@ -30,6 +38,9 @@ export function CatalogQuickAction({ item, className }: { item: ShopItem; classN
         </button>
       );
     }
+    // One card for several cars or sizes: adding it would silently pick the first one. This holds with
+    // a car chosen too, since that car's product may still come in sizes (as in the app, toCard).
+    if (item.hasOptions) return open("Choose options");
     const line = vendorLineSlug(item.slug);
     return (
       <button
@@ -44,30 +55,11 @@ export function CatalogQuickAction({ item, className }: { item: ShopItem; classN
     );
   }
 
-  if (!item.buyable) {
-    return (
-      <Link href={item.href} className={cls}>
-        View details
-      </Link>
-    );
-  }
-
-  if (item.hasOptions) {
-    return (
-      <Link href={item.href} className={cls}>
-        Choose options
-      </Link>
-    );
-  }
+  if (!item.buyable) return open("View details");
+  if (item.hasOptions) return open("Choose options");
 
   const price = item.price;
-  if (price === null || item.availability === "coming-soon") {
-    return (
-      <Link href={item.href} className={cls}>
-        View details
-      </Link>
-    );
-  }
+  if (price === null || item.availability === "coming-soon") return open("View details");
 
   return (
     <button

@@ -116,7 +116,9 @@ export function ListingCard({
               {item.availability === "coming-soon" ? "Launching soon" : item.availability === "out-of-stock" ? "Out of stock" : "Price on request"}
             </p>
           )}
-          {item.seller && !item.buyable && <p className="text-[12px] text-cl-muted">Out of stock</p>}
+          {item.seller && !item.buyable && (
+            <p className="text-[12px] text-cl-muted">{item.availability === "coming-soon" ? "Launching soon" : "Out of stock"}</p>
+          )}
         </div>
 
         <div className="relative z-[2] hidden pt-2 md:block">
