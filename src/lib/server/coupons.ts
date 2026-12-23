@@ -1,7 +1,8 @@
 import "server-only";
 
 import { sql, sqlOne, transaction, type Query } from "@/lib/db/client";
-import type { AdminCoupon, CouponInput, CouponKind, CouponQuote, PublicCoupon } from "@/lib/coupons/types";
+import type { CouponInput } from "@/lib/coupons/schemas";
+import type { AdminCoupon, CouponKind, CouponQuote, PublicCoupon } from "@/lib/coupons/types";
 import { ApiError } from "./http";
 import { newId } from "./security";
 import { audit } from "./vendors";

@@ -5,7 +5,7 @@ import { currentCustomer } from "@/lib/server/customers";
 import { quoteCoupon } from "@/lib/server/coupons";
 import { heldByKey, requestKey } from "@/lib/server/order-once";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
-import { codeSchema } from "@/lib/coupons/types";
+import { codeSchema } from "@/lib/coupons/schemas";
 import { mobileSchema } from "@/lib/vendor/validators";
 
 export const dynamic = "force-dynamic";

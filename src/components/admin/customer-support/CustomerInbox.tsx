@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CustomerTicketItem } from "@/lib/server/admin-customers";
-import { TICKET_TOPICS } from "@/lib/account/schemas";
+import { TICKET_TOPICS } from "@/lib/account/topics";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { fmtDate, Notice, StatusBadge } from "@/components/admin/vendors/ui";
 

@@ -4,7 +4,7 @@
  */
 import type { VendorOrderStatus } from "@/lib/vendor/types";
 import type { OrderStatus } from "@/components/admin/orders/types";
-import type { TicketTopic } from "./schemas";
+import type { TicketTopic } from "./topics";
 
 export type SavedCar = { brandSlug: string; modelSlug: string; variant: string; year: number; label: string };
 

@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "@/lib/zod";
 import { sql, sqlOne, transaction } from "@/lib/db/client";
-import type { TicketTopic } from "@/lib/account/schemas";
+import type { TicketTopic } from "@/lib/account/topics";
 import { ApiError } from "./http";
 import { audit } from "./vendors";
 

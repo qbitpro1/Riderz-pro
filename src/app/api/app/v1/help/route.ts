@@ -1,7 +1,7 @@
 import { FAQ_GROUPS } from "@/lib/data/faq";
 import { LEGAL_POLICIES, SUPPORT_POLICIES } from "@/lib/data/policies";
 import { SITE } from "@/lib/data/site";
-import { TICKET_TOPICS } from "@/lib/account/schemas";
+import { TICKET_TOPICS } from "@/lib/account/topics";
 import { appCached, appRoute } from "@/lib/server/app/http";
 
 export const dynamic = "force-dynamic";

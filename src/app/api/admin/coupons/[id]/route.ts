@@ -1,7 +1,7 @@
 import { guardMutation, ok, readJson, route } from "@/lib/server/http";
 import { requireAdmin } from "@/lib/server/admin-auth";
 import { couponAction } from "@/lib/server/coupons";
-import { couponActionSchema } from "@/lib/coupons/types";
+import { couponActionSchema } from "@/lib/coupons/schemas";
 
 export const dynamic = "force-dynamic";
 

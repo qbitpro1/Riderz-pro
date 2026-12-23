@@ -4,12 +4,6 @@ import * as SliderPrimitive from "@radix-ui/react-slider";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 const Slider = React.forwardRef<
   React.ElementRef<typeof SliderPrimitive.Root>,
@@ -61,35 +55,26 @@ const Slider = React.forwardRef<
     }
   }, [showTooltip, handlePointerUp]);
 
-  const renderThumb = (value: number, index: number) => {
-    const thumb = (
-      <SliderPrimitive.Thumb
-        aria-label={thumbLabels?.[index]}
-        className={cn(
-          "block h-5 w-5 rounded-full border-2 border-primary bg-background transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-ring/40 data-[disabled]:cursor-not-allowed",
-          thumbClassName,
-        )}
-        onPointerDown={handlePointerDown}
-      />
-    );
-
-    if (!showTooltip) return thumb;
-
-    return (
-      <TooltipProvider>
-        <Tooltip open={showTooltipState}>
-          <TooltipTrigger asChild>{thumb}</TooltipTrigger>
-          <TooltipContent
-            className="px-2 py-1 text-xs"
-            sideOffset={8}
-            side={props.orientation === "vertical" ? "right" : "top"}
-          >
-            <p>{tooltipContent ? tooltipContent(value) : value}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    );
-  };
+  const renderThumb = (value: number, index: number) => (
+    <SliderPrimitive.Thumb
+      aria-label={thumbLabels?.[index]}
+      className={cn(
+        "block h-5 w-5 rounded-full border-2 border-primary bg-background transition-colors focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-ring/40 data-[disabled]:cursor-not-allowed",
+        thumbClassName,
+      )}
+      onPointerDown={handlePointerDown}
+    >
+      {/* The value over the handle while it is dragged. The handle announces its value itself. */}
+      {showTooltipState && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-popover px-2 py-1 text-xs text-popover-foreground"
+        >
+          {tooltipContent ? tooltipContent(value) : value}
+        </span>
+      )}
+    </SliderPrimitive.Thumb>
+  );
 
   return (
     <SliderPrimitive.Root

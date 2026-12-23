@@ -4,7 +4,8 @@ import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiFailure, api } from "@/lib/vendor/client";
-import { TICKET_TOPICS, ticketSchema } from "@/lib/account/schemas";
+import { TICKET_TOPICS } from "@/lib/account/topics";
+import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
 import { Notice, SelectField, TextAreaField, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
 import { useAccount } from "./AccountContext";
 
@@ -41,7 +42,12 @@ export function HelpForm({ orderNumber = "", compact = false }: { orderNumber?: 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validate(ticketSchema, v);
+    if (busy) return;
+    setBusy(true);
+    const checks = await accountChecks.get();
+    setBusy(false);
+    if (!checks) return setError(NO_CONNECTION);
+    const r = validate(checks.ticketSchema, v);
     if (!r.ok) {
       setErrors(r.fields);
       return;
@@ -64,7 +70,7 @@ export function HelpForm({ orderNumber = "", compact = false }: { orderNumber?: 
 
   const id = (k: string) => `${uid}-${k}`;
   return (
-    <form onSubmit={submit} noValidate className={`card space-y-3 ${compact ? "p-4" : "p-5 md:p-6"}`} aria-label="Send us a message">
+    <form onSubmit={submit} onFocus={accountChecks.ready} noValidate className={`card space-y-3 ${compact ? "p-4" : "p-5 md:p-6"}`} aria-label="Send us a message">
       <div>
         <p className="font-display text-lg font-extrabold uppercase tracking-tight text-chalk">Send us a message</p>
         <p className="mt-1 text-sm text-ash">We reply within one working day by phone{customer ? ", and here in your account" : ""}.</p>

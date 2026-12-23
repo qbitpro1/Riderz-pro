@@ -18,9 +18,9 @@ import {
   type CustomerTrackingJob,
   type DispatchRiderPosition,
   type LatLng,
-  type PingInput,
   type TrackingStep,
 } from "@/lib/tracking/geo";
+import type { PingInput } from "@/lib/tracking/schemas";
 import { ApiError } from "./http";
 import { geocodeAddress, roadRoute } from "./tracking-geo";
 import { smsRiderArrived, smsRiderArriving } from "./messaging";

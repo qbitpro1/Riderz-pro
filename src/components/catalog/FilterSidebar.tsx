@@ -12,9 +12,6 @@ export type LockedDimension = "brands" | "categories";
 export type ToggleKey = "brands" | "categories" | "groups" | "subs" | "tiers" | "availability" | "sizes";
 export type ToggleFn = <K extends ToggleKey>(key: K, value: CatalogFilters[K][number]) => void;
 
-/** Asks the floating AI assistant (components/layout/AssistantFab) to open. */
-export const OPEN_ASSISTANT_EVENT = "riderzpro:open-assistant";
-
 /** A long checkbox list shows this many, then "Show all". */
 const SHORT_LIST = 6;
 /** The brand list gets a search box from this many brands. */

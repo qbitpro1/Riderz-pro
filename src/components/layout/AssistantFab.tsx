@@ -6,7 +6,6 @@ import Link from "next/link";
 import { STICKY_BAR_VAR } from "./useStickyBarOffset";
 import { Icon } from "@/components/ui/Icon";
 import { AssistantChat } from "@/components/assistant/AssistantChat";
-import { OPEN_ASSISTANT_EVENT } from "@/components/catalog/FilterSidebar";
 
 /**
  * The chat button at the bottom right of every shopper page. It opens a small window with the AI
@@ -50,13 +49,6 @@ export function AssistantFab() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-
-  // "Ask AI" elsewhere on the page (the listing filters) opens this window.
-  useEffect(() => {
-    const onOpen = () => setOpen(true);
-    window.addEventListener(OPEN_ASSISTANT_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, onOpen);
-  }, []);
 
   // The full-page assistant is already on screen there.
   if (pathname === "/assistant") return null;

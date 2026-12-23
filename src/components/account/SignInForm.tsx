@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, MapPin, Package, ShieldCheck } from "lucide-react";
 import { ApiFailure, api } from "@/lib/vendor/client";
-import { codeSchema, identifierSchema, profileSchema } from "@/lib/account/schemas";
+import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
 import { maskContact } from "@/lib/account/types";
 import { Notice, TextField } from "@/components/vendor/auth/fields";
 import { useAccount } from "./AccountContext";
@@ -74,7 +74,12 @@ export function SignInForm({
   async function send(e?: FormEvent) {
     e?.preventDefault();
     const raw = step.kind === "code" ? step.identifier : identifier;
-    const parsed = identifierSchema.safeParse(raw);
+    if (busy) return;
+    setBusy(true);
+    const checks = await accountChecks.get();
+    setBusy(false);
+    if (!checks) return setError(NO_CONNECTION);
+    const parsed = checks.identifierSchema.safeParse(raw);
     if (!parsed.success) {
       setFieldError(parsed.error.issues[0]?.message);
       return;
@@ -106,8 +111,12 @@ export function SignInForm({
 
   async function verify(e: FormEvent) {
     e.preventDefault();
-    if (step.kind !== "code") return;
-    const parsed = codeSchema.safeParse(code);
+    if (step.kind !== "code" || busy) return;
+    setBusy(true);
+    const checks = await accountChecks.get();
+    setBusy(false);
+    if (!checks) return setError(NO_CONNECTION);
+    const parsed = checks.codeSchema.safeParse(code);
     if (!parsed.success) {
       setFieldError(parsed.error.issues[0]?.message);
       return;
@@ -132,7 +141,12 @@ export function SignInForm({
 
   async function saveName(e: FormEvent) {
     e.preventDefault();
-    const parsed = profileSchema.safeParse({ name });
+    if (busy) return;
+    setBusy(true);
+    const checks = await accountChecks.get();
+    setBusy(false);
+    if (!checks) return setError(NO_CONNECTION);
+    const parsed = checks.profileSchema.safeParse({ name });
     if (!parsed.success) {
       setFieldError(parsed.error.issues[0]?.message);
       return;
@@ -188,7 +202,7 @@ export function SignInForm({
           )}
 
           {step.kind === "ask" && !usePassword && (
-            <form onSubmit={send} noValidate className="space-y-4">
+            <form onSubmit={send} onFocus={accountChecks.ready} noValidate className="space-y-4">
               <DevLoginHint code />
               <div>
                 <h2 className="font-display text-xl font-extrabold tracking-tight text-chalk">Sign in or create an account</h2>

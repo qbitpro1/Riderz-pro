@@ -4,8 +4,8 @@
  */
 import { z } from "@/lib/zod";
 import { INDIAN_STATES, mobileSchema, PINCODE_RE } from "@/lib/vendor/validators";
-import { pointSchema } from "@/lib/tracking/geo";
-import { codeSchema } from "@/lib/coupons/types";
+import { pointSchema } from "@/lib/tracking/schemas";
+import { codeSchema } from "@/lib/coupons/schemas";
 
 const text = (min: number, max: number, label: string) =>
   z.string().trim().min(min, `${label} is required`).max(max, `${label} must be ${max} characters or fewer`);

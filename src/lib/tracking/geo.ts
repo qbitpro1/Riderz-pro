@@ -2,8 +2,6 @@
  * Live tracking: distances, thresholds and the shapes the tracking APIs return.
  * Client-safe (no server imports), shared by the rider app, the order page, dispatch and the API.
  */
-import { z } from "@/lib/zod";
-
 export type LatLng = { lat: number; lng: number };
 
 const R = 6_371_000; // mean Earth radius, metres
@@ -68,25 +66,6 @@ export const STALE_AFTER_S = 120;
 
 /** What the rider agrees to before their phone shares its position. */
 export const LOCATION_CONSENT_TEXT = "Riderzpro shares your location with the customer only while you are delivering their order.";
-
-/* --------------------------------------------------------------- inputs */
-
-export const latSchema = z.number().finite().min(-90).max(90);
-export const lngSchema = z.number().finite().min(-180).max(180);
-
-/** One position from the rider's phone, applied to each of their live jobs listed. */
-export const pingSchema = z.object({
-  jobIds: z.array(z.string().regex(/^job_[A-Za-z0-9_-]{10,40}$/)).min(1).max(5),
-  lat: latSchema,
-  lng: lngSchema,
-  accuracy: z.number().finite().min(0).max(MAX_ACCURACY_M, "Location is not precise enough"),
-  heading: z.number().finite().min(0).max(360).nullable().optional(),
-  speed: z.number().finite().min(0).max(100).nullable().optional(), // metres per second, as the browser gives it
-  ageMs: z.number().int().min(0).max(120_000).default(0), // how old the fix is
-});
-export type PingInput = z.infer<typeof pingSchema>;
-
-export const pointSchema = z.object({ lat: latSchema, lng: lngSchema });
 
 /* -------------------------------------------------------------- outputs */
 

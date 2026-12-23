@@ -4,11 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useLatest } from "@/lib/client/hooks";
 import Link from "next/link";
 import { api, ApiFailure } from "@/lib/vendor/client";
-import { INDIAN_STATES } from "@/lib/vendor/validators";
+import { INDIAN_STATES } from "@/lib/vendor/formats";
+import { NO_CONNECTION, orderChecks } from "@/lib/client/checks";
 import type { CartLine } from "@/lib/store/types";
 import { Icon } from "@/components/ui/Icon";
 import { useCart } from "./CartContext";
-import { customerSchema } from "./orderSchema";
 import { useAccount } from "@/components/account/AccountContext";
 import { ADDRESS_MAX, type AddressView } from "@/lib/account/types";
 import { rupees } from "@/lib/format";
@@ -306,12 +306,19 @@ export function CheckoutForm({
   // An order waiting for its payment holds its own pieces; the cart check knows (attempt.ts) and doesn't mark them.
   const blocked = unavailable > 0;
 
+  const checking = useRef(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (payBusy || blocked) return;
     setFormError(null);
 
-    const parsed = customerSchema.safeParse(values);
+    // The checks may still be on their way: a second press meanwhile does nothing.
+    if (checking.current) return;
+    checking.current = true;
+    const checks = await orderChecks.get();
+    checking.current = false;
+    if (!checks) return setFormError(NO_CONNECTION);
+    const parsed = checks.customerSchema.safeParse(values);
     if (!parsed.success) {
       const next: Record<string, string> = {};
       for (const issue of parsed.error.issues) next[String(issue.path[0])] ??= issue.message;
@@ -348,7 +355,7 @@ export function CheckoutForm({
   );
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3" aria-label="Delivery details">
+    <form onSubmit={submit} onFocus={orderChecks.ready} noValidate className="space-y-3" aria-label="Delivery details">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="eyebrow">Delivery details</p>
         {!customer && (

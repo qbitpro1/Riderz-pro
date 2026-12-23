@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
 import { requireApprovedRider } from "@/lib/server/riders";
 import { ensureDeliveryPoint, recordPing } from "@/lib/server/tracking";
-import { pingSchema } from "@/lib/tracking/geo";
+import { pingSchema } from "@/lib/tracking/schemas";
 
 export const dynamic = "force-dynamic";
 

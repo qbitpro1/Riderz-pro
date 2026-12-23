@@ -1,7 +1,7 @@
 import { appOk, appRoute, requireAppCustomer } from "@/lib/server/app/http";
 import { rateLimit, readJson } from "@/lib/server/http";
 import { reverseGeocode } from "@/lib/server/tracking-geo";
-import { latSchema, lngSchema } from "@/lib/tracking/geo";
+import { latSchema, lngSchema } from "@/lib/tracking/schemas";
 import { z } from "@/lib/zod";
 
 export const dynamic = "force-dynamic";

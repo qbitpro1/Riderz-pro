@@ -1,9 +1,11 @@
 /**
  * Customer account input checks. Shared by the account pages (instant feedback) and the
- * /api/account routes (the check that counts). Client-safe.
+ * /api/account routes (the check that counts). Client-safe, but it brings zod (90 KB) along: pages for
+ * shoppers load it when a form is used (src/lib/client/checks.ts).
  */
 import { z } from "@/lib/zod";
 import { MEDIA, type MediaKey } from "@/lib/media";
+import { TICKET_TOPICS, type TicketTopic } from "./topics";
 import { INDIAN_STATES, MOBILE_RE, PINCODE_RE, emailSchema, mobileSchema, normaliseMobile } from "@/lib/vendor/validators";
 
 const text = (min: number, max: number, label: string) =>
@@ -113,16 +115,6 @@ export const carSchema = z.object({
     })
     .nullable(),
 });
-
-export const TICKET_TOPICS = [
-  { value: "order", label: "An order I placed" },
-  { value: "product", label: "A product question" },
-  { value: "fitment", label: "Will it fit my car?" },
-  { value: "installation", label: "Installation booking" },
-  { value: "returns", label: "Returns, refunds or warranty" },
-  { value: "other", label: "Something else" },
-] as const;
-export type TicketTopic = (typeof TICKET_TOPICS)[number]["value"];
 
 export const ticketSchema = z.object({
   name: text(2, 80, "Name"),

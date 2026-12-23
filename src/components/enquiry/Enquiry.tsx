@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useHydrated } from "@/lib/client/hooks";
 import { ApiFailure, api } from "@/lib/vendor/client";
-import { ticketSchema, type TicketTopic } from "@/lib/account/schemas";
+import type { TicketTopic } from "@/lib/account/topics";
+import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
 import { Notice, TextAreaField, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
 import { useAccount } from "@/components/account/AccountContext";
 
@@ -137,13 +138,19 @@ export function EnquiryButton({
     setErrors({});
     setError(null);
     setSent(false);
+    accountChecks.ready();
     dialog.current?.showModal();
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     const body = fitBody(v.body);
-    const r = validate(ticketSchema, { name: v.name, mobile: v.mobile, email: v.email, topic, body });
+    setBusy(true);
+    const checks = await accountChecks.get();
+    setBusy(false);
+    if (!checks) return setError(NO_CONNECTION);
+    const r = validate(checks.ticketSchema, { name: v.name, mobile: v.mobile, email: v.email, topic, body });
     if (!r.ok) {
       setErrors(r.fields);
       return;

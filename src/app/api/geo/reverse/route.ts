@@ -1,7 +1,8 @@
 import { z } from "@/lib/zod";
 import { clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
 import { reverseGeocode, serviceCityFor } from "@/lib/server/tracking-geo";
-import { latSchema, lngSchema, type DetectedLocation } from "@/lib/tracking/geo";
+import type { DetectedLocation } from "@/lib/tracking/geo";
+import { latSchema, lngSchema } from "@/lib/tracking/schemas";
 
 export const dynamic = "force-dynamic";
 

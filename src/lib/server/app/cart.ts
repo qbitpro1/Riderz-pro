@@ -3,7 +3,7 @@ import "server-only";
 import type { Cart, CartLine, CouponAnswer } from "@contract";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
 import type { CatalogImage } from "@/lib/catalog/types";
-import { codeSchema } from "@/lib/coupons/types";
+import { codeSchema } from "@/lib/coupons/schemas";
 import { catalogSnapshot } from "@/lib/server/catalog";
 import { quoteCoupon } from "@/lib/server/coupons";
 import { CART_MAX_LINES, getCart, saveCart, type SavedCartLine } from "@/lib/server/customer-cart";

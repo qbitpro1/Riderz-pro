@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AccountShell } from "@/components/account/AccountShell";
 import { HelpForm } from "@/components/account/HelpForm";
 import { customerPage, listCustomerTickets } from "@/lib/server/customers";
-import { TICKET_TOPICS } from "@/lib/account/schemas";
+import { TICKET_TOPICS } from "@/lib/account/topics";
 import { fmtDay } from "@/lib/account/types";
 
 export const metadata: Metadata = { title: "Help", robots: { index: false, follow: false } };

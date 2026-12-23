@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { INDIAN_STATES } from "@/lib/vendor/validators";
-import { addressSchema, type AddressInput } from "@/lib/account/schemas";
+import { INDIAN_STATES } from "@/lib/vendor/formats";
+import type { AddressInput } from "@/lib/account/schemas";
+import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
 import type { AddressView } from "@/lib/account/types";
 import { SelectField, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
 
@@ -37,9 +38,12 @@ export function AddressForm({
   const set = (k: keyof AddressValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setV((x) => ({ ...x, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validate(addressSchema, v);
+    if (busy) return;
+    const checks = await accountChecks.get();
+    if (!checks) return setErrors({ label: NO_CONNECTION });
+    const r = validate(checks.addressSchema, v);
     if (!r.ok) {
       setErrors(r.fields);
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`[id^="${CSS.escape(uid)}"][aria-invalid="true"]`)?.focus());
@@ -51,7 +55,7 @@ export function AddressForm({
 
   const id = (k: string) => `${uid}-${k}`;
   return (
-    <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} onFocus={accountChecks.ready} noValidate className="grid gap-3 sm:grid-cols-2">
       <TextField id={id("label")} label="Label" value={v.label} onChange={set("label")} maxLength={30} placeholder="Home, Office…" error={shown.label} />
       <TextField id={id("name")} label="Full name" value={v.name} onChange={set("name")} maxLength={80} autoComplete="name" error={shown.name} />
       <TextField id={id("mobile")} label="Mobile" type="tel" inputMode="tel" value={v.mobile} onChange={set("mobile")} maxLength={16} autoComplete="tel-national" error={shown.mobile} className="sm:col-span-2" />

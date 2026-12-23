@@ -3,7 +3,8 @@ import { askWebAssistant } from "@/lib/server/assistant/web";
 import { askWebLocal } from "@/lib/server/assistant/web-local";
 import { assistantEnabled } from "@/lib/server/assistant/claude";
 import { onlinePaymentsEnabled } from "@/lib/server/payments";
-import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, assistantRequestSchema } from "@/lib/assistant/types";
+import { assistantRequestSchema } from "@/lib/assistant/request";
+import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS } from "@/lib/assistant/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

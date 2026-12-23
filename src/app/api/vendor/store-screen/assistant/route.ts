@@ -9,7 +9,8 @@ import { suggestionsFor } from "@/components/vendor/store-screen/lib";
 import type { ScreenProduct } from "@/components/vendor/store-screen/types";
 import { createOffer, liveOffer, nextBargainStep, payOptions, storeSettings } from "@/lib/server/store-sales";
 import { CONVERSATION_ID, logSalesmanTurn } from "@/lib/server/salesman-log";
-import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS, assistantRequestSchema } from "@/lib/assistant/types";
+import { assistantRequestSchema } from "@/lib/assistant/request";
+import { ASSISTANT_MAX_CHARS, ASSISTANT_MAX_TURNS } from "@/lib/assistant/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

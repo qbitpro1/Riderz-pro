@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ApiFailure, api } from "@/lib/vendor/client";
-import { passwordSignInSchema, passwordSignUpSchema } from "@/lib/account/schemas";
+import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
 import { Notice, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
 import { SITE } from "@/lib/data/site";
 
@@ -24,7 +24,12 @@ export function PasswordSignIn({ canCreate, onSignedIn }: { /** Accounts can be 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const body = create ? { name, identifier, password } : { identifier, password };
-    const checked = validate(create ? passwordSignUpSchema : passwordSignInSchema, body);
+    if (busy) return;
+    setBusy(true);
+    const checks = await accountChecks.get();
+    setBusy(false);
+    if (!checks) return setError(NO_CONNECTION);
+    const checked = validate(create ? checks.passwordSignUpSchema : checks.passwordSignInSchema, body);
     setError(null);
     if (!checked.ok) return setFields(checked.fields);
     setFields({});
@@ -43,7 +48,7 @@ export function PasswordSignIn({ canCreate, onSignedIn }: { /** Accounts can be 
     `min-h-11 flex-1 border-b-2 text-sm font-semibold ${on ? "border-accent text-chalk" : "border-tint/10 text-ash hover:text-chalk"}`;
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={submit} onFocus={accountChecks.ready} noValidate className="space-y-4">
       {canCreate ? (
         <div className="flex" role="group" aria-label="Sign in or create an account">
           <button type="button" className={tab(!create)} aria-pressed={!create} onClick={() => { setCreate(false); setFields({}); setError(null); }}>
