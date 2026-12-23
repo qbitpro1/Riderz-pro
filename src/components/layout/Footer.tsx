@@ -5,7 +5,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Icon } from "@/components/ui/Icon";
 import { SITE } from "@/lib/data/site";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
-import { DEPARTMENT_MENUS, PARTNERS_NAV, SERVICES_NAV, SHOP_BY_LINKS } from "@/lib/data/nav";
+import { DEPARTMENT_MENUS, PARTNERS_NAV, SERVICES_NAV, SHOP_BY_LINKS, hasOe, type LiveGroups } from "@/lib/data/nav";
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
@@ -31,7 +31,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   },
 ];
 
-export function Footer() {
+export function Footer({ liveGroups }: { liveGroups?: LiveGroups }) {
   return (
     <footer className="relative mt-px border-t border-tint/8 bg-carbon">
       {/* Below lg the bottom nav (64px) and any sticky action bar (--sticky-bar-h) overlay the page end. */}
@@ -40,8 +40,7 @@ export function Footer() {
           <div>
             <Logo className="h-28" of="riderzpro-logo" />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-ash">
-              Accessories we make, source and fit ourselves — checked against your car before they
-              ship.
+              Car accessories from our own range, known brands and approved sellers.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
@@ -63,7 +62,7 @@ export function Footer() {
                   {col.title}
                 </p>
                 <ul className="md:space-y-2.5">
-                  {col.links.map((l) => (
+                  {col.links.filter((l) => !l.href.endsWith("oe=1") || hasOe(liveGroups)).map((l) => (
                     <li key={l.href}>
                       <Link href={l.href} className="foot-link">
                         {l.label}

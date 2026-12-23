@@ -282,7 +282,7 @@ export default function AutoformPage() {
               your exact variant, and arrange the fitting with you.
             </p>
             <EnquiryButton id="enquire" topic="installation" message={"Hi Riderzpro, I want to book Autoform seat cover fitting. My car is: "} className="btn btn-primary btn-block mt-5">
-              Book Autoform installation
+              Ask about Autoform installation
             </EnquiryButton>
             <Link href="/garage" className="btn btn-outline btn-block mt-3">
               Installation

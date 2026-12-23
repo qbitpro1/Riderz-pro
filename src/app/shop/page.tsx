@@ -19,7 +19,7 @@ import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 export const metadata: Metadata = pageMeta({
   title: "Car Accessories Online India: Interior, Exterior, Audio, Lighting & Off-Road",
   description:
-    "Shop car accessories across eight departments and every brand we stock. Filter by brand, department, price and fitment, with installation available on marked products.",
+    "Shop car accessories across eight departments and every brand we stock. Filter by brand, department, price and fitment.",
   path: "/shop",
 });
 

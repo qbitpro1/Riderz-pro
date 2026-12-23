@@ -4,14 +4,13 @@ import { PageHero } from "@/components/layout/PageHero";
 import { BookingForm } from "@/components/garage/BookingForm";
 import { SectionHead } from "@/components/ui/Section";
 import { Icon } from "@/components/ui/Icon";
-import { GARAGE_SERVICES } from "@/lib/data/services";
 import { SITE } from "@/lib/data/site";
 import { pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Installation & Service — Riderzpro",
+  title: "Installation: Ask Us — Riderzpro",
   description:
-    "Book installation, modification, detailing, PPF, audio, performance, off-road and interior work with Riderzpro. We call you to confirm the slot and the fitment.",
+    "Installation can be added to products that offer it. For anything else, tell us what your car needs and we call you back.",
   path: "/garage",
 });
 
@@ -20,36 +19,35 @@ export default async function GaragePage() {
   return (
     <>
       <PageHero
-        eyebrow="Riderzpro Garage"
-        title="Installation & service"
-        blurb="Tell us what your car needs. We call you to confirm the slot and the fitment before any work starts."
-        media="mechanicEngine"
-        actions={[{ href: "#book", label: "Book an appointment", variant: "primary" }]}
+        eyebrow="Installation"
+        title="Need it fitted?"
+        blurb="Installation can be added to products that offer it: look for the wrench. For anything else, tell us what your car needs and we call you to say what is possible."
+        media="engineBay"
+        actions={[{ href: "#book", label: "Ask about installation", variant: "primary" }]}
       />
 
       <section className="section">
         <div className="shell grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start" id="book">
           <div>
-            <SectionHead
-              eyebrow="What we do"
-              title="What we can do"
-              blurb="If we cannot do something properly, we say so instead of learning on your car."
-            />
-            {/* An odd last service spans both columns, so the grid never ends on an empty cell. */}
-            <ul className="grid gap-px overflow-hidden border border-tint/8 bg-tint/8 sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2">
-              {GARAGE_SERVICES.map((s) => (
+            <SectionHead eyebrow="How it works" title="From product to fitted" />
+            <ol className="grid gap-px overflow-hidden border border-tint/8 bg-tint/8">
+              {[
+                { name: "Look for the wrench", text: "Products that can be fitted for you show it, with the price of installation on their page." },
+                { name: "Add it to your order", text: "Choose installation on the product page. It is a line of its own in the cart." },
+                { name: "We call you", text: "We agree the place and the time with you, and check the part against your car first." },
+              ].map((s, i) => (
                 <li key={s.name} className="bg-void p-4">
                   <p className="flex items-center gap-2 font-display text-sm font-extrabold uppercase">
-                    <Icon name="wrench" size={14} className="text-accent" />
+                    <span className="text-accent tnum">{i + 1}</span>
                     {s.name}
                   </p>
-                  <p className="mt-1.5 text-xs text-ash">{s.blurb}</p>
+                  <p className="mt-1.5 text-xs text-ash">{s.text}</p>
                 </li>
               ))}
-            </ul>
+            </ol>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Link href="/build" className="btn btn-accent btn-sm">
-                Configure a build before you come in
+              <Link href="/shop?install=1" className="btn btn-accent btn-sm">
+                Products with installation
                 <Icon name="arrow" size={14} />
               </Link>
               <p className="text-sm text-dim">{SITE.hours}</p>
@@ -60,21 +58,6 @@ export default async function GaragePage() {
         </div>
       </section>
 
-
-      <section className="section">
-        <div className="shell">
-          <SectionHead eyebrow="Talk to us" title="Book a slot" blurb="Call or message us to book a slot." />
-          <a href={SITE.phoneHref} className="btn btn-outline btn-sm">
-            <Icon name="phone" size={13} />
-            {SITE.phone}
-          </a>
-          <p className="mt-6 text-sm text-dim">{SITE.hours}</p>
-          <Link href="/build" className="btn btn-accent btn-sm mt-6">
-            Configure a build
-            <Icon name="arrow" size={14} />
-          </Link>
-        </div>
-      </section>
     </>
   );
 }

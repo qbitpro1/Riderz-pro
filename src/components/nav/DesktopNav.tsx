@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { DEPARTMENT_MENUS, MORE_SECTIONS, liveMenuGroups, type LiveGroups, type NavLink, type NavSection } from "@/lib/data/nav";
+import { DEPARTMENT_MENUS, MORE_SECTIONS, hasOe, liveMenuGroups, type LiveGroups, type NavLink, type NavSection } from "@/lib/data/nav";
 
 const OPEN_DELAY = 80;
 const CLOSE_DELAY = 160;
@@ -119,6 +119,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
                 ))}
               </ul>
               <div className="mt-1 border-t border-tint/10 pt-2">
+                {hasOe(liveGroups, d.slug) && (
                 <Link
                   href={d.oe.href}
                   prefetch={prefetch}
@@ -127,6 +128,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
                   {d.oe.label}
                   <Icon name="chevron" size={12} />
                 </Link>
+                )}
                 <Link
                   href={d.all.href}
                   prefetch={prefetch}

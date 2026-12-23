@@ -77,7 +77,7 @@ export default function PpfPage() {
         eyebrow="Paint protection film"
         title="Protect what you paid for"
         blurb="Premium paint protection film engineered to protect your car from stone chips, scratches, road debris and everyday damage — on a ₹10 lakh SUV or a ₹2 crore supercar."
-        media="wrapHeatGun"
+        media="detailingPolish"
         actions={[
           { href: "/ppf/quote", label: "Get PPF quote", variant: "primary" },
           { href: "/ppf/quote#coverage", label: "Build your package", variant: "outline" },

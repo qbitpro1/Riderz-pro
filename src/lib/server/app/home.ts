@@ -7,7 +7,7 @@ import { ADDRESS_MAX } from "@/lib/account/types";
 import { suggestionsFor } from "@/lib/catalog/car-search";
 import { itemFits, sortItems } from "@/lib/catalog/filters";
 import { couponOffer } from "@/lib/coupons/types";
-import { HOME_SLIDES } from "@/lib/data/home-slides";
+import { homeSlides } from "@/lib/data/home-slides";
 import { SITE } from "@/lib/data/site";
 import { findModelBySlug } from "@/lib/data/vehicles";
 import { codEnabled, codMaxTotal } from "@/lib/server/cod";
@@ -38,7 +38,7 @@ export async function homeSections(car: string | null): Promise<HomeSection[]> {
     banners: () => ({
       type: "banners",
       title: "",
-      banners: HOME_SLIDES.map((s) => ({
+      banners: homeSlides(items).map((s) => ({
         title: s.title,
         text: s.copy,
         button: s.cta,

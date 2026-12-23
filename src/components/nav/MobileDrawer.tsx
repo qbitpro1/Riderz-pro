@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/brand/Logo";
-import { DEPARTMENT_MENUS, MORE_SECTIONS, liveMenuGroups, type LiveGroups } from "@/lib/data/nav";
+import { DEPARTMENT_MENUS, MORE_SECTIONS, hasOe, liveMenuGroups, type LiveGroups } from "@/lib/data/nav";
 import { SITE } from "@/lib/data/site";
 import { WishlistLink } from "@/components/wishlist/WishlistLink";
 import { AccountLink } from "@/components/account/AccountLink";
@@ -120,6 +120,7 @@ export function MobileDrawer({ onClose, liveGroups }: { onClose: () => void; liv
                       </DrawerLink>
                     ))}
                   </ul>
+                  {hasOe(liveGroups, d.slug) && (
                   <Link
                     href={d.oe.href}
                     onClick={onClose}
@@ -128,6 +129,7 @@ export function MobileDrawer({ onClose, liveGroups }: { onClose: () => void; liv
                     {d.oe.label}
                     <Icon name="chevron" size={12} />
                   </Link>
+                  )}
                   <Link
                     href={d.all.href}
                     onClick={onClose}

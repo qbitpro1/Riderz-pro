@@ -449,8 +449,8 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     installTime: "6–8 hours",
     warranty: "3 years",
     delivery: "In stock",
-    image: "speakerCone",
-    gallery: ["speakerCone", "studioMonitors", "speakerEnclosure"],
+    image: "studioMonitors",
+    gallery: ["studioMonitors"],
     hasVideo: true,
     summary:
       "Woven-glass-fibre midbass, silk-dome tweeter and a real passive crossover you can bi-amp later. Tuned in our room on the same reference monitors we use for every Signature build.",
@@ -488,7 +488,7 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     installTime: "8 hours",
     warranty: "3 years",
     delivery: "3–5 days",
-    image: "speakerEnclosure",
+    image: "studioMonitors",
     summary:
       "31-band EQ per channel, time alignment to 0.01 ms and 8 × 90 W of clean power. This is the part that makes cheap speakers sound expensive and expensive speakers sound correct.",
     features: [
@@ -522,7 +522,7 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     installTime: "3 hours",
     warranty: "2 years",
     delivery: "2–4 days",
-    image: "speakerEnclosure",
+    image: "studioMonitors",
     summary:
       "Active, amplified and 90 mm tall — it disappears under the front seat and gives back the bottom two octaves your door speakers can't reach.",
     features: [
@@ -556,7 +556,7 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     installTime: "6 hours",
     warranty: "5 years — will not sag or smell",
     delivery: "2–4 days",
-    image: "speakerCone",
+    image: "studioMonitors",
     summary:
       "Butyl-and-aluminium constrained layer damper plus closed-cell foam. Drops door resonance, kills road drum and makes every speaker you own sound one class better.",
     features: [
@@ -625,7 +625,7 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     installTime: "2 hours",
     warranty: "2 years",
     delivery: "2–4 days",
-    image: "speakerCone",
+    image: "studioMonitors",
     summary:
       "Warm, non-fatiguing highs for daily driving. Surface, flush and A-pillar mounts all in the box.",
     features: [

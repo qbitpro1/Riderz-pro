@@ -395,7 +395,7 @@ export function PpfConfigurator({ films }: { films: PublishedFilm[] }) {
             Get final quote
           </EnquiryButton>
           <EnquiryButton topic="installation" message={`${message}\n\nI'd also like to book the installation.`} className={`btn btn-outline btn-block mt-3 ${nothingSelected ? "pointer-events-none opacity-40" : ""}`}>
-            Book installation
+            Ask about installation
           </EnquiryButton>
 
           <button

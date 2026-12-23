@@ -1,16 +1,17 @@
+import type { ShopItem } from "@/lib/catalog/types";
 import type { MediaKey } from "@/lib/media";
 import { departmentHref, groupHref, type DepartmentSlug } from "./taxonomy";
 
-/** The big slides at the top of the website's home page and the buyer app's home screen. */
+/** The big slides at the top of the website's home page and the buyer app's home screen (homeSlides). */
 
 type Slide = { eyebrow: string; title: string; copy: string; cta: string; department: DepartmentSlug; group?: string; image: MediaKey };
 
 const SLIDES: Slide[] = [
-  // Car and bike covers are what is on sale today (src/lib/catalog/on-sale.ts), so they lead.
+  // Covers lead: they are what sellers may always sell (src/lib/catalog/on-sale.ts).
   {
-    eyebrow: "Car & Bike Covers",
+    eyebrow: "Car Covers",
     title: "A cover made for your car",
-    copy: "All-weather body covers made for your car model, and bike covers. In stock, delivered across India.",
+    copy: "All-weather body covers for your car model, delivered across India.",
     cta: "Shop covers",
     department: "covers-guards",
     group: "exterior",
@@ -19,7 +20,7 @@ const SLIDES: Slide[] = [
   {
     eyebrow: "Interior",
     title: "Seat covers, cut to your car",
-    copy: "Covers, mats and comfort pieces made for your exact model.",
+    copy: "Seat covers, mats and comfort pieces, listed by car model.",
     cta: "Shop seat covers",
     department: "interior",
     group: "seat-covers",
@@ -28,15 +29,15 @@ const SLIDES: Slide[] = [
   {
     eyebrow: "Multimedia",
     title: "Sound that fills the cabin",
-    copy: "Speakers, subwoofers, amplifiers and head units, installed properly.",
+    copy: "Speakers, subwoofers, amplifiers and head units.",
     cta: "Shop multimedia",
     department: "multimedia",
-    image: "speakerCone",
+    image: "studioMonitors",
   },
   {
     eyebrow: "Lighting Solutions",
     title: "See further. Be seen.",
-    copy: "Projectors, LED bulbs, DRLs and fog lamps, wired with relays and fuses.",
+    copy: "Projectors, LED bulbs, DRLs and fog lamps.",
     cta: "Shop lighting",
     department: "lighting",
     image: "tailLightBokeh",
@@ -51,4 +52,14 @@ const SLIDES: Slide[] = [
   },
 ];
 
-export const HOME_SLIDES = SLIDES.map((s) => ({ ...s, href: s.group ? groupHref(s.department, s.group) : departmentHref(s.department) }));
+const BIKE_COVER = /\b(bike|scooter|motorcycle|two[\s-]?wheeler)s?\b.*\bcovers?\b/i;
+
+/** The slides, true to what is in the shop: bike covers are named only while one can be bought. */
+export function homeSlides(items: Pick<ShopItem, "title" | "sub" | "buyable">[]) {
+  const bikes = items.some((i) => i.buyable && BIKE_COVER.test(`${i.title} ${i.sub}`));
+  return SLIDES.map((s, n) => ({
+    ...s,
+    ...(n === 0 && bikes ? { eyebrow: "Car & Bike Covers", copy: "All-weather body covers for your car model, and bike covers, delivered across India." } : {}),
+    href: s.group ? groupHref(s.department, s.group) : departmentHref(s.department),
+  }));
+}

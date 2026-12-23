@@ -18,7 +18,7 @@ export function BookingForm({ defaultService }: { defaultService?: string }) {
   const ready = name.trim() && phone.trim().length >= 10 && car.trim();
 
   const message = [
-    "Hi Riderzpro, I'd like to book an appointment.",
+    "Hi Riderzpro, I'd like to ask about installation.",
     `Name: ${name}`,
     `Phone: ${phone}`,
     `Car: ${car}`,
@@ -39,9 +39,9 @@ export function BookingForm({ defaultService }: { defaultService?: string }) {
       }}
     >
       <p className="eyebrow mb-1">Installation</p>
-      <h3 className="display-3">BOOK AN APPOINTMENT</h3>
+      <h3 className="display-3">ASK ABOUT INSTALLATION</h3>
       <p className="mt-2 text-sm text-ash">
-        Tell us what the car needs. We call you to confirm a slot within one working day.
+        Tell us what the car needs. We call you back within one working day.
       </p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -69,7 +69,7 @@ export function BookingForm({ defaultService }: { defaultService?: string }) {
             onChange={(e) => setCar(e.target.value)}
           />
         </Field>
-        <Field label="Service required" id="bk-service">
+        <Field label="What it is about" id="bk-service">
           <select id="bk-service" className="field" value={service} onChange={(e) => setService(e.target.value)}>
             {APPOINTMENT_SERVICES.map((s) => (
               <option key={s}>{s}</option>
@@ -105,7 +105,7 @@ export function BookingForm({ defaultService }: { defaultService?: string }) {
         aria-busy={enquiry.sending}
       >
         <Icon name="check" size={16} />
-        {enquiry.sending ? "Sending…" : "Request this slot"}
+        {enquiry.sending ? "Sending…" : "Send"}
       </button>
       <EnquiryStatus status={enquiry.status} error={enquiry.error} />
     </form>

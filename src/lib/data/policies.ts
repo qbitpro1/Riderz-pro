@@ -1,4 +1,5 @@
 import { SITE } from "@/lib/data/site";
+import { cashLimit, paysCash, paysOnline } from "@/lib/payments/ways";
 import { gstRegistered, invoiceSupplier } from "@/lib/invoice/supplier";
 import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 
@@ -24,6 +25,10 @@ const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 /** Nothing here speaks of GST until Riderzpro is registered for it (supplier.ts). */
 const GST = gstRegistered();
 const PRICES = GST ? "Prices shown online include GST unless stated otherwise." : "The price shown is the price you pay, with nothing extra at checkout except delivery, and installation if you choose it.";
+
+/** The pages explain only the ways to pay the checkout offers today. */
+const ONLINE = paysOnline();
+const CASH = paysCash();
 
 const env = (k: string) => (process.env[k] ?? "").trim();
 
@@ -108,7 +113,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "tracking",
         heading: "Order tracking",
         body: [
-          "When your payment goes through we confirm the order by SMS, and by email if you gave us one. Signed in, you can follow each order on the My orders page, including each seller's progress and the courier tracking number.",
+          "Signed in, you can follow each order on the My orders page, including each seller's progress and the courier and tracking number where there is one.",
           "If a consignment stalls for more than 48 hours, we chase the carrier ourselves rather than asking you to.",
           "Not sure where your order is? Use the Track your order page and we will get back to you.",
         ],
@@ -219,16 +224,16 @@ export const SUPPORT_POLICIES: Policy[] = [
   },
   {
     slug: "installation",
-    title: "INSTALLATION & BOOKINGS",
+    title: "INSTALLATION",
     eyebrow: "Customer support",
     intro:
-      "You can have what you buy fitted where installation is offered. Workmanship is warranted by the team that did the work.",
+      "Installation can be added to products that offer it. Workmanship is warranted by the team that did the work.",
     sections: [
       {
         id: "booking",
-        heading: "Booking a fitting",
+        heading: "Adding installation",
         body: [
-          "Add installation to a product where it is offered, or book a slot on the Installation page. We call you to confirm the slot.",
+          "Where a product offers installation, choose it on the product page: its price is shown there and on your order. We call you to agree the place and the time. For anything else, ask on the Installation page and we tell you what is possible.",
           "Autoform seat covers are made to order for your car: we take the order, confirm the pattern for your exact variant, and arrange the fitting with you.",
         ],
       },
@@ -263,9 +268,18 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "how-to-pay",
         heading: "How to pay",
         body: [
-          "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through, and its bill is in My orders.",
-          "If an online payment isn't completed within 30 minutes, the order is cancelled and nothing is charged. If money left your account anyway, it is refunded.",
-          "Cash on delivery: on orders up to ₹10,000 you can choose to pay in cash or by UPI when the order arrives. We may call to confirm a cash on delivery order before it ships. A refund on a cash on delivery order is paid to your bank account or UPI.",
+          ...(ONLINE
+            ? [
+                "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through, and its bill is in My orders.",
+                "If an online payment isn't completed within 30 minutes, the order is cancelled and nothing is charged. If money left your account anyway, it is refunded.",
+              ]
+            : []),
+          ...(CASH
+            ? [
+                `Cash on delivery: signed in, on orders up to ${cashLimit()}, you can choose to pay in cash or by UPI when the order arrives. We may call to confirm a cash on delivery order before it ships. A refund on a cash on delivery order is paid to your bank account or UPI.`,
+              ]
+            : []),
+          ...(ONLINE || CASH ? [] : ["Ordering on the website is paused. Send us a message and we will help you."]),
         ],
       },
       {
@@ -418,7 +432,7 @@ export const LEGAL_POLICIES: Policy[] = [
         id: "orders-and-prices",
         heading: "Orders, prices and estimates",
         body: [
-          `${PRICES} Orders are paid online at checkout through Razorpay and confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check.`,
+          `${PRICES} ${ONLINE ? "Orders paid online at checkout go through Razorpay and are confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. " : ""}${CASH ? "Cash on delivery orders are confirmed by us before they ship. " : ""}Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check.`,
           "We honour a written quote for 15 days. Where a part price moves because of an import duty or exchange rate change, we tell you before proceeding and you may cancel free of charge.",
         ],
       },

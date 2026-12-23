@@ -229,11 +229,11 @@ export function CartView() {
           <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={setPlaced} onPriceChanged={availability.refresh} />
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-dim">
-          Pay securely online by UPI, card, netbanking or wallet, or choose cash on delivery where it is offered. See the{" "}
+          How payment and refunds work:{" "}
           <Link href="/support/payments" className="underline hover:text-accent">
             payments page
-          </Link>{" "}
-          for how payment works today.
+          </Link>
+          .
         </p>
 
         <div className="mt-5 flex justify-between border-t border-tint/8 pt-4">

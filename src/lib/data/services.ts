@@ -162,7 +162,7 @@ export const DETAIL_SERVICES: DetailService[] = [
       "Front-end-only and high-impact-zone options available",
       "Ceramic top coat over the film included",
     ],
-    image: "wrapHeatGun",
+    image: "detailingPolish",
     category: "protection",
   },
   {
@@ -526,18 +526,6 @@ export const PERFORMANCE_DISCLAIMER =
   "Performance modifications must comply with the Central Motor Vehicles Rules and your state RTO's requirements. Riderzpro retains all emissions equipment, keeps sound output within CMVR limits, archives your original ECU map, and will advise where an endorsement or re-certification is required before we begin work. We do not remove catalytic converters, DPFs or any emissions hardware.";
 
 /* --------------------------------------------------------------- garage */
-
-export const GARAGE_SERVICES = [
-  { name: "Accessory installation", blurb: "Anything bought from us, fitted the same day." },
-  { name: "Modification builds", blurb: "Bumpers, kits, lighting, wide-arch conversions." },
-  { name: "Detailing", blurb: "Correction, coating and interior restoration bays." },
-  { name: "PPF", blurb: "Dust-controlled room with plotter-cut patterns." },
-  { name: "Audio", blurb: "Dedicated bay with an RTA rig and a tuning room." },
-  { name: "Performance", blurb: "Dyno, remapping, exhaust fabrication, braking." },
-  { name: "Off-road builds", blurb: "Two-post and four-post lifts, welding bay." },
-  { name: "Interior customisation", blurb: "In-house trim shop and upholstery." },
-  { name: "Electrical work", blurb: "Harnesses, relays, dual battery, diagnostics." },
-];
 
 export const APPOINTMENT_SERVICES = [
   "Accessory installation",

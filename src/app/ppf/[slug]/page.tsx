@@ -51,7 +51,7 @@ export default async function PpfLandingPage({ params }: { params: Promise<{ slu
       ? OFFROAD_MEDIA
       : landing.kind === "city"
         ? "washBay"
-        : "wrapHeatGun";
+        : "detailingPolish";
 
   const guideLinks = GUIDE.filter((a) =>
     landing.vehicle?.body === "SUV" || landing.vehicle?.body === "Off-Roader"

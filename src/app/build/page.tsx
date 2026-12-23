@@ -74,7 +74,7 @@ export default async function BuildPage() {
               { n: "01", t: "Configure & send", b: "You build the sheet here and send it over. We check fitment against your exact variant." },
               { n: "02", t: "Firm quote & schedule", b: "A fixed written quote with a dated schedule. 40% to book parts, balance on delivery." },
               { n: "03", t: "Build with updates", b: "Photo updates at every milestone. You approve anything that changes." },
-              { n: "04", t: "Handover & warranty", b: "Road test, walkthrough, all invoices, original parts back, 12-month workmanship warranty." },
+              { n: "04", t: "Handover & warranty", b: "Road test, walkthrough, all invoices, original parts back. The warranty on the work is confirmed to you in writing." },
             ].map((s) => (
               <li key={s.n} className="bg-void p-5">
                 <p className="font-display text-2xl font-extrabold text-accent/40 tnum">{s.n}</p>
@@ -110,7 +110,7 @@ export default async function BuildPage() {
               ))}
             </ul>
             <Link href="/garage" className="btn btn-outline btn-sm mt-6">
-              Book a consultation
+              Ask about a build
             </Link>
           </div>
         </section>

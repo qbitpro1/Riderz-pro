@@ -11,34 +11,35 @@ import { EnquiryButton } from "@/components/enquiry/Enquiry";
 export const metadata: Metadata = pageMeta({
   title: "Why Riderzpro",
   description:
-    "What Riderzpro does differently: one team for the whole car, published prices, documented builds, legal compliance, and a badge that means something.",
+    "How Riderzpro works: prices you can see, parts listed by car, approved sellers and a refund if a part we confirmed doesn't fit.",
   path: "/why-riderzpro",
 });
 
+/** Only what the site itself does and the policies promise. */
 const PRINCIPLES = [
   {
-    title: "One team, the whole car",
-    body: "Accessories, audio, PPF, off-road, interiors and installation from one team. One team to talk to for all of it.",
-  },
-  {
     title: "Prices you can see",
-    body: "Every service, package and conversion carries a published starting price. If we can't publish a price for something, we tell you why before you ask.",
+    body: "Every product that can be ordered shows its price, and delivery is shown before you order. Nothing is added afterwards.",
   },
   {
-    title: "Documented work",
-    body: "Every build leaves with an itemised invoice, the original parts boxed, and photos of each stage. It is also what makes the car easy to sell later.",
+    title: "Shop by your car",
+    body: "Save your car once and the shop shows what is listed for it. Not sure about a part? Ask us before you order.",
   },
   {
-    title: "Reversible by default",
-    body: "We archive ECU maps, keep original suspension and bumpers, and avoid cutting anything structural. A modification you cannot undo is a decision you cannot revisit.",
+    title: "Refund if it doesn't fit",
+    body: "If a part we confirmed for your car doesn't fit, we collect it at our cost and refund you in full.",
   },
   {
-    title: "Legal, and honest about it",
-    body: "We work within the Central Motor Vehicles Rules, keep emissions hardware intact, and tell you in writing when something needs RTO endorsement. We turn down work we cannot make road-legal.",
+    title: "Approved sellers only",
+    body: "Products of other sellers come from businesses we check and approve before they can list.",
   },
   {
-    title: "We own these cars too",
-    body: "The people speccing your build daily-drive modified Thars, Polos and Fortuners. That is why we will talk you out of the expensive thing you don't need.",
+    title: "A bill with every order",
+    body: "It is in My orders once your order is confirmed, ready to print or save.",
+  },
+  {
+    title: "Within the law",
+    body: "We work within the Central Motor Vehicles Rules and turn down work that cannot be made road-legal.",
   },
 ];
 
@@ -48,8 +49,8 @@ export default async function WhyPage() {
     <>
       <PageHero
         eyebrow="Why Riderzpro"
-        title="If it has wheels, we can help"
-        blurb="Buy it, sell it, modify it, protect it, upgrade it or build it. One brand, one standard, one number to call when something isn't right."
+        title="What you can count on"
+        blurb="Accessories from our own range, known brands and approved sellers, and one number to call when something isn't right."
         media="garageHeadlights"
         size="sm"
       >
@@ -65,7 +66,7 @@ export default async function WhyPage() {
 
       <section className="section">
         <div className="shell">
-          <SectionHead eyebrow="How we work" title="Six things we don't bend on" />
+          <SectionHead eyebrow="How we work" title="Six things to know" />
           <ul className="grid gap-px overflow-hidden border border-tint/8 bg-tint/8 md:grid-cols-2 lg:grid-cols-3">
             {PRINCIPLES.map((p, i) => (
               <li key={p.title} className="bg-void p-6">
@@ -100,7 +101,7 @@ export default async function WhyPage() {
             <div>
               <p className="font-display text-lg font-extrabold uppercase">Start somewhere</p>
               <p className="mt-1 text-sm text-ash">
-                A ₹899 steering cover or a ₹6 lakh overland build — both get the same care.
+                Find a part for your car, or ask us which one fits.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">

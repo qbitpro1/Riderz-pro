@@ -270,7 +270,7 @@ sudo nginx -t && sudo systemctl reload nginx
   sudo cp -a /etc/nginx ~/nginx-before-$(date +%F) && sudo mkdir -p /var/cache/nginx
   # ... the three install lines ...
   sudo nginx -t && sudo systemctl reload nginx
-  curl -sI "https://riderzpro.com/_next/image?url=%2Fmedia%2FspeakerCone.webp&w=640&q=75" | grep -i x-photo-cache   # MISS, then HIT
+  curl -sI "https://riderzpro.com/_next/image?url=%2Fmedia%2FstudioMonitors.webp&w=640&q=75" | grep -i x-photo-cache   # MISS, then HIT
   ```
   The three belong together: `locations.conf` uses what `http.conf` defines. If `nginx -t` complains, put the copy
   back; nothing has changed for visitors until the reload. `http.conf` needs port 3009, on the server itself only.

@@ -11,7 +11,7 @@ import { businessDetails } from "@/lib/data/policies";
 export const metadata: Metadata = pageMeta({
   title: "Contact Riderzpro",
   description:
-    "Talk to Riderzpro by message, phone or email about accessories, fitment, orders, audio, PPF, off-road work and installation bookings.",
+    "Talk to Riderzpro by message, phone or email about accessories, fitment, orders, audio, PPF, off-road work and installation.",
   path: "/contact",
 });
 

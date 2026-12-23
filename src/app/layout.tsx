@@ -12,7 +12,7 @@ import { SiteChrome } from "@/components/layout/SiteChrome";
 import { SiteTranslate } from "@/components/i18n/SiteTranslate";
 import { CartProvider } from "@/components/cart/CartContext";
 import { AccountProvider } from "@/components/account/AccountContext";
-import { liveGroups } from "@/lib/server/catalog";
+import { menuGroups } from "@/lib/server/listing";
 import { GstProvider } from "@/components/tax/GstContext";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import { SITE } from "@/lib/data/site";
@@ -135,7 +135,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The menus hide empty shelves; without the database they show every shelf rather than fail.
-  const groups = await liveGroups().catch(() => undefined);
+  const groups = await menuGroups().catch(() => undefined);
   return (
     // `data-theme` is corrected before paint by THEME_SCRIPT, hence suppressHydrationWarning.
     <html lang="en-IN" data-theme="light" className={`${archivo.variable} ${inter.variable} ${archivoRupee.variable} ${interRupee.variable}`} suppressHydrationWarning>
@@ -167,7 +167,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </SiteChrome>
           <main id="main">{children}</main>
           <SiteChrome part="footer">
-            <Footer />
+            <Footer liveGroups={groups} />
             <BottomNav />
             <AssistantFab />
           </SiteChrome>

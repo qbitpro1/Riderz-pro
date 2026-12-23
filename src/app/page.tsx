@@ -13,7 +13,7 @@ import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { ReviewCard } from "@/components/community/Cards";
 import { sortItems } from "@/lib/catalog";
 import { getCatalog } from "@/lib/server/catalog";
-import { HOME_SLIDES } from "@/lib/data/home-slides";
+import { homeSlides } from "@/lib/data/home-slides";
 import { COLLECTIONS } from "@/lib/data/collections";
 import {
   DEPARTMENTS,
@@ -33,7 +33,7 @@ import { pageMeta } from "@/lib/data/seo";
 export const metadata: Metadata = pageMeta({
   title: "Riderzpro — Car Accessories, Fitted Right",
   description:
-    "Seat covers, floor mats, multimedia, lighting, covers and guards, and off-roading gear. Made by Riderzpro, fitment-checked for your model, with installation available.",
+    "Seat covers, floor mats, multimedia, lighting, covers and guards, and off-roading gear for your car, from Riderzpro's own range, known brands and approved sellers.",
   path: "/",
 });
 
@@ -47,11 +47,9 @@ const SERVICES = withoutHiddenStudio([
 
 const WHY = [
   {
-    title: "We make what we sell",
-    body: "Riderzpro is our own registered brand. We manufacture car accessories and sell them directly.",
+    title: "One cart for every brand",
+    body: "Riderzpro's own range next to RECOIL, Autoform and Blaupunkt, and products from approved sellers.",
   },
-  // Each point says something the sections around it do not (fitment, installation and the AI
-  // assistant have their own sections). Sources: docs policies (returns, payments) and the README.
   {
     title: "Refund if it doesn't fit",
     body: "If a part we confirmed for your car doesn't fit, we collect it at our cost and refund you in full.",
@@ -108,6 +106,11 @@ export default async function HomePage() {
     "popular",
   ).slice(0, 12);
 
+  const SLIDES = homeSlides([...CATALOG, ...SELLER_ITEMS]);
+  // Said only while it is true: installation where a product offers it, OE parts where there are any.
+  const fitted = CATALOG.some((i) => i.installation && i.buyable);
+  const oe = DEPARTMENTS.filter((d) => [...CATALOG, ...SELLER_ITEMS].some((i) => i.oe && i.category === d.slug));
+
   const collections = COLLECTIONS.map((c) => ({ c, count: CATALOG.filter(c.match).length })).filter((x) => x.count > 0);
   // Full rows only: 3 across when the count divides by 3 but not 4 (6 collections → 2 rows), else 4.
   const threeUp = collections.length % 3 === 0 && collections.length % 4 !== 0;
@@ -119,8 +122,8 @@ export default async function HomePage() {
       <h1 className="sr-only">Riderzpro — car accessories, fitted right</h1>
 
       {/* 1 — HERO CAROUSEL ------------------------------------------------ */}
-      <HeroCarousel labels={HOME_SLIDES.map((s) => s.eyebrow)}>
-        {HOME_SLIDES.map((s, i) => (
+      <HeroCarousel labels={SLIDES.map((s) => s.eyebrow)}>
+        {SLIDES.map((s, i) => (
           <div key={s.eyebrow} className="relative flex min-h-[80svh] flex-col justify-end overflow-hidden bg-void md:min-h-[88svh]">
             <Photo media={s.image} sizes="100vw" priority={i === 0} className="opacity-90" />
             <div className="absolute inset-0 scrim" />
@@ -145,7 +148,7 @@ export default async function HomePage() {
               DISPATCH_PROMISE,
               "Fitment-checked for your car",
               `Free shipping over ${rupees(FREE_SHIPPING_OVER)}`,
-              "Installation available",
+              fitted ? "Installation on marked products" : "Approved sellers only",
             ].map((t) => (
               <li key={t} className="flex items-start gap-2 text-xs text-ash">
                 <Icon name="check" size={14} className="mt-0.5 shrink-0 text-accent" />
@@ -313,17 +316,18 @@ export default async function HomePage() {
       </section>
 
       {/* 8 — ORIGINAL EQUIPMENT ------------------------------------------- */}
+      {oe.length > 0 && (
       <section className="section border-y border-tint/10 bg-graphite">
         <div className="shell grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-14">
           <div>
             <p className="eyebrow mb-3 text-accent">Original Equipment</p>
-            <h2 className="display-3">OE parts, in every department</h2>
+            <h2 className="display-3">OE parts</h2>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-ash md:text-base">
               Original Equipment (OE) parts are made to the car maker&apos;s own specification, for a factory fit and finish.
             </p>
           </div>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {DEPARTMENTS.map((d) => (
+            {oe.map((d) => (
               <li key={d.slug}>
                 <Link
                   href={oeHref(d.slug)}
@@ -337,6 +341,7 @@ export default async function HomePage() {
           </ul>
         </div>
       </section>
+      )}
 
       {/* 9 — BRANDS -------------------------------------------------------- */}
       <section className="section bg-void">
@@ -346,19 +351,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 10 — INSTALLATION TEASER ----------------------------------------- */}
+      {/* 10 — INSTALLATION, while a product offers it ---------------------- */}
+      {fitted && (
       <section className="section bg-carbon">
         <div className="shell grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
           <div className="card relative aspect-[16/10] overflow-hidden bg-graphite">
-            <Photo media="mechanicEngine" sizes="(min-width:1024px) 46vw, 92vw" />
+            <Photo media="engineBay" sizes="(min-width:1024px) 46vw, 92vw" />
           </div>
           <div>
             <p className="eyebrow mb-3">Installation</p>
-            <h2 className="display-2">We fit what we sell</h2>
+            <h2 className="display-2">Fitted for you, where it is offered</h2>
             <ul className="mt-5 space-y-3 text-sm text-ash md:text-base">
               {[
-                "Look for the wrench on a product: installation is available for it.",
-                "Book a slot and we confirm fitment before we start.",
+                "Look for the wrench on a product: you can add installation to it, at the price shown there.",
+                "We call you to agree the place and the time.",
               ].map((t) => (
                 <li key={t} className="flex gap-3">
                   <Icon name="check" size={16} className="mt-1 shrink-0 text-accent" />
@@ -368,7 +374,7 @@ export default async function HomePage() {
             </ul>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/garage" className="btn btn-primary">
-                Book installation
+                Ask about installation
                 <Icon name="arrow" size={16} />
               </Link>
               {SERVICES.map((s) => (
@@ -384,11 +390,12 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* 11 — WHY RIDERZPRO ------------------------------------------------ */}
       <section className="section bg-void">
         <div className="shell">
-          <SectionHead eyebrow="Why Riderzpro" title="Made, fitted and backed by us" />
+          <SectionHead eyebrow="Riderzpro" title="Why shop with us" />
           <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
             <ul className="grid gap-4 sm:grid-cols-2">
               {WHY.map((w) => (

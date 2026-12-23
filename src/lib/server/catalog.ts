@@ -6,6 +6,7 @@ import { productHref } from "@/lib/store/types";
 import { BRANDS, LIVE_BRANDS, itemFits, tierFor, type BrandSlug, type CatalogItem } from "@/lib/catalog";
 import { forCar } from "@/lib/catalog/family";
 import type { FamilyMember, ShopItem } from "@/lib/catalog/types";
+import { MEDIA } from "@/lib/media";
 import { CATEGORIES } from "@/lib/data/products";
 import type { ProductDetail, ProductVariant } from "@/lib/store/types";
 import { gstRegistered } from "@/lib/invoice/supplier";
@@ -54,8 +55,6 @@ export type CatalogSnapshot = {
   /** Product pages: every live product, listed or not (a held-back RECOIL row keeps a page). */
   details: Map<string, ProductDetail>;
   totals: { products: number; brands: number; categories: number; subcategories: number };
-  /** Shelf groups that hold at least one product, by department (the menus hide empty groups). */
-  liveGroups: Record<string, string[]>;
   /** Listing families (`ProductDetail.variant`): every live member, in catalogue order. */
   families: Map<string, ProductDetail[]>;
   /** When each live product last changed (the sitemap). */
@@ -180,8 +179,15 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
         ? "in-stock"
         : r.detail.availability;
   const stars = rating ? Math.round(rating.rating * 10) / 10 : null;
+  const seen = new Set<string>();
+  const images = r.detail.images.filter((i) => {
+    // Two stock picture names may be one picture (RETIRED in lib/media).
+    const src = i.kind === "media" ? MEDIA[i.key]?.src : i.src;
+    return src !== undefined && !seen.has(src) && Boolean(seen.add(src));
+  });
   const detail: ProductDetail = {
     ...(gstRegistered() ? r.detail : withoutGst(r.detail)),
+    images,
     price: r.price,
     mrp: r.mrp,
     stock: r.stock,
@@ -242,17 +248,11 @@ async function load(): Promise<CatalogSnapshot> {
   }
   const items = collapseFamilies(listed, (i) => details.get(i.slug)?.variant);
   const byBrand = Object.fromEntries(BRANDS.map((b) => [b.slug, items.filter((i) => i.brand === b.slug)])) as Record<BrandSlug, CatalogItem[]>;
-  const groups = new Map<string, Set<string>>();
-  for (const i of items) {
-    if (!groups.has(i.category)) groups.set(i.category, new Set());
-    groups.get(i.category)!.add(i.group);
-  }
   return {
     items,
     byBrand,
     details,
     totals: { products: items.length, brands: LIVE_BRANDS.length, categories: CATEGORIES.length, subcategories: new Set(items.map((i) => i.sub)).size },
-    liveGroups: Object.fromEntries([...groups].map(([d, g]) => [d, [...g]])),
     families,
     updated: new Map(rows.map((r) => [r.slug, new Date(r.updated_at)])),
   };
@@ -353,7 +353,6 @@ async function checkCatalog(): Promise<CatalogSnapshot> {
 export const getCatalog = async () => (await catalogSnapshot()).items;
 export const catalogFor = async (brand: BrandSlug) => (await catalogSnapshot()).byBrand[brand] ?? [];
 export const catalogTotals = async () => (await catalogSnapshot()).totals;
-export const liveGroups = async () => (await catalogSnapshot()).liveGroups;
 /** Products that fit a car; a listing family's card opens and prices that car's own product. */
 export const itemsForModel = async (modelSlug: string) => (await getCatalog()).filter((i) => itemFits(i, modelSlug)).map((i) => forCar(i, modelSlug));
 export const getProductDetail = async (slug: string) => (await catalogSnapshot()).details.get(slug);

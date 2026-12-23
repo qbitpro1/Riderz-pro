@@ -127,7 +127,7 @@ export default async function AudioPage() {
         <div className="shell grid items-center gap-10 lg:grid-cols-2">
           <Reveal>
             <div className="relative aspect-[4/3] overflow-hidden bg-graphite">
-              <Photo media="speakerCone" sizes="(min-width:1024px) 50vw, 100vw" />
+              <Photo media="studioMonitors" sizes="(min-width:1024px) 50vw, 100vw" />
               <div className="absolute inset-0 scrim-soft" />
             </div>
           </Reveal>

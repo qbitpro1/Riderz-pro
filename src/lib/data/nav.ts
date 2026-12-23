@@ -16,7 +16,7 @@ import type { IconName } from "@/components/ui/Icon";
 
 export type NavLink = { label: string; href: string };
 
-/** A department's shelf groups that hold products, by department slug (see `LIVE_GROUPS`). */
+/** A department's shelf groups that hold products, by department slug, with "oe" for OE parts (menuGroups on the server). */
 export type LiveGroups = Record<string, string[]>;
 
 /** A titled list of links, with an optional "see all" footer link. */
@@ -52,6 +52,10 @@ export function liveMenuGroups(d: DepartmentMenu, live?: LiveGroups) {
   const slugs = live?.[d.slug];
   return live ? d.groups.filter((g) => slugs?.includes(g.slug)) : d.groups;
 }
+
+/** Whether a department, or any, has Original Equipment parts now. Without `live` data nothing is claimed. */
+export const hasOe = (live: LiveGroups | undefined, d?: DepartmentSlug): boolean =>
+  d ? Boolean(live?.[d]?.includes("oe")) : Object.values(live ?? {}).some((g) => g.includes("oe"));
 
 export const DEPARTMENT_MENUS: DepartmentMenu[] = DEPARTMENTS.map(toMenu);
 

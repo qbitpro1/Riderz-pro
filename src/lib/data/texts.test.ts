@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { homeSlides } from "./home-slides";
+import { hasOe } from "./nav";
+
+vi.mock("server-only", () => ({}));
+
+const item = (title: string, buyable: boolean) => ({ title, sub: "Body covers", buyable });
+
+describe("texts that depend on what is in the shop", () => {
+  it("names bike covers only while one can be bought", () => {
+    const first = (items: Parameters<typeof homeSlides>[0]) => JSON.stringify(homeSlides(items)[0]);
+    expect(first([item("All-Weather Body Cover", true)])).not.toMatch(/bike/i);
+    expect(first([item("Waterproof Bike Cover", false)])).not.toMatch(/bike/i);
+    expect(first([item("Waterproof Bike Cover", true)])).toMatch(/bike covers/i);
+  });
+  it("shows an OE link only where there are OE parts", () => {
+    expect(hasOe(undefined)).toBe(false);
+    expect(hasOe({ interior: ["seat-covers"] })).toBe(false);
+    expect(hasOe({ interior: ["seat-covers", "oe"] }, "interior")).toBe(true);
+    expect(hasOe({ interior: ["seat-covers", "oe"] }, "exterior")).toBe(false);
+  });
+});
+
+describe("texts about paying", () => {
+  afterEach(() => void vi.unstubAllEnvs());
+  const load = async (env: Record<string, string>) => {
+    vi.resetModules();
+    for (const k of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "CASH_ON_DELIVERY", "COD_MAX_TOTAL"]) vi.stubEnv(k, env[k] ?? "");
+    const { FAQ_GROUPS } = await import("./faq");
+    const { SUPPORT_POLICIES } = await import("./policies");
+    const { paysOnline, paysCash } = await import("@/lib/payments/ways");
+    return { faq: JSON.stringify(FAQ_GROUPS), pay: JSON.stringify(SUPPORT_POLICIES.find((p) => p.slug === "payments")), online: paysOnline(), cash: paysCash() };
+  };
+  it("offer only cash on delivery without Razorpay's keys, up to its limit", async () => {
+    const t = await load({ COD_MAX_TOTAL: "15000" });
+    expect([t.online, t.cash]).toEqual([false, true]);
+    expect(t.faq).not.toMatch(/Razorpay/);
+    expect(t.pay).not.toMatch(/Razorpay/);
+    expect(t.faq).toMatch(/cash on delivery \(signed in, on orders up to ₹15,000\)/);
+  });
+  it("offer online payment once the keys are set, and no cash when it is switched off", async () => {
+    const t = await load({ RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "x", CASH_ON_DELIVERY: "off" });
+    expect(t.faq).toMatch(/Razorpay/);
+    expect(t.pay).toMatch(/Razorpay/);
+    expect(t.pay).not.toMatch(/you can choose to pay in cash/);
+  });
+});

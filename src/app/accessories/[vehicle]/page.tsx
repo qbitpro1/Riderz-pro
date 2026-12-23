@@ -33,7 +33,7 @@ export async function generateMetadata({
     title,
     description: `Accessories, lighting, audio, interiors, PPF and ${
       model.offroad ? "off-road" : "performance"
-    } upgrades for the ${model.brand} ${model.name}. Fitment-checked for every variant and year, with installation available.`,
+    } upgrades for the ${model.brand} ${model.name}. Every part here is listed for this car.`,
     path: `/accessories/${model.slug}`,
   });
 }
@@ -122,7 +122,7 @@ export default async function VehicleAccessoriesPage({
           model.blurb ??
           `Everything for the ${model.brand} ${model.name} — accessories, lighting, audio, interiors, protection and ${
             model.offroad ? "off-road hardware" : "performance upgrades"
-          }. Fitment checked against your variant and year, with installation available.`
+          }. Tell us your variant and year if you want fitment confirmed before you order.`
         }
         media={HERO_MEDIA[model.slug] ?? "openRoadRear"}
         actions={[
@@ -228,7 +228,7 @@ export default async function VehicleAccessoriesPage({
               Ask
             </EnquiryButton>
             <Link href="/garage" className="btn btn-outline btn-block mt-3">
-              Book an installation slot
+              Ask about installation
             </Link>
           </div>
         </div>

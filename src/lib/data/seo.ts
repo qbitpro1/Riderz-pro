@@ -126,7 +126,7 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
       "Modification goes wrong for three reasons: parts that do not fit, work that cannot be undone, and nobody taking responsibility afterwards. We fix all three by checking fitment first, keeping work reversible and documenting all of it.",
     media: "garageSpotlit",
     cta: { href: "/build", label: "Configure your build" },
-    secondary: { href: "/garage", label: "Book installation" },
+    secondary: { href: "/garage", label: "Ask about installation" },
     sections: [
       {
         heading: "A costed build sheet, not a vague quote",
@@ -144,10 +144,6 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
         heading: "Within the law",
         body: "All work follows the Central Motor Vehicles Rules. We keep emissions hardware intact, keep exhaust noise within limits, aim headlamps on a beam setter, and put in writing anything that needs an RTO endorsement.",
       },
-      {
-        heading: "Twelve-month workmanship warranty",
-        body: "If something we fitted rattles, leaks or fails within a year, we fix it free — including removing and refitting whatever is in the way.",
-      },
     ],
     links: [
       { label: "Build your car", href: "/build" },
@@ -164,17 +160,17 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
     h1: "CAR ACCESSORIES THAT ACTUALLY FIT.",
     title: "Car Accessories Online India — Seat Covers, Mats & Multimedia",
     description:
-      "Buy car accessories online in India: seat covers, floor mats, speakers, lighting, covers and guards, utilities and off-roading gear. Made by Riderzpro, with installation available.",
+      "Buy car accessories online in India: seat covers, floor mats, speakers, lighting, covers and guards, utilities and off-roading gear.",
     intro:
-      "Riderzpro makes and sells car accessories. Pick your car once and the shop shows what fits it: seat covers cut to your seat pattern, mats cut to your floor, lighting and audio matched to your model.",
+      "Pick your car once and the shop shows what fits it: seat covers cut to your seat pattern, mats cut to your floor, lighting and audio matched to your model.",
     media: "tailLightBokeh",
     cta: { href: "/shop", label: "Shop accessories" },
-    secondary: { href: "/garage", label: "Book installation" },
+    secondary: { href: "/garage", label: "Ask about installation" },
     store: true,
     sections: [
       {
         heading: "Eight departments, one shop",
-        body: "Interior, exterior, multimedia, covers and guards, utilities, off-roading, lighting and a performance and travel section. Each department is split into the product types people actually search for, and every one has an Original Equipment view.",
+        body: "Interior, exterior, multimedia, covers and guards, utilities, off-roading, lighting and a performance and travel section. Each department is split into the product types people actually search for.",
       },
       {
         heading: "Fitment checked before dispatch",
@@ -185,8 +181,8 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
         body: "The Riderzpro house range sits next to RECOIL and Blaupunkt car audio and Autoform seat covers. Filter across all of them by brand, department, price and fitment, and check out once.",
       },
       {
-        heading: "Installation available",
-        body: "Products marked with the wrench can be fitted for you; the warranty depends on the product and is on your invoice.",
+        heading: "Installation where it is offered",
+        body: "Installation can be added to products marked with the wrench, at the price shown on the product page.",
       },
       {
         heading: "Savings only where they are real",
@@ -198,7 +194,7 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
       { label: "Under \u20b9999", href: "/collections/under-999" },
       { label: "All collections", href: "/collections" },
       { label: "Shop by brand", href: "/brands" },
-      { label: "Book installation", href: "/garage" },
+      { label: "Ask about installation", href: "/garage" },
       { label: "Audio builds", href: "/audio" },
     ],
   },

@@ -12,6 +12,20 @@ import { catalogFor, getCatalog, itemsForModel } from "./catalog";
 import { liveVendorItems, publicStore } from "./marketplace";
 
 /**
+ * What the menus may show: each department's groups that hold something, sellers' products included, and
+ * "oe" where a department has Original Equipment parts.
+ */
+export async function menuGroups(): Promise<Record<string, string[]>> {
+  const groups: Record<string, Set<string>> = {};
+  for (const i of [...(await getCatalog()), ...(await liveVendorItems())]) {
+    const g = (groups[i.category] ??= new Set());
+    g.add(i.group);
+    if (i.oe) g.add("oe");
+  }
+  return Object.fromEntries(Object.entries(groups).map(([d, g]) => [d, [...g]]));
+}
+
+/**
  * The products of one listing page, by name: "shop", "department:interior", "brand:recoil",
  * "collection:…", "car:thar", "recoil:amplifiers", "store:…". The page and /api/catalog/list both
  * read them here, so the rest of a list always belongs to its first page. Null for an unknown name.

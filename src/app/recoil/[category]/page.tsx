@@ -15,9 +15,9 @@ export function generateStaticParams() {
 }
 
 const HERO: Record<string, { media: MediaKey; line: string }> = {
-  amplifiers: { media: "speakerEnclosure", line: "MORE POWER, UNDER CONTROL." },
-  speakers: { media: "speakerCone", line: "HEAR EVERY DETAIL." },
-  subwoofers: { media: "speakerEnclosure", line: "THE BOTTOM TWO OCTAVES." },
+  amplifiers: { media: "studioMonitors", line: "MORE POWER, UNDER CONTROL." },
+  speakers: { media: "studioMonitors", line: "HEAR EVERY DETAIL." },
+  subwoofers: { media: "studioMonitors", line: "THE BOTTOM TWO OCTAVES." },
   processors: { media: "studioMonitors", line: "TUNE IT, DON'T GUESS IT." },
   damping: { media: "cockpitScreen", line: "SILENCE FIRST." },
   wiring: { media: "engineBay", line: "THE HALF NOBODY SEES." },
@@ -27,7 +27,7 @@ const HERO: Record<string, { media: MediaKey; line: string }> = {
   tools: { media: "mechanicEngine", line: "THE RIGHT TOOL." },
   electrical: { media: "engineBay", line: "SWITCHED, FUSED, SAFE." },
   marine: { media: "defenderSaltFlat", line: "BUILT TO GET WET." },
-  soundbars: { media: "speakerEnclosure", line: "ONE BOX, DONE." },
+  soundbars: { media: "studioMonitors", line: "ONE BOX, DONE." },
   "two-wheeler": { media: "cityNightRain", line: "SOUND ON TWO WHEELS." },
   display: { media: "garageSpotlit", line: "RETAIL DISPLAY." },
 };

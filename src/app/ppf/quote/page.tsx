@@ -43,7 +43,7 @@ export default function PpfQuotePage() {
         eyebrow="PPF quote calculator"
         title="Get your PPF price"
         blurb="Car, coverage, film, finish and paint condition. You get an indicative range in a few taps — and an honest one, because we tell you what still has to be confirmed on the car."
-        media="wrapHeatGun"
+        media="detailingPolish"
         size="sm"
       >
         <ol className="mt-7 flex flex-wrap gap-x-2 gap-y-2 text-[10px] uppercase tracking-[0.12em] text-dim">

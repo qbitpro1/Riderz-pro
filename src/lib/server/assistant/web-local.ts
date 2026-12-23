@@ -4,7 +4,8 @@ import { getCatalog } from "../catalog";
 import type { ShopItem } from "@/lib/catalog/types";
 import { DEPARTMENT_BY_SLUG, DEPARTMENTS } from "@/lib/data/taxonomy";
 import { SITE } from "@/lib/data/site";
-import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
+import { cashLimit, paysCash } from "@/lib/payments/ways";
+import { DISPATCH_PROMISE, FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 import { couponOffer } from "@/lib/coupons/types";
 import { liveVendorItems } from "../marketplace";
 import { publicCoupons } from "../coupons";
@@ -42,6 +43,12 @@ function candidate(i: ShopItem): Item {
 
 const HELP = "Tell me your car and what you're after, for example “seat covers for my Creta under ₹8,000” or “dash cam under 5k”.";
 
+/** What the checkout really offers today. Exported for its test. */
+export function paymentReply(online: boolean): string {
+  const ways = [online ? "online with UPI, card, net banking or wallet" : null, paysCash() ? `in cash or by UPI on delivery (sign in first; orders up to ${cashLimit()})` : null].filter(Boolean);
+  return ways.length ? `At checkout you can pay ${ways.join(", or ")}.` : `Ordering on the website is paused right now. Call us on ${SITE.phone} and we'll help you.`;
+}
+
 async function topicReply(intent: Intent, onlinePay: boolean): Promise<string | null> {
   switch (intent.topic) {
     case "greeting":
@@ -51,17 +58,15 @@ async function topicReply(intent: Intent, onlinePay: boolean): Promise<string | 
     case "returns":
       return "You can return unused items in their original packaging within 7 days of delivery. Made-to-order items (custom seat covers, painted parts) can only be returned if they're defective or don't fit as specified. If a part we confirmed for your car doesn't fit, we collect it and refund you in full. Refunds reach you within 5 working days of the item getting back to us. Details: Returns page under Support.";
     case "delivery":
-      return `Delivery is free on orders of ${inr(FREE_SHIPPING_OVER)} or more; below that it's a flat ${inr(SHIPPING_FEE)}. In-stock items ordered before 2 PM on a working day leave the same day. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
+      return `Delivery is free on orders of ${inr(FREE_SHIPPING_OVER)} or more; below that it's a flat ${inr(SHIPPING_FEE)}. ${DISPATCH_PROMISE.replace("Dispatched", "In-stock orders are dispatched")}. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
     case "installation":
-      return "Products marked with the wrench can be fitted for you; the fitting price and time show on the product page, and you can add fitting in the cart. Fitting done by Riderzpro has a 12-month workmanship warranty.";
+      return "Installation can be added to products marked with the wrench: choose it on the product page, where its price is shown. For anything else, ask us on the Contact page.";
     case "payment":
-      return onlinePay
-        ? "Pay online at checkout with UPI, card, net banking or wallet. Your order is confirmed as soon as the payment goes through."
-        : "Orders are paid online at checkout, which isn't available right now. Please try again in a few minutes.";
+      return paymentReply(onlinePay);
     case "order_status":
-      return "To see your order, sign in under Account → My orders, or use Track your order with your order number and mobile.";
+      return "To see your order, sign in under Account → My orders. If you ordered without signing in, send us your order number on the Track your order page and we get back to you.";
     case "warranty":
-      return "Warranty is different for every product: each product page shows its own period, and your invoice confirms it. Tell me a product and I'll find it.";
+      return "Warranty is different for every product: where we have it, the product page shows it. Tell me a product and I'll find it.";
     case "contact":
       return `You can call us on ${SITE.phone} (${SITE.hours}) or email ${SITE.email}. The Contact page has every way to reach us.`;
     case "bargain":

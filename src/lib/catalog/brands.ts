@@ -52,15 +52,15 @@ export const BRANDS: Brand[] = [
     slug: "riderzpro",
     name: "Riderzpro",
     position: "House brand",
-    tagline: "Built by us, fitted by us.",
+    tagline: "Our own range.",
     blurb:
-      "Our own range — mats, covers, lighting, off-road hardware and performance parts, cut to the model.",
+      "Mats, covers, lighting, off-road hardware and performance parts under our own name.",
     storeHref: null,
     storeLabel: null,
     image: "heroWorkshopNight",
     categories: ["interior", "exterior", "multimedia", "covers-guards", "utilities", "off-roading", "lighting", "accessories"],
     state: "live",
-    provenance: "Specified, stocked and warranted by Riderzpro.",
+    provenance: "Sold by Riderzpro. Each product page shows its warranty.",
   },
   {
     slug: "recoil",
@@ -105,7 +105,7 @@ export const BRANDS: Brand[] = [
       "Head units, amplifiers, speakers, subwoofers, rear-seat entertainment, dash cams and installation accessories.",
     storeHref: null,
     storeLabel: null,
-    image: "speakerCone",
+    image: "studioMonitors",
     categories: ["multimedia"],
     state: "live",
     provenance:

@@ -1,7 +1,13 @@
 import { gstRegistered } from "@/lib/invoice/supplier";
+import { cashLimit, paysCash, paysOnline } from "@/lib/payments/ways";
 import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+/** Only the ways to pay the checkout offers today. */
+const online = paysOnline();
+const cash = paysCash() ? `cash on delivery (signed in, on orders up to ${cashLimit()})` : null;
+const PAY = [online ? "pay online with Razorpay (UPI, cards, netbanking or wallets)" : null, cash ? `choose ${cash}` : null].filter(Boolean).join(", or ") || "send us a message: ordering on the website is paused";
 
 export type FaqItem = {
   q: string;
@@ -25,7 +31,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How do I place an order?",
-        a: "Add products to your cart, fill in your delivery details, then pay online with Razorpay or choose cash on delivery (orders up to ₹10,000). An online order is confirmed as soon as the payment goes through, and we send the confirmation by SMS, and by email if you gave us one.",
+        a: `Add products to your cart, fill in your delivery details, then ${PAY}. ${online ? "An online order is confirmed as soon as the payment goes through. " : ""}Signed in, you see every order and its progress in My orders.`,
         href: "/support/payments#how-to-pay",
         hrefLabel: "How to pay",
       },
@@ -49,7 +55,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How do I know a part will fit my car?",
-        a: "Save your car on the site and we show what fits it. We also confirm fitment against your variant and year with you before dispatch. Where a product page says fitment is confirmed before dispatch, we check it with you first.",
+        a: "Save your car on the site and the shop shows what is listed for it. Where a product page says fitment is confirmed before dispatch, we check it with you first. If you are not sure, send us your car, variant and year before you order.",
         href: "/support/returns#fitment-guarantee",
         hrefLabel: "Fitment guarantee",
       },
@@ -121,9 +127,9 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "Can you fit what I buy?",
-        a: "Yes. Add installation to a product where it is offered, or book a slot through the Contact page.",
+        a: "Where a product offers installation, you can add it on the product page, at the price shown there. For anything else, ask us.",
         href: "/support/installation#booking",
-        hrefLabel: "Booking a fitting",
+        hrefLabel: "Installation",
       },
       {
         q: "Can I reschedule a booking?",
@@ -139,7 +145,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "Do you sell Original Equipment (OE) parts?",
-        a: "OE parts are listed in several departments of the shop. Availability for your car is confirmed with you before you order.",
+        a: "Where a seller lists an OE part, the shop's filters have \"Original Equipment (OE) only\". If you can't find the one you need, ask us and we'll tell you whether we can get it.",
         href: "/contact",
         hrefLabel: "Contact us",
       },
@@ -151,7 +157,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How do I pay?",
-        a: "Pay online at checkout with Razorpay (UPI, cards, netbanking or wallets), or choose cash on delivery on orders up to ₹10,000. An online order not paid within 30 minutes is cancelled and nothing is charged; refunds go back to the original payment method.",
+        a: `At checkout, ${PAY}. ${online ? "An online order not paid within 30 minutes is cancelled and nothing is charged. " : ""}Refunds go back the way you paid; for cash on delivery, to your bank account or UPI.`,
         href: "/support/payments#how-to-pay",
         hrefLabel: "How to pay",
       },

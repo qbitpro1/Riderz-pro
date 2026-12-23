@@ -73,10 +73,6 @@ const PHOTOS = {
     "photo-1607860108855-64acf2078ed9",
     "Detailer hand-washing a black car with a foam wash mitt",
   ),
-  wrapHeatGun: photo(
-    "photo-1558618666-fcd25c85cd64",
-    "Installer heat-forming protective film over a body panel",
-  ),
   mechanicEngine: photo(
     "photo-1487754180451-c456f719a1fc",
     "Technician working on an engine bay",
@@ -106,14 +102,6 @@ const PHOTOS = {
   studioMonitors: photo(
     "photo-1545454675-3531b543be5d",
     "Studio reference monitors on a desk",
-  ),
-  speakerCone: photo(
-    "photo-1558537348-c0f8e733989d",
-    "Close-up of a speaker cone and rubber surround",
-  ),
-  speakerEnclosure: photo(
-    "photo-1608043152269-423dbba4e7e1",
-    "Matte black speaker enclosure",
   ),
 
   // --- Lighting / detail ------------------------------------------------
@@ -205,14 +193,29 @@ const PHOTOS = {
   ),
 } satisfies Record<string, { id: string; alt: string }>;
 
-export type MediaKey = keyof typeof PHOTOS;
+/**
+ * Pictures that did not show what they were used for (another maker's portable speakers, a machine part).
+ * Products in the database may still name them: they get the picture on the right.
+ */
+const RETIRED = {
+  speakerCone: { id: "photo-1558537348-c0f8e733989d", now: "studioMonitors" },
+  speakerEnclosure: { id: "photo-1608043152269-423dbba4e7e1", now: "studioMonitors" },
+  wrapHeatGun: { id: "photo-1558618666-fcd25c85cd64", now: "detailingPolish" },
+} satisfies Record<string, { id: string; now: keyof typeof PHOTOS }>;
 
-export const MEDIA = Object.fromEntries(
-  Object.entries(PHOTOS).map(([key, { alt }]) => [key, { src: `/media/${key}.webp`, alt }]),
-) as Record<MediaKey, Photo>;
+export type MediaKey = keyof typeof PHOTOS | keyof typeof RETIRED;
+
+const own = (key: keyof typeof PHOTOS): Photo => ({ src: `/media/${key}.webp`, alt: PHOTOS[key].alt });
+export const MEDIA = Object.fromEntries([
+  ...Object.keys(PHOTOS).map((key) => [key, own(key as keyof typeof PHOTOS)]),
+  ...Object.entries(RETIRED).map(([key, { now }]) => [key, own(now)]),
+]) as Record<MediaKey, Photo>;
 
 /** Where a photo that a page or app from before the move still asks for on Unsplash is now (old-image.ts). */
-export const MEDIA_BY_OLD_ID = new Map(Object.entries(PHOTOS).map(([key, { id }]) => [id, `/media/${key}.webp`]));
+export const MEDIA_BY_OLD_ID = new Map<string, string>([
+  ...Object.entries(PHOTOS).map(([key, { id }]) => [id, `/media/${key}.webp`] as const),
+  ...Object.values(RETIRED).map(({ id, now }) => [id, own(now).src] as const),
+]);
 
 /** For a plain <img>: the photo at one of the widths in next.config.ts. */
 export function photoUrl(key: MediaKey, width: 420 | 640 | 828 | 1200): string {

@@ -365,7 +365,7 @@ export function CatalogBrowser({
         <div className={`mt-4 transition-opacity duration-150 ${stale ? "opacity-50" : ""}`} aria-busy={waiting}>
           {!stale && results.length === 0 && filters.oe && !view.hasOe ? (
             <Empty title="Original Equipment">
-              Original Equipment parts for {oeDepartment} are being added. Ask us about OE availability.
+              There are no Original Equipment parts for {oeDepartment} in the shop right now. Ask us and we&apos;ll tell you whether we can get one.
               <EnquiryButton topic="product" message={`Hi Riderzpro, do you have Original Equipment (OE) parts for ${oeDepartment}?`} className="cl-btn cl-btn-primary mt-5">
                 Ask
               </EnquiryButton>

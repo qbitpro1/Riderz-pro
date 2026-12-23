@@ -93,7 +93,7 @@ export const DEPARTMENTS: Department[] = [
     short: "Multimedia",
     tagline: "Hear it. See it. Properly.",
     blurb: "Speakers, subwoofers, amplifiers, displays and cameras, with everything needed to install them right.",
-    image: "speakerCone",
+    image: "studioMonitors",
     groups: [
       { slug: "speakers", name: "Speakers", subs: ["Speakers", "Midrange", "Tweeters", "Component speakers", "Soundbars"] },
       { slug: "subwoofers", name: "Subwoofers", subs: ["Subwoofers"] },

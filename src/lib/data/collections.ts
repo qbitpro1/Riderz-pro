@@ -79,7 +79,7 @@ export const COLLECTIONS: Collection[] = [
   {
     slug: "fitted-by-us",
     name: "Fitted by us",
-    tagline: "We can install it for you",
+    tagline: "Installation can be added",
     blurb: "Products with installation available.",
     image: "mechanicEngine",
     match: (i) => i.installation,

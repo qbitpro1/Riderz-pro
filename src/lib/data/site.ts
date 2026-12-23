@@ -3,7 +3,7 @@ export const SITE = {
   tagline: "CAR & BIKE ACCESSORIES",
   support: "Your Car. Your Build. Your Ride.",
   description:
-    "Riderzpro makes and sells car accessories in India — interior, exterior, multimedia, covers and guards, utilities, lighting and off-roading parts, fitment-checked for your car, with installation available.",
+    "Riderzpro sells car accessories in India: interior, exterior, multimedia, covers and guards, utilities, lighting and off-roading parts, from its own range, known brands and approved sellers.",
   url: "https://riderzpro.com",
   phone: "+91 98118 86661",
   phoneHref: "tel:+919811886661",
