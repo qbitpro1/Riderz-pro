@@ -38,7 +38,7 @@ export function Header({ liveGroups }: { liveGroups?: LiveGroups }) {
       >
         <div className="shell flex h-14 items-center justify-between gap-3 md:h-[68px]">
           <Link href="/" className="group flex shrink-0 items-center gap-2" aria-label="Riderzpro home">
-            <Logo />
+            <Logo id="riderzpro-logo" />
           </Link>
 
           <DesktopNav liveGroups={liveGroups} />

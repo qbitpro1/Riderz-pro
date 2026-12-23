@@ -10,8 +10,11 @@ const LOGO_RED_COLOUR = "#f03030";
  *
  * The ink follows the text colour — dark on light surfaces, light on dark ones
  * — and the red never changes. Size it through `className` (a height).
+ *
+ * The outline is 18 KB, so a page carries it once: the header's logo has `id`, and the footer's shows
+ * that same drawing with `of`.
  */
-export function Logo({ className = "h-12 md:h-[58px]" }: { className?: string }) {
+export function Logo({ className = "h-12 md:h-[58px]", id, of }: { className?: string; id?: string; of?: string }) {
   return (
     <svg
       viewBox={LOGO_VIEWBOX}
@@ -19,8 +22,14 @@ export function Logo({ className = "h-12 md:h-[58px]" }: { className?: string })
       aria-label="Riderzpro — Car & Bike Accessories"
       className={`w-auto text-chalk ${className}`}
     >
-      <path fill="currentColor" fillRule="evenodd" d={LOGO_INK} />
-      <path fill={LOGO_RED_COLOUR} fillRule="evenodd" d={LOGO_RED} />
+      {of ? (
+        <use href={`#${of}`} />
+      ) : (
+        <g id={id}>
+          <path fill="currentColor" fillRule="evenodd" d={LOGO_INK} />
+          <path fill={LOGO_RED_COLOUR} fillRule="evenodd" d={LOGO_RED} />
+        </g>
+      )}
     </svg>
   );
 }

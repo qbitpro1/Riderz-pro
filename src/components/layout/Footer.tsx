@@ -1,3 +1,5 @@
+"use client"; // its links are menu data the header has loaded already; as a server component they came with every page again
+
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { Icon } from "@/components/ui/Icon";
@@ -36,7 +38,7 @@ export function Footer() {
       <div className="shell py-12 max-lg:pb-[calc(3rem+64px+var(--sticky-bar-h,0px)+env(safe-area-inset-bottom))] md:py-16 max-lg:md:pb-[calc(4rem+64px+var(--sticky-bar-h,0px)+env(safe-area-inset-bottom))]">
         <div className="grid gap-10 lg:grid-cols-[1fr_2.6fr]">
           <div>
-            <Logo className="h-28" />
+            <Logo className="h-28" of="riderzpro-logo" />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-ash">
               Accessories we make, source and fit ourselves — checked against your car before they
               ship.
@@ -63,7 +65,7 @@ export function Footer() {
                 <ul className="md:space-y-2.5">
                   {col.links.map((l) => (
                     <li key={l.href}>
-                      <Link href={l.href} className="inline-flex min-h-11 items-center text-sm text-ash transition-colors hover:text-accent md:min-h-0">
+                      <Link href={l.href} className="foot-link">
                         {l.label}
                       </Link>
                     </li>
@@ -81,13 +83,13 @@ export function Footer() {
           <ul className="flex flex-wrap gap-x-5 md:gap-y-2">
             {LANDING_MODELS.map((m) => (
               <li key={m.slug}>
-                <Link href={`/accessories/${m.slug}`} className="inline-flex min-h-11 items-center text-xs text-dim transition-colors hover:text-accent md:min-h-0">
+                <Link href={`/accessories/${m.slug}`} className="foot-link foot-link-small">
                   {m.name} accessories
                 </Link>
               </li>
             ))}
             <li>
-              <Link href="/car-modification" className="inline-flex min-h-11 items-center text-xs text-dim transition-colors hover:text-accent md:min-h-0">
+              <Link href="/car-modification" className="foot-link foot-link-small">
                 Car modification near me
               </Link>
             </li>
@@ -95,7 +97,7 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-tint/8 pt-6 text-xs text-dim md:flex-row md:items-center md:justify-between">
-          <p>
+          <p suppressHydrationWarning>
             © {new Date().getFullYear()} {SITE.name}. All rights reserved.
           </p>
           <p>Modifications are carried out in line with the Central Motor Vehicles Rules.</p>

@@ -28,6 +28,9 @@ const itemCls =
 export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
   const pathname = usePathname();
   const [open, setOpen] = useState<string | null>(null);
+  // Panels opened so far. The others are left out of the page: 100 links that phones never show.
+  const [opened, setOpened] = useState<string[]>([]);
+  if (open !== null && !opened.includes(open)) setOpened([...opened, open]);
   const root = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -104,6 +107,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
               hide={hide}
               panelClassName="left-0 w-72"
               relative
+              filled={opened.includes(d.slug)}
             >
               <ul className="py-1">
                 {liveMenuGroups(d, liveGroups).map((g) => (
@@ -142,6 +146,7 @@ export function DesktopNav({ liveGroups }: { liveGroups?: LiveGroups }) {
           open={open === "more"}
           show={show}
           hide={hide}
+          filled={opened.includes("more")}
           panelClassName="left-1/2 w-[min(960px,calc(100vw-4rem))] -translate-x-1/2"
         >
           <div className="grid grid-cols-4 gap-6 p-2">
@@ -194,10 +199,12 @@ type DropdownProps = {
   panelClassName: string;
   /** Anchor the panel to this item (department) rather than to the header (More). */
   relative?: boolean;
+  /** Whether the panel's links are in the page yet. */
+  filled: boolean;
   children: React.ReactNode;
 };
 
-function Dropdown({ id, label, href, active, open, show, hide, panelClassName, relative, children }: DropdownProps) {
+function Dropdown({ id, label, href, active, open, show, hide, panelClassName, relative, filled, children }: DropdownProps) {
   const uid = useId();
   const panelId = `${uid}-panel`;
   const trigger = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
@@ -296,7 +303,7 @@ function Dropdown({ id, label, href, active, open, show, hide, panelClassName, r
           open ? "visible translate-y-0 opacity-100" : "pointer-events-none invisible -translate-y-1 opacity-0"
         }`}
       >
-        {children}
+        {filled && children}
       </div>
     </li>
   );
