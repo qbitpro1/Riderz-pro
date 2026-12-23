@@ -1,5 +1,6 @@
 "use client";
 
+import { showPageProgress } from "@/components/layout/PageProgress";
 import { useGst } from "@/components/tax/GstContext";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -91,6 +92,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
   const buyNow = () => {
     if (!canBuy) return;
     add(line(), qty, { open: false });
+    showPageProgress();
     router.push("/cart");
   };
 

@@ -582,6 +582,24 @@
     border-top: 1px solid var(--edge-soft);
   }
 
+  /* The next page is on its way (PageProgress): quick at first, then slower and never quite there. */
+  .page-progress {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 90;
+    height: 3px;
+    background: var(--accent);
+    transform-origin: left;
+    animation: page-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  }
+  @keyframes page-progress {
+    from {
+      transform: scaleX(0.08);
+    }
+    to {
+      transform: scaleX(0.94);
+    }
+  }
   /* The footer's links: one short name instead of eight classes on each of 60 links. */
   .foot-link {
     display: inline-flex;

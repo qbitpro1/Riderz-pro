@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Inter } from "next/font/google";
 import localFont from "next/font/local";
+import { Suspense } from "react";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AssistantFab } from "@/components/layout/AssistantFab";
+import { PageProgress } from "@/components/layout/PageProgress";
 import { Footer } from "@/components/layout/Footer";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { SiteTranslate } from "@/components/i18n/SiteTranslate";
@@ -153,6 +155,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
+        <Suspense fallback={null}>
+          <PageProgress />
+        </Suspense>
         <GstProvider registered={gstRegistered()}>
         <AccountProvider>
         <CartProvider>
