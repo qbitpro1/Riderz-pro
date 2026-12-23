@@ -26,6 +26,7 @@ import {
   type CatalogFilters,
   type SortKey,
 } from "@/lib/catalog/filters";
+import { readSearch } from "@/lib/search/engine";
 import { SPEAKER_SIZE_LABELS } from "@/lib/catalog/speaker-size";
 import { PAGE, viewOf, type Listing } from "@/lib/catalog/listing";
 import type { ShopItem } from "@/lib/catalog/types";
@@ -80,13 +81,13 @@ export function CatalogBrowser({
   const list = listing.list;
   const [all, setAll] = useState<ShopItem[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const asked = useRef(false);
+  const requested = useRef(false);
   const load = useCallback(() => {
-    if (asked.current) return;
-    asked.current = true;
+    if (requested.current) return;
+    requested.current = true;
     setFailed(false);
     fetchWholeList(list).then(setAll, () => {
-      asked.current = false;
+      requested.current = false;
       setFailed(true);
     });
   }, [list]);
@@ -142,7 +143,9 @@ export function CatalogBrowser({
 
   /* With the vehicle bar, the saved car filters the results (it is not written into the URL: it is
      the shopper's own setting, kept in this browser). */
-  const autoFit = vehicleBar && garage ? garage.modelSlug : null;
+  // A search that names a car means that one, whatever is saved.
+  const askedCar = useMemo(() => (filters.q.trim() ? readSearch(filters.q).car : null), [filters.q]);
+  const autoFit = vehicleBar && garage && !askedCar ? garage.modelSlug : null;
   const effective = useMemo(() => (autoFit ? { ...filters, fits: autoFit } : filters), [filters, autoFit]);
   const fitsModel = garage ? carTitle(VEHICLE_BRANDS, garage).model : null;
 
@@ -257,6 +260,14 @@ export function CatalogBrowser({
     </p>
   );
 
+  const card = (item: ShopItem) => (
+    <li key={item.id}>
+      <ListingCard item={forCar(item, effective.fits ?? view.car ?? garage?.modelSlug)} showBrand={showBrandOnCards} fitsModel={garage && fitsModel && itemFits(item, garage.modelSlug) ? fitsModel : null} />
+    </li>
+  );
+  const grid = "grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] md:gap-5";
+  const asked = filters.q.trim();
+
   const body = (
     <div
       className="lg:grid lg:grid-cols-[264px_minmax(0,1fr)] lg:items-start lg:gap-8"
@@ -345,6 +356,11 @@ export function CatalogBrowser({
           </div>
         </div>
 
+        {view.corrected && !stale && (
+          <p className="mt-1 text-[14px] text-cl-muted" role="status">
+            Showing results for <strong className="font-semibold text-cl-ink">{view.corrected}</strong>
+          </p>
+        )}
         {stale && problem}
         <div className={`mt-4 transition-opacity duration-150 ${stale ? "opacity-50" : ""}`} aria-busy={waiting}>
           {!stale && results.length === 0 && filters.oe && !view.hasOe ? (
@@ -355,20 +371,38 @@ export function CatalogBrowser({
               </EnquiryButton>
             </Empty>
           ) : !stale && results.length === 0 ? (
-            <Empty title="Nothing matches those filters">
-              {autoFit ? "Nothing here is listed for your car yet. Change the car or clear some filters." : "We stock far more than we list. Clear a filter, or ask us and we'll check availability and fitment."}
-              <button type="button" onClick={clearAll} className="cl-btn cl-btn-outline mt-5">
-                Clear all filters
-              </button>
-            </Empty>
+            <>
+              <Empty title={asked ? `Nothing found for “${asked.slice(0, 60)}”` : "Nothing matches those filters"}>
+                {autoFit
+                  ? "Nothing here is listed for your car yet. Change the car or clear some filters."
+                  : asked
+                    ? "Try fewer or other words, or ask us and we'll tell you whether we can get it."
+                    : "Clear a filter, or ask us and we'll tell you whether we can get it."}
+                <div className="mt-5 flex flex-wrap justify-center gap-3">
+                  <button type="button" onClick={clearAll} className="cl-btn cl-btn-outline">
+                    {asked && active === 1 ? "Clear the search" : "Clear all filters"}
+                  </button>
+                  {asked && list !== "shop" && (
+                    <Link href={`/shop?q=${encodeURIComponent(asked)}`} className="cl-btn cl-btn-outline">
+                      Search the whole shop
+                    </Link>
+                  )}
+                  <EnquiryButton topic="product" message={asked ? `Hi Riderzpro, can you get this for me: ${asked.slice(0, 200)}` : "Hi Riderzpro, I'm looking for a part: "} className="cl-btn cl-btn-primary">
+                    Ask us
+                  </EnquiryButton>
+                </div>
+              </Empty>
+              {view.close.length > 0 && (
+                <section aria-label="Closest products" className="mt-8">
+                  <h2 className="mb-4 text-[17px] font-semibold">The closest we have</h2>
+                  <ul className={grid}>{view.close.map(card)}</ul>
+                </section>
+              )}
+            </>
           ) : (
             <>
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] md:gap-5">
-                {results.slice(0, visible).map((item) => (
-                  <li key={item.id}>
-                    <ListingCard item={forCar(item, effective.fits ?? garage?.modelSlug)} showBrand={showBrandOnCards} fitsModel={garage && fitsModel && itemFits(item, garage.modelSlug) ? fitsModel : null} />
-                  </li>
-                ))}
+              <ul className={grid}>
+                {results.slice(0, visible).map(card)}
               </ul>
               {!stale && problem}
               {(hasMore || waiting) && (

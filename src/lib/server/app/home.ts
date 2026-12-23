@@ -4,13 +4,12 @@ import { gstRegistered } from "@/lib/invoice/supplier";
 import type { AppConfig, HomeSection, Offer } from "@contract";
 import type { AppHomeSectionId } from "@/lib/app-home";
 import { ADDRESS_MAX } from "@/lib/account/types";
-import { searchItems } from "@/lib/catalog/car-search";
+import { suggestionsFor } from "@/lib/catalog/car-search";
 import { itemFits, sortItems } from "@/lib/catalog/filters";
 import { couponOffer } from "@/lib/coupons/types";
 import { HOME_SLIDES } from "@/lib/data/home-slides";
 import { SITE } from "@/lib/data/site";
 import { findModelBySlug } from "@/lib/data/vehicles";
-import { SEARCH_SUGGESTIONS } from "@/lib/search/match";
 import { codEnabled, codMaxTotal } from "@/lib/server/cod";
 import { publicCoupons } from "@/lib/server/coupons";
 import { googleClientId } from "@/lib/server/google-auth";
@@ -92,8 +91,7 @@ export async function appConfig(): Promise<AppConfig> {
       google: googleClientId(),
     },
     imageWidths: [...APP_IMAGE_WIDTHS],
-    // Only ones that find something today.
-    searchSuggestions: SEARCH_SUGGESTIONS.filter((q) => searchItems(items, q).items.length > 0),
+    searchSuggestions: suggestionsFor(items),
     states: [...INDIAN_STATES],
     gst: gstRegistered(),
     support: { phone: SITE.phone, email: SITE.email },

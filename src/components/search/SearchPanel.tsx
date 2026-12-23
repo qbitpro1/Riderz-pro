@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { showPageProgress } from "@/components/layout/PageProgress";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { searchAll, SEARCH_SUGGESTIONS, type SearchEntry, type SearchIndex } from "@/lib/search/match";
+import { searchAll, type SearchEntry, type SearchIndex } from "@/lib/search/match";
 
 /* Fetched once per visit, the first time the panel opens, and shared by every
    later open. A failed fetch is forgotten so the next open can retry. */
@@ -26,6 +28,7 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function SearchPanel({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
   const [q, setQ] = useState("");
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [failed, setFailed] = useState(false);
@@ -88,7 +91,17 @@ export function SearchPanel({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  const results = useMemo(() => (index ? searchAll(index.entries, q, 9) : []), [index, q]);
+  const { results, close, corrected } = useMemo(() => searchAll(index?.entries ?? [], q, 9), [index, q]);
+  const shopHref = `/shop?q=${encodeURIComponent(q.trim().slice(0, 80))}`;
+
+  // Enter, or the phone keyboard's search key: everything that matches, in the shop.
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (q.trim().length < 2) return;
+    showPageProgress();
+    router.push(shopHref);
+    onClose();
+  }
 
   return (
     <div
@@ -98,15 +111,18 @@ export function SearchPanel({ onClose }: { onClose: () => void }) {
       aria-label="Search Riderzpro"
       className="fixed inset-0 z-[70] flex flex-col bg-void/95 backdrop-blur-xl"
     >
-      <div className="shell flex items-center gap-3 py-4">
+      <form role="search" onSubmit={submit} className="shell flex items-center gap-3 py-4">
         <Icon name="search" size={20} className="text-dim" />
         <input
           ref={inputRef}
+          type="search"
+          enterKeyHint="search"
+          maxLength={80}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search your car, accessory or modification..."
           aria-label="Search Riderzpro"
-          className="h-12 flex-1 bg-transparent text-base outline-none placeholder:text-dim"
+          className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-dim [&::-webkit-search-cancel-button]:hidden"
         />
         <button
           type="button"
@@ -116,7 +132,7 @@ export function SearchPanel({ onClose }: { onClose: () => void }) {
         >
           <Icon name="close" size={22} />
         </button>
-      </div>
+      </form>
 
       <div className="hairline" />
 
@@ -150,9 +166,9 @@ export function SearchPanel({ onClose }: { onClose: () => void }) {
               </>
             )}
 
-            <p className="eyebrow mb-4">Popular right now</p>
+            {index && index.suggestions.length > 0 && <p className="eyebrow mb-4">Try a search</p>}
             <div className="flex flex-wrap gap-2">
-              {SEARCH_SUGGESTIONS.map((s) => (
+              {index?.suggestions.map((s) => (
                 <button key={s} type="button" onClick={() => setQ(s)} className="chip hover:border-accent hover:text-accent">
                   {s}
                 </button>
@@ -168,18 +184,34 @@ export function SearchPanel({ onClose }: { onClose: () => void }) {
         ) : results.length === 0 ? (
           <div className="py-10 text-center">
             <p className="font-display text-lg uppercase">Nothing matched “{q}”</p>
-            <p className="mt-2 text-sm text-ash">
-              Ask us — if it fits a car, we can usually source it.
-            </p>
+            <p className="mt-2 text-sm text-ash">Try fewer or other words, or ask.</p>
             <AskAi q={q} onNavigate={onClose} />
+            {close.length > 0 && (
+              <div className="mt-8 text-left">
+                <p className="eyebrow mb-2">The closest we have</p>
+                <ul className="divide-y divide-tint/8">
+                  {close.map((r) => (
+                    <ResultRow key={r.id} entry={r} onNavigate={onClose} />
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         ) : (
           <>
+            {corrected && (
+              <p className="mb-2 text-sm text-ash">
+                Showing results for <strong className="font-semibold text-chalk">{corrected}</strong>
+              </p>
+            )}
             <ul className="divide-y divide-tint/8">
               {results.map((r) => (
                 <ResultRow key={r.id} entry={r} onNavigate={onClose} />
               ))}
             </ul>
+            <Link href={shopHref} onClick={onClose} className="btn btn-outline btn-sm mt-5 mr-5">
+              All products for “{q.trim().slice(0, 40)}”
+            </Link>
             <AskAi q={q} onNavigate={onClose} />
           </>
         )}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readSearch, searchItems } from "../car-search";
+import { readSearch } from "@/lib/search/engine";
+import { searchItems } from "../car-search";
 import type { ShopItem } from "../types";
 
 const item = (title: string, over: Partial<ShopItem> = {}) =>

@@ -6,6 +6,8 @@ import { AUDIO_PACKAGES, DETAIL_SERVICES, FACELIFT_CONVERSIONS } from "@/lib/dat
 import { liveBuilds } from "@/lib/server/builds";
 import { LANDING_MODELS, findModelBySlug } from "@/lib/data/vehicles";
 import { BRANDS, type CatalogItem } from "@/lib/catalog";
+import type { ShopItem } from "@/lib/catalog/types";
+import { suggestionsFor } from "@/lib/catalog/car-search";
 import { catalogSnapshot } from "@/lib/server/catalog";
 import { liveVendorItems } from "@/lib/server/marketplace";
 import { COLLECTIONS } from "@/lib/data/collections";
@@ -23,6 +25,9 @@ const PPF_PAGE_ANCHORS = new Set(
 );
 
 /** One search entry per listed product, from the database. RECOIL is SKU-first ("SPL4200" finds SPL4200.4). */
+/** What the matching needs to know of a product besides its words. */
+const facts = (i: ShopItem) => ({ buyable: i.buyable, ...(i.code ? { code: i.code } : {}), ...(i.fitment.includes("universal") ? { fitsAll: true } : {}) });
+
 function productEntry(i: CatalogItem): SearchEntry {
   const price = i.availability === "coming-soon" ? "Coming soon" : i.price !== null ? `${i.priceFrom ? "From " : ""}${rupees(i.price)}` : "Price on request";
   if (i.brand === "recoil") {
@@ -63,9 +68,16 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
         href: productHref(d.slug),
         keywords: norm(`${d.title} ${car} ${d.variant?.familyName ?? ""} ${d.code ?? ""} ${d.groupName} cover covers`),
         buyable: d.availability !== "coming-soon" && d.price !== null,
+        ...(d.code ? { code: d.code } : {}),
       });
     }
   }
+  // Only what a department holds today, so "bike cover" doesn't lead to one without any.
+  const shelf = (d: (typeof DEPARTMENTS)[number]) => {
+    const here = [...CATALOG, ...SELLER_ITEMS].filter((i) => i.category === d.slug);
+    const groups = new Set(here.map((i) => i.group));
+    return [...d.groups.filter((g) => groups.has(g.slug)).map((g) => g.name), ...new Set(here.map((i) => i.sub))].join(" ");
+  };
   const SEARCH_INDEX: SearchEntry[] = [
   // Brands come first in construction order so an exact brand name — "recoil",
   // "autoform", "blaupunkt" — always has a destination, whether or not that
@@ -81,7 +93,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
       keywords: norm(`${b.name} ${b.position} ${b.tagline} ${b.categories.join(" ")} brand shop by brand`),
     };
   }),
-  ...CATALOG.map(productEntry),
+  ...CATALOG.map((i) => ({ ...productEntry(i), ...facts(i) })),
   ...FAMILY_CARS,
   // Admin-approved products of approved sellers only (liveVendorItems applies the same gate as the shop).
   ...SELLER_ITEMS.map((i) => ({
@@ -91,6 +103,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     meta: `${i.price !== null ? rupees(i.price) : "Price on request"} · ${i.seller?.name ?? "Seller"}`,
     href: i.href,
     keywords: norm(`${i.keywords} ${i.title} ${i.seller?.name ?? ""} seller marketplace`),
+    ...facts(i),
   })),
   // Help pages people look for by name.
   ...[
@@ -113,9 +126,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     title: d.name,
     meta: d.tagline,
     href: departmentHref(d.slug),
-    keywords: norm(
-      `${d.name} ${d.groups.map((g) => `${g.name} ${g.subs.join(" ")}`).join(" ")} accessories shop department oe original equipment`,
-    ),
+    keywords: norm(`${d.name} ${shelf(d)} accessories shop department`),
   })),
   ...COLLECTIONS.map((c) => ({ c, count: CATALOG.filter(c.match).length }))
     .filter((x) => x.count > 0)
@@ -180,5 +191,5 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     count: CATALOG_BY_BRAND[b.slug]?.length ?? 0,
   }));
 
-  return { entries: SEARCH_INDEX.filter((e) => !studioHidden(e.href)), brands: SEARCH_BRANDS };
+  return { entries: SEARCH_INDEX.filter((e) => !studioHidden(e.href)), brands: SEARCH_BRANDS, suggestions: suggestionsFor([...CATALOG, ...SELLER_ITEMS]) };
 }

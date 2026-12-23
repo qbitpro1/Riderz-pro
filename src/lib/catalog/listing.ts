@@ -1,5 +1,5 @@
 import { forCar } from "./family";
-import { brandLabel, facetsFor, filterCatalog, type BrandKey, type CatalogFacets, type CatalogFilters } from "./filters";
+import { brandLabel, facetsFor, filterCatalog, searchIn, type BrandKey, type CatalogFacets, type CatalogFilters } from "./filters";
 import type { ShopItem } from "./types";
 
 /**
@@ -28,6 +28,12 @@ export type ListingView = {
   /** Names of the chosen brands. */
   brandNames: Partial<Record<BrandKey, string>>;
   hasOe: boolean;
+  /** The car the search words name: cards show that car's own product. */
+  car: string | null;
+  /** The search as it was understood, when a typing mistake was put right. */
+  corrected: string | null;
+  /** Nothing matches the search: what comes closest. */
+  close: ShopItem[];
 };
 
 /** `list` names the products for /api/catalog/list (src/lib/server/listing.ts). */
@@ -43,6 +49,8 @@ function priceBounds(items: ShopItem[]): PriceBounds {
 export function viewOf(items: ShopItem[], filters: CatalogFilters): ListingView {
   const matching = filterCatalog(items, filters);
   const label = brandLabel(items);
+  const q = filters.q.trim();
+  const found = q ? searchIn(items, q) : null;
   return {
     count: matching.length,
     total: items.length,
@@ -51,6 +59,9 @@ export function viewOf(items: ShopItem[], filters: CatalogFilters): ListingView 
     priceBounds: priceBounds(items),
     brandNames: Object.fromEntries(filters.brands.map((b) => [b, label(b)])),
     hasOe: items.some((i) => i.oe),
+    car: found?.car ?? null,
+    corrected: found?.corrected ?? null,
+    close: found?.close ?? [],
   };
 }
 
@@ -66,5 +77,6 @@ function forCard(item: ShopItem): ShopItem {
 
 export function listingOf(list: string, items: ShopItem[], filters: CatalogFilters): Listing {
   const view = viewOf(items, filters);
-  return { ...view, list, items: view.items.slice(0, PAGE).map((i) => forCard(forCar(i, filters.fits))) };
+  const card = (i: ShopItem) => forCard(forCar(i, filters.fits ?? view.car));
+  return { ...view, list, items: view.items.slice(0, PAGE).map(card), close: view.close.map(card) };
 }

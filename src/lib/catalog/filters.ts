@@ -9,6 +9,8 @@
 import type { CategorySlug, PriceTier } from "@/lib/data/products";
 import { DEPARTMENTS, DEPARTMENT_BY_SLUG } from "@/lib/data/taxonomy";
 import { BRANDS, type BrandSlug } from "./brands";
+import type { Found } from "@/lib/search/engine";
+import { searchItems } from "./car-search";
 import { TIER_BOUNDS, type ShopAvailability, type MarketplaceBrandKey, type ShopItem } from "./types";
 import { SPEAKER_SIZES, SPEAKER_SIZE_LABELS, isSpeakerSize, itemSpeakerSize, type SpeakerSize } from "./speaker-size";
 
@@ -103,7 +105,15 @@ export function itemFits(item: ShopItem, modelSlug: string): boolean {
 
 type Dimension = keyof CatalogFilters;
 
-/** Applies every filter except the named dimension — the basis of facet counts. */
+/** What the search words find in this list, kept while the shopper changes the other filters. */
+const lastSearch = new WeakMap<ShopItem[], { q: string; found: Found<ShopItem> }>();
+export function searchIn<T extends ShopItem>(items: T[], q: string): Found<T> {
+  let last = lastSearch.get(items);
+  if (last?.q !== q) lastSearch.set(items, (last = { q, found: searchItems(items, q) }));
+  return last!.found as Found<T>;
+}
+
+/** Applies every filter except the search words and the named dimension — the basis of facet counts. */
 function matches(item: ShopItem, f: CatalogFilters, except?: Dimension): boolean {
   if (except !== "brands" && f.brands.length && !f.brands.includes(item.brand)) return false;
   if (except !== "categories" && f.categories.length && !f.categories.includes(item.category)) return false;
@@ -120,13 +130,6 @@ function matches(item: ShopItem, f: CatalogFilters, except?: Dimension): boolean
   if (except !== "availability" && f.availability.length && !f.availability.includes(item.availability)) return false;
   if (except !== "fits" && f.fits && !itemFits(item, f.fits)) return false;
   if (except !== "installation" && f.installation && !item.installation) return false;
-  if (except !== "q") {
-    const q = f.q.trim().toLowerCase();
-    if (q) {
-      const haystack = `${item.title.toLowerCase()} ${item.code?.toLowerCase() ?? ""} ${item.keywords}`;
-      for (const term of q.split(/\s+/)) if (!haystack.includes(term)) return false;
-    }
-  }
   return true;
 }
 
@@ -173,10 +176,10 @@ export function sortItems<T extends ShopItem>(items: T[], sort: SortKey): T[] {
 }
 
 export function filterCatalog<T extends ShopItem>(items: T[], f: CatalogFilters): T[] {
-  return sortItems(
-    items.filter((i) => matches(i, f)),
-    f.sort,
-  );
+  const q = f.q.trim();
+  const kept = (q ? searchIn(items, q).items : items).filter((i) => matches(i, f));
+  // A search has its own best order.
+  return q && f.sort === "popular" ? kept : sortItems(kept, f.sort);
 }
 
 /* ------------------------------------------------------------------ facets */
@@ -250,7 +253,9 @@ export function brandLabel(items: ShopItem[]): (key: BrandKey) => string {
   return (key) => own.get(key) ?? brandName(key);
 }
 
-export function facetsFor(items: ShopItem[], f: CatalogFilters): CatalogFacets {
+export function facetsFor(all: ShopItem[], f: CatalogFilters): CatalogFacets {
+  const q = f.q.trim();
+  const items = q ? searchIn(all, q).items : all;
   return {
     brands: count<BrandKey>(items, f, "brands", (i) => i.brand, brandLabel(items)),
     categories: count<CategorySlug>(

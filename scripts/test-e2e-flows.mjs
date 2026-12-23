@@ -1326,6 +1326,12 @@ await step("shop: a page carries its first 24 products; the whole list comes sep
   const dear = all.filter((i) => i.buyable && i.price !== null).sort((a, b) => b.price - a.price)[0];
   assert.ok((await shown("/shop?sort=price-desc")).has(dear.href), "a link with a sort order is answered by the server");
   assert.equal((await shown(`/shop?q=${encodeURIComponent(dear.title)}`)).has(dear.href), true, "and one with a search");
+  for (const q of ["headlight", "floormat", "seat covr", "4ch amp"]) {
+    const page = await shown(`/shop?q=${encodeURIComponent(q)}`);
+    assert.ok(page.size > 0, `the shop finds "${q}"`);
+    const inApp = await cust.expect(200, "GET", `/api/app/v1/products?q=${encodeURIComponent(q)}`);
+    assert.deepEqual([...page].map((h) => h.split("/").pop()), inApp.products.map((p) => p.slug), `"${q}" gives the same products in the same order in the app`);
+  }
   for (const [name, belongs] of [["department:interior", (i) => i.category === "interior"], ["brand:recoil", (i) => i.brand === "recoil"]]) {
     const some = await list(name);
     assert.ok(some.length > 0 && some.every(belongs), `${name} holds only its own products`);
