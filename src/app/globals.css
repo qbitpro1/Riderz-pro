@@ -436,6 +436,22 @@
   .btn-whatsapp:hover {
     --btn-bg: #0a6a37;
   }
+  /* "Continue with Google": colours, border and plain lettering from Google's branding guidelines. */
+  .btn-google {
+    --btn-bg: #131314;
+    --btn-fg: #e3e3e3;
+    border: 1px solid #8e918f;
+    font-family: "Google Sans", Roboto, var(--font-sans), sans-serif;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  [data-theme="light"] .btn-google {
+    --btn-bg: #ffffff;
+    --btn-fg: #1f1f1f;
+    border-color: #747775;
+  }
   .btn-sm {
     min-height: 2.375rem;
     padding: 0 0.9rem;

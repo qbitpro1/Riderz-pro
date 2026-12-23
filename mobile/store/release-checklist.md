@@ -17,6 +17,7 @@
 - [ ] **Owner:** Google Play developer account in the company's name (one-time fee; D-U-N-S number needed)
 - [ ] **Owner:** Apple Developer Program in the company's name (yearly fee; the same D-U-N-S number)
 - [ ] **Owner:** Firebase project for `com.riderzpro.app`; upload its key with `eas credentials` for notifications
+- [ ] **Owner, optional:** Google sign-in, step by step in `google-sign-in-setup.md`. Without it the button stays hidden
 - [ ] A review account on the live site: a password account with a made-up name and a test address, one order in it.
       Its sign-in goes only into the store's review form, never into this public repository. The reviewer chooses
       "Use my password instead", so no code is needed
@@ -26,6 +27,7 @@
 - [ ] `eas build --platform android --profile production` (makes the store file; EAS keeps the signing key)
 - [ ] Create the app in Play Console, fill in `listing.md` and `privacy-answers.md`, upload the first file by hand
 - [ ] Copy the SHA-256 of the app signing certificate into `ANDROID_APP_CERT_SHA256` on the server, so links open the app
+- [ ] If Google sign-in is on: add the app signing SHA-1 from Play Console to Google (`google-sign-in-setup.md`, step 5), then sign in with Google on a copy installed from Play
 - [ ] Internal test on real phones: order with cash, order online, cancel, refund, notifications, links
 - [ ] Closed test. A **personal** account created after 13 November 2023 needs at least 12 testers for 14 days in a row
 - [ ] Production: 10%, then 50%, then everyone. Before each step look at Admin → App health and the day's orders

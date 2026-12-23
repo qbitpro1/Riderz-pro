@@ -121,6 +121,8 @@ stays smooth on the test Android phone.
 **Goal:** a real order, placed in the app, visible in Admin and to the seller.
 
 - [x] Cart: quantity, remove with undo, coupons, free-delivery progress, notes on price changes and stock
+- [x] Continue with Google on Android, hidden until the owner adds the keys (`store/google-sign-in-setup.md`)
+- [ ] (phone) Google sign-in on a build that has it: sign in, cancel, no internet
 - [x] Sign in and sign up in a sheet over the cart, by code or password. The cart is never lost
 - [x] The code fills in by itself where the phone allows it
 - [x] Merge the phone's cart with the account's cart

@@ -49,7 +49,7 @@ General shopping apps can't do this well, and it is the main reason to install o
 | Cart | Quantity controls, coupons, price-change and sold-out notes, free-delivery progress |
 | Checkout | One screen: address, location detect, payment method, place order |
 | Payment | Cash on delivery first, then online payment through Razorpay |
-| Account | Sign in, addresses, my car, wishlist, password, delete account |
+| Account | Sign in (code, password, Google on Android), addresses, my car, wishlist, password, delete account |
 | Orders | List, status steps, live rider map where a Riderzpro rider delivers, invoice, reorder, review |
 | Notifications | Order confirmed, shipped, rider arriving, delivered, cancelled, refunded |
 | Help | FAQ, policies, message to support, call and WhatsApp |
@@ -58,10 +58,11 @@ General shopping apps can't do this well, and it is the main reason to install o
 
 - **Never in this app:** seller dashboard, Offline Store screen, bulk upload, rider app, admin panel.
 - **Later, if buyers ask:** the AI assistant, customer builds, garage booking, used cars, languages other
-  than English, Google and Apple sign-in, tablet layouts, returns started inside the app.
+  than English, Google and Apple sign-in on iPhones, tablet layouts, returns started inside the app.
 
-Google sign-in is left out on purpose. An iOS app that offers it must also offer a privacy-friendly
-option such as Sign in with Apple (guideline 4.8), so the two should arrive together.
+"Continue with Google" is on the website and in the Android app only. An iOS app that offers it must also
+offer a privacy-friendly option such as Sign in with Apple (guideline 4.8), so on iPhones the two should
+arrive together. Until then the iPhone app has no Google button, and Google's native part is left out of it.
 
 ## What must be ready before we can launch
 

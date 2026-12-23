@@ -12,6 +12,7 @@ import { findModelBySlug } from "@/lib/data/vehicles";
 import { SEARCH_SUGGESTIONS } from "@/lib/search/match";
 import { codEnabled, codMaxTotal } from "@/lib/server/cod";
 import { publicCoupons } from "@/lib/server/coupons";
+import { googleClientId } from "@/lib/server/google-auth";
 import { CART_MAX_LINES } from "@/lib/server/customer-cart";
 import { otpDeliveryAvailable, passwordSignUpOpen } from "@/lib/server/otp";
 import { onlinePaymentsEnabled } from "@/lib/server/payments";
@@ -87,6 +88,7 @@ export async function appConfig(): Promise<AppConfig> {
     signIn: {
       codes: { mobile: otpDeliveryAvailable("mobile"), email: otpDeliveryAvailable("email") },
       passwordSignUp: { mobile: passwordSignUpOpen("mobile"), email: passwordSignUpOpen("email") },
+      google: googleClientId(),
     },
     imageWidths: [...APP_IMAGE_WIDTHS],
     // Only ones that find something today.

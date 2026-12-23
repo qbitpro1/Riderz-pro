@@ -311,6 +311,7 @@ export const LEGAL_POLICIES: Policy[] = [
         heading: "What we collect from you",
         body: [
           "Your account: your name, mobile number and/or email address, your password if you set one (stored only as a one-way hash), your saved delivery addresses, wishlist and car.",
+          "If you choose \"Continue with Google\", Google gives us the name and email address of the Google account you pick, and we use them to open or find your Riderzpro account. We never see your Google password, and we don't keep your Google photo or look at anything else in your Google account.",
           "Your orders: the items, the delivery details you give at checkout (name, phone, email, address and, if you choose \"Detect my location\", your location at that moment) and the order history, so we can deliver, honour warranties and answer questions. Messages you send us from the help form are kept with them.",
           "Online payments are taken by Razorpay on its own secure page. We never see or store your card, UPI or bank details; we keep the payment reference, amount and status.",
           "If you order on a seller's shop screen in their store, we keep your name and mobile number with that order.",
@@ -347,6 +348,7 @@ export const LEGAL_POLICIES: Policy[] = [
         body: [
           "The seller of any marketplace item you order (your name, phone and delivery address, to fulfil it), our delivery riders and logistics partners, for delivery.",
           "Service providers who process it for us: Razorpay (payments), our email and SMS providers (sign-in codes, order confirmations and delivery alerts), Anthropic (the AI assistant) and OpenStreetMap services (maps, routes and turning a location into an address).",
+          "Google, only if you choose \"Continue with Google\": Google learns that you signed in to Riderzpro, under its own privacy policy. We don't tell Google what you look at or buy.",
           "Google Translate, only if you choose a language other than English: the text of the pages you view, including your own account and order pages, is sent to Google to be translated, under Google's privacy policy. Switch back to English to stop it.",
           "We never sell personal data, and we do not share your vehicle details with third-party marketers.",
         ],

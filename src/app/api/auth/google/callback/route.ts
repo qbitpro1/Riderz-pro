@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { safeNext } from "@/lib/account/types";
 import { signInWithGoogle } from "@/lib/server/customers";
 import { GOOGLE_COOKIE, GoogleSignInError, finishGoogle, googleEnabled, redirectOnSite } from "@/lib/server/google-auth";
+import { fail as logFailure } from "@/lib/server/http";
 import { sameHash } from "@/lib/server/security";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +32,9 @@ export async function GET(req: Request) {
     const profile = await finishGoogle(req, code, pending.verifier);
     await signInWithGoogle(profile.email, profile.name, req.headers.get("user-agent"));
   } catch (err) {
-    if (err instanceof GoogleSignInError) return fail("google_failed");
-    throw err;
+    // The visitor is on a page, not in a script: anything else goes in the log and back to the sign-in page too.
+    if (!(err instanceof GoogleSignInError)) logFailure(err);
+    return fail("google_failed");
   }
   return redirectOnSite(safeNext(pending.next));
 }

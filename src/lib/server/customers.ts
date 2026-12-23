@@ -242,7 +242,7 @@ export async function signInWithCode(id: Identifier, code: string, userAgent: st
  * Signs in with an email Google has verified (src/lib/server/google-auth.ts): the account with that
  * email, or a new one. Google's name fills the account's name only when it has none.
  */
-export async function signInWithGoogle(email: string, name: string | null, userAgent: string | null): Promise<{ created: boolean }> {
+export async function signInWithGoogle(email: string, name: string | null, userAgent: string | null, kind: SessionKind = "web"): Promise<{ created: boolean; token: string | null }> {
   const { customerId, created } = await transaction(async (q) => {
     const existing = await accountForProvenContact(q, "email", email);
     if (existing) {
@@ -258,9 +258,9 @@ export async function signInWithGoogle(email: string, name: string | null, userA
     if (!rows[0]) throw new ApiError(409, "retry", "Please try signing in again.");
     return { customerId: id, created: true };
   });
-  await startSession(customerId, userAgent, "web");
-  await audit(actor(customerId), created ? "customer.signup" : "customer.signin", { detail: { channel: "google" } }).catch(() => {});
-  return { created };
+  const token = await startSession(customerId, userAgent, kind);
+  await audit(actor(customerId), created ? "customer.signup" : "customer.signin", { detail: { channel: "google", ...(kind === "app" ? { app: true } : {}) } }).catch(() => {});
+  return { created, token };
 }
 
 const WRONG_LOGIN = () => new ApiError(401, "bad_credentials", "That mobile/email and password don't match.");
