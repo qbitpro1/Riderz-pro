@@ -16,11 +16,11 @@ export class ApiFailure extends Error {
 
 export async function api<T = Record<string, unknown>>(
   path: string,
-  init: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; form?: FormData } = {},
+  init: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; form?: FormData; /** Idempotency-Key: a repeated order is the same order. */ once?: string } = {},
 ): Promise<T> {
   const res = await fetch(path, {
     method: init.method ?? (init.body !== undefined || init.form ? "POST" : "GET"),
-    headers: init.form ? undefined : init.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers: { ...(init.form || init.body === undefined ? {} : { "Content-Type": "application/json" }), ...(init.once ? { "Idempotency-Key": init.once } : {}) },
     body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
     credentials: "same-origin",
     cache: "no-store",

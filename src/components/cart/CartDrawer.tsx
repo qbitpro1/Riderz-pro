@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +19,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * and returns to the opener.
  */
 export function CartDrawer() {
+  const gst = useGst();
   const { lines, count, subtotal, installTotal, setQty, remove, closeCart } = useCart();
   const availability = useCartAvailability(lines);
   const [shown, setShown] = useState(false);
@@ -212,7 +214,7 @@ export function CartDrawer() {
                   <dd className="tnum">{shipping === 0 ? "Free" : rupees(shipping)}</dd>
                 </div>
               </dl>
-              <p className="mt-1 text-[11px] text-dim">Prices inclusive of GST.</p>
+              {gst && <p className="mt-1 text-[11px] text-dim">Prices inclusive of GST.</p>}
               {availability.problems.length > 0 && (
                 <p role="status" className="mt-2 text-xs text-danger">
                   {unavailableSummary(availability.problems.length)}

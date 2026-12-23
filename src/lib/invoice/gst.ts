@@ -5,7 +5,6 @@
  */
 import { invoiceLines, sameState, type InvoiceLine } from "@/components/vendor/orders/invoice";
 import type { OrderItemView } from "@/components/vendor/orders/types";
-import { SITE } from "@/lib/data/site";
 
 /* ------------------------------------------------------------ the supplier */
 
@@ -23,28 +22,10 @@ export const GST_STATE_CODES: Record<string, string> = {
 export const stateForCode = (code: string) => Object.keys(GST_STATE_CODES).find((s) => GST_STATE_CODES[s] === code) ?? null;
 
 /**
- * Invoice address only (not shown on the website). Kept until the registered office address is shared
- * (README "Owner decisions"); replace it then.
- */
-const INVOICE_ADDRESS = "No. 14, Hosur Main Road, Kudlu Gate, Bengaluru, Karnataka 560068";
-
-/**
- * Who issues the invoice. The address is INVOICE_ADDRESS until the registered office address is
- * confirmed (docs/team/Sathwik_work.md §5). The state comes from the GSTIN.
+ * Who issues the invoice: the registered company, its GSTIN and its registered office, from the server
+ * settings (supplier.ts). The state comes from the GSTIN.
  */
 export type InvoiceSupplier = { legalName: string; tradeName: string; gstin: string; address: string; stateCode: string; state: string; email: string; phone: string };
-
-/** Placeholders until INVOICE_LEGAL_NAME / INVOICE_GSTIN / INVOICE_ADDRESS are set (src/lib/server/customer-invoice.ts). */
-export const SUPPLIER: InvoiceSupplier = {
-  legalName: SITE.legalName,
-  tradeName: SITE.name,
-  gstin: SITE.gstin,
-  address: INVOICE_ADDRESS,
-  stateCode: SITE.gstin.slice(0, 2),
-  state: stateForCode(SITE.gstin.slice(0, 2)) ?? "Karnataka",
-  email: SITE.email,
-  phone: SITE.phone,
-};
 
 /* --------------------------------------------------------- HSN, SAC, rates */
 

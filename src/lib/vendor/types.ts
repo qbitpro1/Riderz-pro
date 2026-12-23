@@ -286,10 +286,13 @@ export const COMMISSION_GST_RATE = 0.18;
 export const SETTLEMENT_DELAY_DAYS = 7;
 export const DEFAULT_COMMISSION_RATE = 10;
 
-/** Commission split for one delivered vendor order. All integer rupees. */
-export function settlementFor(subtotal: number, commissionRate: number) {
+/**
+ * Commission split for one delivered vendor order. All integer rupees. `gst`: Riderzpro's commission carries
+ * GST, which it can only charge while registered for it (src/lib/invoice/supplier.ts).
+ */
+export function settlementFor(subtotal: number, commissionRate: number, gst: boolean) {
   const commission = Math.round((subtotal * commissionRate) / 100);
-  const commissionGst = Math.round(commission * COMMISSION_GST_RATE);
+  const commissionGst = gst ? Math.round(commission * COMMISSION_GST_RATE) : 0;
   return { gross: subtotal, commission, commissionGst, net: subtotal - commission - commissionGst };
 }
 

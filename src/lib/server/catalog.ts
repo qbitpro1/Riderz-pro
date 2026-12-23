@@ -8,6 +8,7 @@ import { forCar } from "@/lib/catalog/family";
 import type { FamilyMember, ShopItem } from "@/lib/catalog/types";
 import { CATEGORIES } from "@/lib/data/products";
 import type { ProductDetail, ProductVariant } from "@/lib/store/types";
+import { gstRegistered } from "@/lib/invoice/supplier";
 import { ApiError } from "./http";
 import { audit } from "./vendors";
 
@@ -144,6 +145,13 @@ function cardFrom(r: Row): CatalogItem {
   };
 }
 
+/** A maker's price list says "incl. 18% GST" of an extra charge. Not said while Riderzpro isn't registered (supplier.ts). */
+function withoutGst(d: ProductDetail): ProductDetail {
+  const clean = (s: string) => s.replace(/,?\s*\(?\b(?:incl\.?|including|inclusive of)\s*(?:18%\s*)?GST\)?/gi, "").trim();
+  if (!d.specs.some((s) => /\bGST\b/i.test(s.value))) return d;
+  return { ...d, specs: d.specs.map((s) => ({ ...s, value: clean(s.value) })) };
+}
+
 /** The database row with the admin's price, MRP and stock and the real review ratings laid over the imported record. */
 function present(r: Row, rating: { rating: number; count: number } | undefined): { item: CatalogItem | null; detail: ProductDetail } {
   // A stock count of 0 always shows "Out of stock", even on a product marked Coming soon.
@@ -162,7 +170,7 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
         : r.detail.availability;
   const stars = rating ? Math.round(rating.rating * 10) / 10 : null;
   const detail: ProductDetail = {
-    ...r.detail,
+    ...(gstRegistered() ? r.detail : withoutGst(r.detail)),
     price: r.price,
     mrp: r.mrp,
     stock: r.stock,

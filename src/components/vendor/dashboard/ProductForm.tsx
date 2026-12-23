@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -114,6 +115,7 @@ function Field({ name, label, hint, error, children, className }: { name: string
 }
 
 export function ProductForm({ product: initialProduct, commissionRate, readOnly, offlineOnly, notice, initialShopCategory = null }: Props) {
+  const gst = useGst();
   const router = useRouter();
   const [product, setProduct] = useState(initialProduct);
   const [f, setF] = useState<FormState>(() => initialState(initialProduct));
@@ -329,7 +331,7 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
   const priceN = toInt(f.price);
   const rate = commissionRate ?? DEFAULT_COMMISSION_RATE;
   const discount = mrpN && priceN && mrpN > 0 && priceN <= mrpN ? Math.round(((mrpN - priceN) / mrpN) * 100) : null;
-  const payout = priceN && priceN > 0 ? settlementFor(priceN, rate) : null;
+  const payout = priceN && priceN > 0 ? settlementFor(priceN, rate, gst) : null;
 
   /* ---- small render helpers ---- */
   const a = (name: string) => ({
@@ -620,7 +622,7 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
             <p className="font-display text-xl font-extrabold text-accent tnum">{payout ? rupees(payout.net) : "—"}</p>
             {payout && (
               <p className="mt-1 text-xs text-ash tnum">
-                {rupees(payout.gross)} − commission {rupees(payout.commission)} ({rate}%) − GST on commission {rupees(payout.commissionGst)}
+                {rupees(payout.gross)} − commission {rupees(payout.commission)} ({rate}%){gst && <> − GST on commission {rupees(payout.commissionGst)}</>}
               </p>
             )}
           </div>

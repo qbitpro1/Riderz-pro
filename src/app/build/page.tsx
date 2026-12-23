@@ -23,7 +23,7 @@ export default async function BuildPage() {
       <PageHero
         eyebrow="Build your car"
         title="Build different"
-        blurb="Pick your car, then walk through five stages. Everything you select is a part we stock at a price we actually charge — labour and GST included in the running total."
+        blurb="Pick your car, then walk through five stages. Everything you select is a part we stock at a price we actually charge — labour included in the running total."
         media="garageSpotlit"
         size="sm"
       />

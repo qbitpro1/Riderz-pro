@@ -1,3 +1,4 @@
+import { gstRegistered } from "@/lib/invoice/supplier";
 import { HouseProducts } from "@/components/vendor/house/HouseProducts";
 import { houseState } from "@/components/vendor/house/state";
 import { houseProducts } from "@/lib/server/house-store";
@@ -14,7 +15,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
     return (
       <div>
         <h1 className="display-3">PRICING</h1>
-        <p className="mt-2 max-w-2xl text-sm text-ash">Prices include GST. A product without a price can’t be ordered.</p>
+        <p className="mt-2 max-w-2xl text-sm text-ash">{gstRegistered() && "Prices include GST. "}A product without a price can’t be ordered.</p>
         <HouseProducts initial={await houseProducts()} initialState={houseState((await searchParams).state)} />
       </div>
     );

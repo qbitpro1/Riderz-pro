@@ -57,8 +57,8 @@ const WHY = [
     body: "If a part we confirmed for your car doesn't fit, we collect it at our cost and refund you in full.",
   },
   {
-    title: "A GST invoice with every order",
-    body: "Your tax invoice is ready in My orders as soon as the order is confirmed.",
+    title: "A bill with every order",
+    body: "It is in My orders once your order is confirmed, ready to print or save.",
   },
   {
     title: "Approved sellers only",

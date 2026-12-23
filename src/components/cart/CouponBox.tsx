@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { normaliseCode, type CouponQuote } from "@/lib/coupons/types";
 import type { CartLine } from "@/lib/store/types";
 import { rupees } from "@/lib/format";
+import { openKey } from "./attempt";
 
 export const cartLinesForServer = (lines: CartLine[]) => lines.map((l) => ({ id: l.id, qty: l.qty, install: Boolean(l.install) }));
 
 /** Asks the server what a code takes off this cart (prices are the server's). */
 export async function fetchQuote(code: string, lines: CartLine[]): Promise<CouponQuote> {
-  const r = await api<{ quote: CouponQuote }>("/api/coupons/check", { body: { code, lines: cartLinesForServer(lines) } });
+  const r = await api<{ quote: CouponQuote }>("/api/coupons/check", { body: { code, lines: cartLinesForServer(lines) }, once: openKey() });
   return r.quote;
 }
 
@@ -23,6 +25,7 @@ export function CouponBox({ lines, quote, onChange, disabled }: { lines: CartLin
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mustSignIn, setMustSignIn] = useState(false);
 
   async function apply(e: React.FormEvent) {
     e.preventDefault();
@@ -30,10 +33,12 @@ export function CouponBox({ lines, quote, onChange, disabled }: { lines: CartLin
     if (!c || busy) return;
     setBusy(true);
     setError(null);
+    setMustSignIn(false);
     try {
       onChange(await fetchQuote(c, lines));
       setCode("");
     } catch (err) {
+      setMustSignIn(err instanceof ApiFailure && err.code === "coupon_sign_in");
       setError(err instanceof ApiFailure ? err.fields.couponCode ?? err.fields.code ?? err.message : "Couldn't check that code. Please try again.");
     } finally {
       setBusy(false);
@@ -74,7 +79,17 @@ export function CouponBox({ lines, quote, onChange, disabled }: { lines: CartLin
           {busy ? "Checking…" : "Apply"}
         </button>
       </div>
-      {error && <p id={`${uid}-c-err`} role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+      {error && (
+        <p id={`${uid}-c-err`} role="alert" className="mt-1 text-xs text-danger">
+          {error}
+          {mustSignIn && (
+            <>
+              {" "}
+              <Link href="/account/sign-in?next=/cart" className="font-semibold text-accent underline underline-offset-4">Sign in</Link>
+            </>
+          )}
+        </p>
+      )}
     </form>
   );
 }

@@ -137,7 +137,7 @@ export default async function VendorProductPage({ params }: { params: Params }) 
                     </>
                   )}
                 </p>
-                <p className="mt-1 text-xs text-dim">Inclusive of GST</p>
+                {seller.gstRegistered && <p className="mt-1 text-xs text-dim">Inclusive of GST</p>}
               </div>
 
               <p className="mt-4 flex items-center gap-2 text-sm">

@@ -1,9 +1,7 @@
-import { ApiError, clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
-import { placeOrder } from "@/lib/server/orders";
-import { housekeeping } from "@/lib/server/housekeeping";
-import { onlinePaymentsEnabled, releaseUnpaidOrdersSoon, startOnlinePayment } from "@/lib/server/payments";
+import { clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
 import { currentCustomer } from "@/lib/server/customers";
-import { codEnabled } from "@/lib/server/cod";
+import { giveUpKey, placeOrderOnce, requestKey } from "@/lib/server/order-once";
+import { newToken } from "@/lib/server/security";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
 
 export const dynamic = "force-dynamic";
@@ -15,32 +13,30 @@ export const dynamic = "force-dynamic";
  *
  *   Online payment (Razorpay) or cash on delivery (src/lib/server/cod.ts).
  *   For online payment the Razorpay order is created here for the server's total, in paise; the browser only
- *   opens Checkout with it. Unpaid orders are released after UNPAID_HOLD_MINUTES.
+ *   opens Checkout with it. Unpaid orders are released after a while (holdMinutes).
+ *
+ * With `Idempotency-Key`, sending the same press again never makes a second order (order-once.ts): it
+ * answers with the first one, 200 instead of 201. A page opened before keys existed sends none.
  */
 export const POST = route(async (req: Request) => {
   guardMutation(req);
-  await rateLimit(`order:${clientIp(req)}`, 10, 10 * 60);
+  const ip = clientIp(req);
+  await rateLimit(`order-try:${ip}`, 120, 10 * 60);
+  const key = req.headers.has("idempotency-key") ? requestKey(req) : newToken();
   const input = await readJson(req, placeOrderSchema, 32 * 1024);
-  await rateLimit(`order-mobile:${input.customer.mobile}`, 10, 60 * 60);
-
-  if (input.paymentMethod === "cod" && !codEnabled()) {
-    throw new ApiError(409, "cod_unavailable", "Cash on delivery isn't available right now. Please pay online.");
-  }
   const me = await currentCustomer();
-  // Cash on delivery only for signed-in customers: a verified mobile or email stands behind the order.
-  if (input.paymentMethod === "cod" && !me) {
-    throw new ApiError(401, "sign_in_for_cod", "Please sign in to use cash on delivery.");
-  }
-  if (input.paymentMethod === "online" && !onlinePaymentsEnabled()) {
-    throw new ApiError(503, "payments_unavailable", "Online payment isn't available right now. Please try again in a few minutes.");
-  }
+  const placed = await placeOrderOnce(me?.id ?? null, key, input, `order:${ip}`);
+  return ok(placed, placed.repeated ? 200 : 201);
+});
 
-  releaseUnpaidOrdersSoon();
-  housekeeping();
-
-  const order = await placeOrder(input, me?.id ?? null);
-  const summary = { number: order.number, total: order.total };
-  if (input.paymentMethod === "cod") return ok({ order: summary, payment: null }, 201);
-  const payment = await startOnlinePayment(order);
-  return ok({ order: summary, payment }, 201);
+/**
+ * DELETE with `Idempotency-Key` → { order: { number, total, status, paid, cod } | null }: the shopper won't
+ * pay online for that press after all. An unpaid order is cancelled and its stock and coupon freed; one
+ * that was paid, or is cash, stands.
+ */
+export const DELETE = route(async (req: Request) => {
+  guardMutation(req);
+  await rateLimit(`order-try:${clientIp(req)}`, 120, 10 * 60);
+  const me = await currentCustomer();
+  return ok({ order: await giveUpKey(me?.id ?? null, requestKey(req)) });
 });

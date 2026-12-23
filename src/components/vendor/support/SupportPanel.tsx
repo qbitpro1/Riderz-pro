@@ -13,7 +13,7 @@ const FAQ: QA[] = [
   },
   {
     q: "What commission does Riderzpro charge?",
-    a: "Your commission rate is set when your store is approved and shown on your Payments page. It is charged on the order value, and 18% GST applies on the commission itself.",
+    a: "Your commission rate is set when your store is approved and shown on your Payments page. It is charged on the order value.",
   },
   {
     q: "When do I get paid?",

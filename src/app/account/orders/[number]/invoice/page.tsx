@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { OrderReceiptView } from "@/components/invoice/OrderReceiptView";
 import { CustomerInvoice, InvoiceFrame, InvoiceNotice } from "@/components/invoice/CustomerInvoice";
 import { customerInvoiceFor } from "@/lib/server/customer-invoice";
 import { customerPage } from "@/lib/server/customers";
 
-export const metadata: Metadata = { title: "Tax invoice", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Bill", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ number: string }> };
 
-/** The customer's GST tax invoice for Riderzpro's part of one of their own orders. */
+/** The bill of one of the customer's own orders: Riderzpro's tax invoice, or the order receipt. */
 export default async function OrderInvoicePage({ params }: Params) {
   const number = (await params).number.toUpperCase();
   const me = await customerPage(`/account/orders/${encodeURIComponent(number)}/invoice`);
@@ -17,13 +18,15 @@ export default async function OrderInvoicePage({ params }: Params) {
   if (!found) notFound();
 
   return (
-    <InvoiceFrame back={`/account/orders/${encodeURIComponent(number)}`} backLabel="Back to order" printable={found.state === "issued"}>
+    <InvoiceFrame back={`/account/orders/${encodeURIComponent(number)}`} backLabel="Back to order" printable={found.state === "issued" || found.state === "receipt"}>
       {found.state === "issued" ? (
         <CustomerInvoice inv={found.invoice.snapshot} />
+      ) : found.state === "receipt" ? (
+        <OrderReceiptView r={found.receipt} />
       ) : found.state === "pending" ? (
         <InvoiceNotice
-          title="Invoice not ready yet"
-          body="Your tax invoice is issued once the order is confirmed. Check back after you get the confirmation."
+          title="Not ready yet"
+          body="Your bill is here once the order is confirmed. Check back after you get the confirmation."
         />
       ) : (
         <InvoiceNotice

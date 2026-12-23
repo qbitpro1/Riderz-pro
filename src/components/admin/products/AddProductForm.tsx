@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { api, ApiFailure } from "@/lib/vendor/client";
@@ -20,6 +21,7 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[₹,\s]/
  * the same cover is quick to add.
  */
 export function AddProductForm({ families, apiBase = "/api/admin" }: { families: Family[]; /** The seller panel uses the same form with its own routes. */ apiBase?: string }) {
+  const gst = useGst();
   const [sku, setSku] = useState("");
   const [title, setTitle] = useState("");
   const [department, setDepartment] = useState<DepartmentSlug>("covers-guards");
@@ -182,7 +184,7 @@ export function AddProductForm({ families, apiBase = "/api/admin" }: { families:
         <legend className="eyebrow px-1">Price and stock</legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="label" htmlFor="ap-price">Selling price (₹, incl. GST)</label>
+            <label className="label" htmlFor="ap-price">Selling price (₹{gst ? ", incl. GST" : ""})</label>
             <input id="ap-price" className="field w-full" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="981" />
             {fe("price")}
           </div>

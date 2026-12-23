@@ -1,3 +1,4 @@
+import { gstRegistered } from "@/lib/invoice/supplier";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
@@ -102,7 +103,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <SectionHead
             eyebrow="Everything in stock"
             title="The full catalogue"
-            blurb={`${CATALOG_TOTALS.products} products across ${CATALOG_TOTALS.brands} brands. Filter by brand, category, type, price band or fitment. Prices include GST; installation is quoted separately.`}
+            blurb={`${CATALOG_TOTALS.products} products across ${CATALOG_TOTALS.brands} brands. Filter by brand, category, type, price band or fitment. ${gstRegistered() ? "Prices include GST; installation" : "Installation"} is quoted separately.`}
           />
           <CatalogBrowser items={items} initial={filters} />
         </div>

@@ -16,7 +16,7 @@ export default async function VendorOrdersPage() {
       <div className="space-y-6">
         <div>
           <h1 className="display-3">ORDERS</h1>
-          <p className="mt-2 max-w-2xl text-sm text-ash">Orders with Riderzpro&apos;s own products. Confirm each one: that sends the customer their invoice. Mark it delivered when it has arrived.</p>
+          <p className="mt-2 max-w-2xl text-sm text-ash">Orders with Riderzpro&apos;s own products. Confirm each one: that sends the customer their confirmation. Mark it shipped when it leaves and delivered when it has arrived.</p>
         </div>
         <HouseOrders initial={await houseOrders()} />
       </div>

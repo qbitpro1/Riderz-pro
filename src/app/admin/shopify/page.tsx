@@ -76,7 +76,7 @@ export default async function ShopifyAdminPage() {
         </ul>
         <p className="mt-3 max-w-2xl text-xs text-dim">
           Stock quantities are exported only for products without options, because stock is tracked per product on
-          the site. Set variant quantities in Shopify after importing. Prices include GST.
+          the site. Set variant quantities in Shopify after importing.
         </p>
 
         <h2 className="mt-10 font-display text-sm font-bold uppercase tracking-[0.12em]">Checklist</h2>

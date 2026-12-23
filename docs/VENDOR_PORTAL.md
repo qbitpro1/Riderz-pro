@@ -72,7 +72,7 @@ browser and had demo passwords and OTPs; none of its plumbing is used here.
    last four in clear. They are never sent to the browser except: the full bank number
    to an admin who presses "Reveal", which is audited.
 8. **Money** is integer rupees, GST inclusive. Settlement per delivered vendor order:
-   `settlementFor(subtotal, commissionRate)` (commission, 18% GST on commission, net).
+   `settlementFor(subtotal, commissionRate)` (commission, 18% GST on commission only while Riderzpro is registered for GST, net).
 9. **Dealer prices** (`dp` in the RECOIL/Autoform data) remain server-only exactly as
    before; nothing in the vendor portal may import the house catalogue internals into a
    client component.

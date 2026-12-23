@@ -27,7 +27,7 @@ const OFFLINE_NOTE: Record<Exclude<PaymentMethod, "online">, (paid: boolean) => 
   whatsapp: () => "Older WhatsApp order: payment was arranged with the customer on WhatsApp and isn't tracked here.",
   cod: (paid) =>
     paid
-      ? "Cash on delivery: marked paid when the order was completed. Check the cash with the rider or courier."
+      ? "Cash on delivery: marked paid when the order was completed. Check the cash with the rider or courier. A refund is sent by hand."
       : "Cash on delivery: collected at the door. The order turns paid when it is completed.",
 };
 

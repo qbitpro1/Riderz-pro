@@ -18,9 +18,10 @@ const STATE_TONE: Record<SettlementRow["state"], string> = {
 };
 
 function downloadCsv(data: PayoutOverview) {
-  const head = ["Order", "Delivered", "Status", "Gross", "Commission", "GST on commission", "Net", "Payout reference"];
+  const gst = data.settlements.some((s) => s.commissionGst > 0);
+  const head = ["Order", "Delivered", "Status", "Gross", "Commission", ...(gst ? ["GST on commission"] : []), "Net", "Payout reference"];
   const rows = data.settlements.map((s) => [
-    s.number, fmtDate(s.deliveredAt), STATE_LABEL[s.state], s.gross, s.commission, s.commissionGst, s.net, s.reference ?? "",
+    s.number, fmtDate(s.deliveredAt), STATE_LABEL[s.state], s.gross, s.commission, ...(gst ? [s.commissionGst] : []), s.net, s.reference ?? "",
   ]);
   const csv = [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -35,6 +36,8 @@ function downloadCsv(data: PayoutOverview) {
 
 export function PaymentsView({ data }: { data: PayoutOverview }) {
   const { summary, settlements, payouts, bank, delayDays } = data;
+  /** Riderzpro's commission carries GST only while it is registered for it. */
+  const gst = settlements.some((s) => s.commissionGst > 0);
   const cards = [
     { label: "In return window", value: summary.inWindow.net, note: `${summary.inWindow.count} order${summary.inWindow.count === 1 ? "" : "s"} · due ${delayDays} days after delivery`, icon: Clock, tone: "text-gold" },
     { label: "Due for payout", value: summary.due.net, note: `${summary.due.count} order${summary.due.count === 1 ? "" : "s"} · paid in the next payout run`, icon: Wallet, tone: "text-accent" },
@@ -94,7 +97,7 @@ export function PaymentsView({ data }: { data: PayoutOverview }) {
                     <th scope="col" className="px-4 py-3 font-bold">Status</th>
                     <th scope="col" className="px-4 py-3 text-right font-bold">Gross</th>
                     <th scope="col" className="px-4 py-3 text-right font-bold">Commission</th>
-                    <th scope="col" className="px-4 py-3 text-right font-bold">GST on commission</th>
+                    {gst && <th scope="col" className="px-4 py-3 text-right font-bold">GST on commission</th>}
                     <th scope="col" className="px-4 py-3 text-right font-bold">Net</th>
                   </tr>
                 </thead>
@@ -111,7 +114,7 @@ export function PaymentsView({ data }: { data: PayoutOverview }) {
                       </td>
                       <td className="px-4 py-3 text-right tnum">{rupees(s.gross)}</td>
                       <td className="px-4 py-3 text-right tnum">−{rupees(s.commission)}</td>
-                      <td className="px-4 py-3 text-right tnum">−{rupees(s.commissionGst)}</td>
+                      {gst && <td className="px-4 py-3 text-right tnum">−{rupees(s.commissionGst)}</td>}
                       <td className="px-4 py-3 text-right font-display font-bold tnum">{rupees(s.net)}</td>
                     </tr>
                   ))}
@@ -131,7 +134,7 @@ export function PaymentsView({ data }: { data: PayoutOverview }) {
                   <dl className="mt-3 space-y-1 text-sm">
                     <div className="flex justify-between"><dt className="text-ash">Gross</dt><dd className="tnum">{rupees(s.gross)}</dd></div>
                     <div className="flex justify-between"><dt className="text-ash">Commission</dt><dd className="tnum">−{rupees(s.commission)}</dd></div>
-                    <div className="flex justify-between"><dt className="text-ash">GST on commission</dt><dd className="tnum">−{rupees(s.commissionGst)}</dd></div>
+                    {gst && <div className="flex justify-between"><dt className="text-ash">GST on commission</dt><dd className="tnum">−{rupees(s.commissionGst)}</dd></div>}
                     <div className="flex justify-between border-t border-tint/8 pt-2"><dt className="font-bold">Net</dt><dd className="font-display font-bold tnum">{rupees(s.net)}</dd></div>
                   </dl>
                   {s.reference && <p className="mt-2 text-xs text-dim">Payout ref {s.reference}</p>}

@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql, sqlOne, containsPattern } from "@/lib/db/client";
 import { settlementFor } from "@/lib/vendor/types";
+import { billFor } from "@/lib/invoice/supplier";
 
 /**
  * ADMIN: CUSTOMERS AND REPORTS (read only, real data)
@@ -163,8 +164,8 @@ export async function salesReport(range: ReportRange): Promise<SalesReport> {
         WHERE ${LIVE} AND vo.status NOT IN ('cancelled','returned')`,
       p,
     ),
-    sql<{ subtotal: number; commission_rate: string; collected_by: "platform" | "seller" }>(
-      "SELECT subtotal, commission_rate, collected_by FROM vendor_orders WHERE status = 'delivered' AND delivered_at BETWEEN $1 AND $2",
+    sql<{ receipt: boolean; subtotal: number; commission_rate: string; collected_by: "platform" | "seller" }>(
+      "SELECT subtotal, commission_rate, collected_by, (SELECT o.receipt_at IS NOT NULL FROM orders o WHERE o.id = order_id) AS receipt FROM vendor_orders WHERE status = 'delivered' AND delivered_at BETWEEN $1 AND $2",
       p,
     ),
     sqlOne<{ paise: string; n: number }>(
@@ -201,7 +202,7 @@ export async function salesReport(range: ReportRange): Promise<SalesReport> {
   ]);
 
   const byStatus = Object.fromEntries(status.map((r) => [r.status, r.n]));
-  const settled = delivered.filter((d) => d.collected_by === "platform").map((d) => settlementFor(d.subtotal, Number(d.commission_rate)));
+  const settled = delivered.filter((d) => d.collected_by === "platform").map((d) => settlementFor(d.subtotal, Number(d.commission_rate), billFor(d.receipt ? new Date(0) : null) === "invoice"));
   const counterGross = delivered.filter((d) => d.collected_by === "seller").reduce((n, d) => n + d.subtotal, 0);
   const total = sums?.total ?? 0;
   const placed = sums?.n ?? 0;
@@ -325,8 +326,8 @@ export async function sellerReport(range: ReportRange, vendorId: string | null =
         GROUP BY vo.vendor_id`,
       p,
     ),
-    sql<{ vendor_id: string; subtotal: number; commission_rate: string; collected_by: "platform" | "seller" }>(
-      `SELECT vo.vendor_id, vo.subtotal, vo.commission_rate, vo.collected_by
+    sql<{ receipt: boolean; vendor_id: string; subtotal: number; commission_rate: string; collected_by: "platform" | "seller" }>(
+      `SELECT vo.vendor_id, vo.subtotal, vo.commission_rate, vo.collected_by, (SELECT o.receipt_at IS NOT NULL FROM orders o WHERE o.id = vo.order_id) AS receipt
          FROM vendor_orders vo JOIN vendors v ON v.id = vo.vendor_id
         WHERE vo.status = 'delivered' AND vo.delivered_at BETWEEN $1 AND $2 AND ${ONE}`,
       p,
@@ -361,7 +362,7 @@ export async function sellerReport(range: ReportRange, vendorId: string | null =
   const rows: SellerReportRow[] = vendors.map((v) => {
     const pl = placedBy.get(v.id);
     const mine = delivered.filter((d) => d.vendor_id === v.id);
-    const settled = mine.filter((d) => d.collected_by !== "seller").map((d) => settlementFor(d.subtotal, Number(d.commission_rate)));
+    const settled = mine.filter((d) => d.collected_by !== "seller").map((d) => settlementFor(d.subtotal, Number(d.commission_rate), billFor(d.receipt ? new Date(0) : null) === "invoice"));
     const sum = (k: "gross" | "commission" | "commissionGst" | "net") => settled.reduce((n, s) => n + s[k], 0);
     return {
       id: v.id,

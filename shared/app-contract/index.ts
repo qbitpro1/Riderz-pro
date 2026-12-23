@@ -8,7 +8,7 @@
  * removed or given another meaning. A breaking change is v2.
  *
  * Answers are { ok: true, ...data } or { ok: false, error, message, fields? }. Money is whole rupees,
- * GST included. Every request names the app: `X-Riderzpro-App: android/1.2.0`; signed-in ones send
+ * all charges in it. Every request names the app: `X-Riderzpro-App: android/1.2.0`; signed-in ones send
  * `Authorization: Bearer <token>`.
  */
 
@@ -71,6 +71,8 @@ export type AppConfig = {
   imageWidths: number[];
   searchSuggestions: string[];
   states: string[];
+  /** Riderzpro is registered for GST: only then may the app say anything about GST. Missing: it isn't. */
+  gst?: boolean;
   support: { phone: string; email: string };
 };
 
@@ -209,6 +211,8 @@ export type OrderPart = {
   status: string | null;
   courier: string | null;
   trackingNumber: string | null;
+  /** The courier's tracking page. */
+  trackingUrl?: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;
   items: { id: string; title: string; variant: string | null; qty: number; unitPrice: number; installPrice: number; lineTotal: number; product: { slug: string; seller: string | null } | null; /** The cart line that orders it again. */ lineId: string | null }[];
@@ -235,8 +239,23 @@ export type Tracking = {
   }[];
 };
 
-/** A GST invoice as issued. "pending": comes once the order is confirmed. "none": this order has none from Riderzpro. */
-export type InvoiceAnswer = { state: "issued"; invoice: Invoice } | { state: "pending" | "none" };
+/** The order's tax invoice as issued. "pending": comes once the order is confirmed. "none": this order has none from Riderzpro. */
+export type InvoiceAnswer = { state: "issued"; invoice: Invoice } | { state: "pending" | "none"; /** Given instead of an invoice when Riderzpro wasn't registered for GST: nothing on it is about tax. */ receipt?: Receipt };
+
+/** What was bought and what it cost. `amount` covers the quantity and its installation; `seller` null is Riderzpro's own. */
+export type Receipt = {
+  number: string;
+  placedAt: string;
+  from: { name: string; email: string; phone: string };
+  buyer: { name: string; phone: string; address: string; city: string; state: string; pincode: string };
+  items: { title: string; variant: string | null; qty: number; unitPrice: number; installPrice: number; amount: number; seller: string | null }[];
+  subtotal: number;
+  delivery: number;
+  discount: number;
+  couponCode: string | null;
+  total: number;
+  payment: string;
+};
 
 export type Invoice = {
   number: string;
@@ -270,6 +289,8 @@ export type Order = OrderSummary & {
   state: string;
   pincode: string;
   notes: string | null;
+  /** What its customer gets: an order confirmed before Riderzpro registered for GST has a receipt. */
+  bill?: "invoice" | "receipt";
   parts: OrderPart[];
   payment: { method: string; status: string; label: string; refundedRupees: number } | null;
   /** What can be reviewed now. productSlug null = the order as a whole. */

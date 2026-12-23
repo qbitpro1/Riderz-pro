@@ -1,5 +1,7 @@
 import "server-only";
 
+import { UNPAID_HOLD_MINUTES } from "@/lib/payments/types";
+
 /**
  * RAZORPAY REST CLIENT (plain fetch, no SDK)
  *
@@ -100,7 +102,15 @@ export function createRazorpayOrder(input: { amountPaise: number; receipt: strin
     currency: "INR",
     receipt: input.receipt.slice(0, 40),
     notes: input.notes,
+    // Collect the money as soon as the bank approves it, whatever the dashboard's own setting says. An
+    // approval that comes later than this is left alone, and Razorpay gives it back by itself.
+    payment: { capture: "automatic", capture_options: { automatic_expiry_period: UNPAID_HOLD_MINUTES, refund_speed: "normal" } },
   });
+}
+
+/** POST /v1/payments/{id}/capture: collects a payment the bank has approved. Only "captured" is money received. */
+export function capturePayment(paymentId: string, amountPaise: number): Promise<RazorpayPayment> {
+  return call<RazorpayPayment>("POST", `/v1/payments/${encodeURIComponent(paymentId)}/capture`, { amount: amountPaise, currency: "INR" });
 }
 
 export function fetchPayment(paymentId: string): Promise<RazorpayPayment> {

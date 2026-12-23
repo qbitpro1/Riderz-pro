@@ -1,3 +1,4 @@
+import { gstRegistered } from "@/lib/invoice/supplier";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -171,7 +172,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               ? "This is a receipt for your order, not a tax invoice."
               : gstExempt
                 ? "Prices include GST. The seller is not registered for GST, so no tax is charged."
-                : order.store ? "Prices include GST." : "Prices include GST. Shipping charged by Riderzpro is invoiced separately."}{" "}
+                : order.store ? "Prices include GST." : `Prices include GST. Shipping charged by Riderzpro is ${gstRegistered() ? "invoiced" : "billed"} separately.`}{" "}
             This is a computer-generated document.
           </p>
         </section>

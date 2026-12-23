@@ -1,4 +1,5 @@
 import { SITE } from "@/lib/data/site";
+import { gstRegistered, invoiceSupplier } from "@/lib/invoice/supplier";
 import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 
 export type PolicySection = {
@@ -20,6 +21,10 @@ export type Policy = {
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
+/** Nothing here speaks of GST until Riderzpro is registered for it (supplier.ts). */
+const GST = gstRegistered();
+const PRICES = GST ? "Prices shown online include GST unless stated otherwise." : "The price shown is the price you pay, with nothing extra at checkout except delivery, and installation if you choose it.";
+
 const env = (k: string) => (process.env[k] ?? "").trim();
 
 /**
@@ -31,8 +36,8 @@ const env = (k: string) => (process.env[k] ?? "").trim();
 export function businessDetails() {
   return {
     legalName: env("INVOICE_LEGAL_NAME") || SITE.legalName,
-    gstin: env("INVOICE_GSTIN").toUpperCase() || SITE.gstin,
-    address: env("INVOICE_ADDRESS") || SITE.registeredOffice,
+    gstin: invoiceSupplier()?.gstin ?? "",
+    address: env("INVOICE_ADDRESS"),
     officer: {
       name: env("GRIEVANCE_OFFICER_NAME"),
       email: env("GRIEVANCE_OFFICER_EMAIL") || SITE.email,
@@ -79,7 +84,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "dispatch",
         heading: "Dispatch times",
         body: [
-          "Every in-stock order is dispatched within 24 hours of being placed, whether it is a Riderzpro product or a seller's. You get the courier and tracking number in My orders as soon as it ships.",
+          "Every in-stock order is dispatched within 24 hours of being placed, whether it is a Riderzpro product or a seller's. My orders shows when it ships, with the courier and tracking number where there is one.",
           "Made-to-order items — seat covers, painted spoilers, custom audio enclosures — carry the lead time shown on the product page. They follow the made-to-order terms on the Returns page.",
         ],
       },
@@ -177,21 +182,21 @@ export const SUPPORT_POLICIES: Policy[] = [
     title: "WARRANTY",
     eyebrow: "Customer support",
     intro:
-      "Warranty is different for every product. Each product page shows its own warranty period, and your invoice confirms it for every item you bought.",
+      "Warranty is different for every product. Each product page shows its own warranty period.",
     sections: [
       {
         id: "product-warranties",
         heading: "Warranty by product",
         body: [
           "The warranty period is set for each product by its maker or seller, and it can be a few months, a year or longer. Where we have it, it is shown on the product page under Product details; if a product page shows no warranty, ask us before you buy and we will confirm it.",
-          "Your invoice lists the warranty for each item. That is the period that applies to your order.",
+          "The period shown when you ordered is the one that applies to your order.",
         ],
       },
       {
         id: "workmanship",
         heading: "Fitting",
         body: [
-          "Where we fit a product for you, the warranty on the fitting depends on the product and the work involved. It is confirmed when the installation is booked and written on your invoice.",
+          "Where we fit a product for you, the warranty on the fitting depends on the product and the work involved. It is confirmed when the installation is booked and confirmed to you in writing.",
           "If something we fitted rattles, leaks, fails or comes loose within that period, we fix it free.",
         ],
       },
@@ -207,7 +212,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "claims",
         heading: "Making a warranty claim",
         body: [
-          "Send us a message from the Contact page with your invoice number. We confirm how your claim will be handled; where a manufacturer replacement is required, we raise it and hand you the replacement — you never deal with the brand directly.",
+          "Send us a message from the Contact page with your order number. We confirm how your claim will be handled; where a manufacturer replacement is required, we raise it and hand you the replacement — you never deal with the brand directly.",
         ],
       },
     ],
@@ -243,7 +248,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "workmanship",
         heading: "Workmanship warranty",
         body: [
-          "The warranty on fitting depends on the product and the work involved; it is confirmed when the installation is booked and written on your invoice. The full terms are on the Warranty page.",
+          "The warranty on fitting depends on the product and the work involved; it is confirmed when the installation is booked and confirmed to you in writing. The full terms are on the Warranty page.",
         ],
       },
     ],
@@ -252,22 +257,22 @@ export const SUPPORT_POLICIES: Policy[] = [
     slug: "payments",
     title: "PAYMENTS",
     eyebrow: "Customer support",
-    intro: "How you pay for an order, prices and GST, and refunds.",
+    intro: GST ? "How you pay for an order, prices and GST, and refunds." : "How you pay for an order, prices, and refunds.",
     sections: [
       {
         id: "how-to-pay",
         heading: "How to pay",
         body: [
-          "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through, and your tax invoice is in My orders.",
+          "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through, and its bill is in My orders.",
           "If an online payment isn't completed within 30 minutes, the order is cancelled and nothing is charged. If money left your account anyway, it is refunded.",
           "Cash on delivery: on orders up to ₹10,000 you can choose to pay in cash or by UPI when the order arrives. We may call to confirm a cash on delivery order before it ships. A refund on a cash on delivery order is paid to your bank account or UPI.",
         ],
       },
       {
         id: "prices",
-        heading: "Prices and GST",
+        heading: GST ? "Prices and GST" : "Prices",
         body: [
-          "Prices shown online include GST unless stated otherwise. Shipping is added as described on the Shipping page.",
+          `${PRICES} Shipping is added as described on the Shipping page.`,
         ],
       },
       {
@@ -413,7 +418,7 @@ export const LEGAL_POLICIES: Policy[] = [
         id: "orders-and-prices",
         heading: "Orders, prices and estimates",
         body: [
-          "Prices shown online include GST unless stated otherwise. Orders are paid online at checkout through Razorpay and confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check.",
+          `${PRICES} Orders are paid online at checkout through Razorpay and confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check.`,
           "We honour a written quote for 15 days. Where a part price moves because of an import duty or exchange rate change, we tell you before proceeding and you may cancel free of charge.",
         ],
       },

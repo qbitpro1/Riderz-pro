@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { sql, transaction, type Query } from "@/lib/db/client";
 import {
   PAYMENT_STATUS_LABELS,
+  GUEST_HOLD_MINUTES,
   UNPAID_HOLD_MINUTES,
   paiseToText,
   type AdminPaymentRow,
@@ -17,11 +18,14 @@ import {
   type RefundStatus,
 } from "@/lib/payments/types";
 import { rupeesToPaise, verifyCheckoutSignature, verifyWebhookSignature } from "@/lib/payments/signature";
+import { giveReceipt } from "./customer-invoice";
 import { ApiError } from "./http";
 import { cancelUnpaidOnlineOrder, codToCollect, notifySellersOfOrder, type PlacedOrderRecord } from "./orders";
+import { emailTeamMoneyToReturn } from "./order-emails";
 import { onOrderConfirmed } from "./payments-hooks";
 import {
   RazorpayError,
+  capturePayment,
   createRazorpayOrder,
   createRazorpayRefund,
   fetchOrderPayments,
@@ -39,13 +43,16 @@ import { audit } from "./vendors";
  *   1. POST /api/orders {paymentMethod:"online"} → placeOrder prices everything from the server's own
  *      data and takes the stock, then startOnlinePayment creates a Razorpay order for exactly that
  *      total. The browser gets only the key id, the Razorpay order id and the amount.
- *   2. Razorpay Checkout → POST /api/payments/razorpay/verify: HMAC signature check, then markPaid.
+ *   2. Razorpay Checkout → POST /api/payments/razorpay/verify: HMAC signature check, then markPaid once
+ *      Razorpay says the money is captured. One that is only authorised is captured first.
  *   3. Webhook (payment.captured / order.paid / payment.failed / refund.*) does the same server to
  *      server, deduplicated by event id, so a closed tab never loses a payment.
- *   4. releaseUnpaidOrders cancels online orders still unpaid after UNPAID_HOLD_MINUTES and puts
+ *   4. releaseUnpaidOrders cancels online orders still unpaid after their hold (holdMinutes) and puts
  *      their stock back (it asks Razorpay first, so a payment that did go through is kept).
  *      giveUpUnpaidOrder does the same at once when the shopper picks another way to pay.
- *   5. Refunds are started by an admin (adminRefund) and settled by refund.* webhooks.
+ *   5. Refunds are started by an admin (adminRefund) and settled by refund.* webhooks. Money that came for a
+ *      cancelled order, twice, or in the wrong amount is never sent back by itself: the team is emailed and
+ *      sees it on Admin → Refunds (moneyToReturn).
  *
  * Units: orders.total is integer RUPEES; every `*_paise` / `*Paise` value is integer PAISE.
  * Without RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET online payment is switched off everywhere (the
@@ -53,7 +60,7 @@ import { audit } from "./vendors";
  */
 
 /** Checkout closes itself after this long, well inside the stock hold, so a late payment is rare. */
-const CHECKOUT_TIMEOUT_SECONDS = 15 * 60;
+export const CHECKOUT_TIMEOUT_SECONDS = 15 * 60;
 
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 const SYSTEM = { type: "system" as const, id: "payments" };
@@ -136,11 +143,13 @@ async function markPaid(
   const detail = { orderId: p.order_id, number: p.number, razorpayOrderId: input.razorpayOrderId, paymentId: input.paymentId, via: input.via };
   if (input.amountPaise !== null && (input.amountPaise !== p.amount_paise || (input.currency ?? "INR") !== p.currency)) {
     await audit(SYSTEM, "payment.amount_mismatch", { detail: { ...detail, expected: p.amount_paise, got: input.amountPaise, currency: input.currency } }, q);
+    await keepStray(q, p.order_id, input.paymentId, input.amountPaise, "wrong_amount");
     return { outcome: "amount_mismatch", orderId: p.order_id };
   }
   if (p.status === "paid") {
     if (p.razorpay_payment_id === input.paymentId) return { outcome: "already", orderId: p.order_id };
     await audit(SYSTEM, "payment.second_payment", { detail: { ...detail, firstPaymentId: p.razorpay_payment_id } }, q);
+    await keepStray(q, p.order_id, input.paymentId, input.amountPaise ?? p.amount_paise, "second");
     return { outcome: "other_payment", orderId: p.order_id };
   }
 
@@ -150,6 +159,8 @@ async function markPaid(
       WHERE id = $1`,
     [p.id, input.paymentId, input.method, input.via, input.eventId ?? null],
   );
+  // Reported with a wrong amount first, and right now: it counts after all.
+  await q("UPDATE stray_payments SET resolved_at = now(), resolved_by = 'payments', note = 'Counted for the order' WHERE razorpay_payment_id = $1 AND resolved_at IS NULL", [input.paymentId]);
   if (p.order_status === "cancelled") {
     // e.g. it expired unpaid and the stock went back on sale, then the money arrived: refund it.
     await q("UPDATE orders SET payment_status = 'paid', paid_at = now(), updated_at = now() WHERE id = $1", [p.order_id]);
@@ -162,8 +173,24 @@ async function markPaid(
       WHERE id = $1`,
     [p.order_id],
   );
+  await giveReceipt(q, p.order_id);
   await audit(SYSTEM, "payment.paid", { detail: { ...detail, amountPaise: p.amount_paise } }, q);
   return { outcome: "confirmed", orderId: p.order_id };
+}
+
+/** Money received that the order can't use: kept for the team to return (moneyToReturn). Once per payment. */
+async function keepStray(q: Query, orderId: string, paymentId: string, amountPaise: number, kind: "second" | "wrong_amount"): Promise<void> {
+  if (amountPaise <= 0) return;
+  await q("INSERT INTO stray_payments (id, order_id, razorpay_payment_id, amount_paise, kind) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (razorpay_payment_id) DO NOTHING", [
+    newId("sty"), orderId, paymentId, amountPaise, kind,
+  ]);
+}
+
+/** After commit: tells the team when a payment has to go back. Once per payment; never throws. */
+async function tellTeam(res: { outcome: PaidOutcome; orderId?: string }, paymentId: string): Promise<void> {
+  const why = { paid_after_cancel: "cancelled", other_payment: "second", amount_mismatch: "wrong_amount" } as const;
+  const reason = res.outcome in why ? why[res.outcome as keyof typeof why] : null;
+  if (reason && res.orderId) await emailTeamMoneyToReturn(res.orderId, reason, paymentId);
 }
 
 /** A payment attempt failed. The order stays open (the shopper can try again) until it expires. */
@@ -203,27 +230,32 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<VerifyR
     throw new ApiError(400, "bad_signature", "We couldn't confirm this payment. If money left your account, contact us with your order number.");
   }
 
-  // Cross-check with Razorpay when it answers; the signature alone is enough when it doesn't.
-  let fetched: RazorpayPayment | null = null;
+  // The signature proves the shopper finished paying, not that the money is ours: ask Razorpay.
+  const waiting = () => new ApiError(409, "payment_pending", "Your payment went through and we're confirming it. Please don't pay again; check your order in a few minutes.");
+  let fetched: RazorpayPayment;
   try {
     fetched = await fetchPayment(input.razorpayPaymentId);
   } catch (err) {
-    console.warn("[payments] payment lookup failed; relying on the signature", err instanceof Error ? err.message : err);
+    console.warn("[payments] payment lookup failed; the webhook or the next check settles it", err instanceof Error ? err.message : err);
+    throw waiting();
   }
-  if (fetched && (fetched.order_id !== input.razorpayOrderId || fetched.status === "failed" || fetched.status === "created")) {
+  if (fetched.order_id !== input.razorpayOrderId || fetched.status === "failed" || fetched.status === "created") {
     throw new ApiError(400, "payment_mismatch", "We couldn't confirm this payment. If money left your account, contact us with your order number.");
   }
+  if (fetched.status === "authorized") fetched = (await captureFor(input.razorpayOrderId, fetched)) ?? fetched;
+  if (fetched.status === "authorized") throw waiting();
 
   const res = await transaction((q) =>
     markPaid(q, {
       razorpayOrderId: input.razorpayOrderId,
       paymentId: input.razorpayPaymentId,
-      amountPaise: fetched ? fetched.amount : null,
-      currency: fetched ? fetched.currency : null,
-      method: fetched?.method ?? null,
+      amountPaise: fetched.amount,
+      currency: fetched.currency,
+      method: fetched.method ?? null,
       via: "checkout",
     }),
   );
+  await tellTeam(res, input.razorpayPaymentId);
   if (res.outcome === "unknown_order") throw new ApiError(404, "not_found", "We couldn't find the order for this payment.");
   if (res.outcome === "amount_mismatch") throw new ApiError(400, "payment_mismatch", "The amount paid doesn't match the order. Please contact us.");
   if (res.outcome === "confirmed") await afterPaid(res.orderId!);
@@ -235,6 +267,28 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<VerifyR
     )
   )[0];
   return { number: o.number, total: o.total, paymentStatus: o.payment_status, orderStatus: o.status, paidAfterCancel: o.status === "cancelled" };
+}
+
+/**
+ * Collects a payment the bank approved but Razorpay hasn't captured, while its order still wants it: a
+ * cancelled or already paid order's is left alone, and Razorpay returns it by itself. Null when it wasn't.
+ */
+async function captureFor(razorpayOrderId: string, payment: RazorpayPayment): Promise<RazorpayPayment | null> {
+  const p = (
+    await sql<{ amount_paise: number; status: string; payment_status: string }>(
+      "SELECT p.amount_paise, o.status, o.payment_status FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.razorpay_order_id = $1",
+      [razorpayOrderId],
+    )
+  )[0];
+  if (!p || p.status !== "placed" || !["pending", "failed"].includes(p.payment_status) || payment.amount !== p.amount_paise || payment.currency !== "INR") return null;
+  try {
+    return await capturePayment(payment.id, payment.amount);
+  } catch (err) {
+    // Razorpay may just have captured it by itself, which it answers as an error.
+    console.warn("[payments] capture failed", err instanceof Error ? err.message : err);
+    const now = await fetchPayment(payment.id).catch(() => null);
+    return now?.status === "captured" ? now : null;
+  }
 }
 
 /* ---------------------------------------------------------------- webhook */
@@ -272,6 +326,7 @@ export async function handleRazorpayWebhook(raw: string, signature: string | nul
   const razorpayOrderId = str(pay.order_id) ?? str(ord.id);
 
   let confirmed: string | null = null;
+  let paid: { res: Awaited<ReturnType<typeof markPaid>>; paymentId: string } | null = null;
   const result = await transaction(async (q): Promise<WebhookResult> => {
     const fresh = await q("INSERT INTO payment_webhook_events (event_id, event, razorpay_order_id) VALUES ($1,$2,$3) ON CONFLICT (event_id) DO NOTHING RETURNING event_id", [
       eventId,
@@ -298,6 +353,7 @@ export async function handleRazorpayWebhook(raw: string, signature: string | nul
           eventId,
         });
         outcome = r.outcome;
+        paid = { res: r, paymentId };
         if (r.outcome === "confirmed") confirmed = r.orderId!;
         break;
       }
@@ -316,6 +372,7 @@ export async function handleRazorpayWebhook(raw: string, signature: string | nul
     return { status: outcome === "ignored" ? "ignored" : "processed", outcome };
   });
   if (confirmed) await afterPaid(confirmed);
+  if (paid !== null) await tellTeam((paid as { res: Awaited<ReturnType<typeof markPaid>> }).res, (paid as { paymentId: string }).paymentId);
   return result;
 }
 
@@ -355,7 +412,15 @@ async function applyRefundEvent(q: Query, r: Record<string, unknown>, status: Re
   const amount = int(r.amount);
   if (!refundId || !paymentId || amount === null || amount <= 0) return "ignored";
   const p = (await q<{ id: string; order_id: string }>("SELECT id, order_id FROM payments WHERE razorpay_payment_id = $1 FOR UPDATE", [paymentId]))[0];
-  if (!p) return "unknown_payment";
+  if (!p) {
+    // Money the order couldn't use, returned from the Razorpay dashboard: off the team's list.
+    const stray = await q<{ order_id: string }>(
+      `UPDATE stray_payments SET resolved_at = now(), resolved_by = 'razorpay', note = 'Refunded in the Razorpay dashboard'
+        WHERE razorpay_payment_id = $1 AND resolved_at IS NULL AND $2 = 'processed' AND $3 >= amount_paise RETURNING order_id`,
+      [paymentId, status, amount],
+    );
+    return stray[0] ? "stray_refunded" : "unknown_payment";
+  }
   const ours = str(obj(r.notes).refund_id) ?? str(r.receipt);
 
   const existing = (
@@ -470,17 +535,20 @@ const STILL_OPEN_SECONDS = 10 * 60;
 type AtRazorpay = "paid" | "authorized" | "open" | "mismatch" | "unpaid";
 
 /** Asks Razorpay what became of an order's payment, and records it when it did go through. Throws when Razorpay can't be asked. */
-async function askRazorpay(razorpayOrderId: string): Promise<AtRazorpay> {
+async function askRazorpay(razorpayOrderId: string, opts: { capture?: boolean } = {}): Promise<AtRazorpay> {
   const payments = await fetchOrderPayments(razorpayOrderId);
-  const captured = payments.find((p) => p.status === "captured");
+  let captured = payments.find((p) => p.status === "captured");
+  const approved = payments.find((p) => p.status === "authorized");
+  if (!captured && approved && opts.capture) captured = (await captureFor(razorpayOrderId, approved)) ?? undefined;
   if (captured) {
     const res = await transaction((q) =>
       markPaid(q, { razorpayOrderId, paymentId: captured.id, amountPaise: captured.amount, currency: captured.currency, method: captured.method ?? null, via: "reconcile" }),
     );
+    await tellTeam(res, captured.id);
     if (res.outcome === "confirmed") await afterPaid(res.orderId!);
     return res.outcome === "confirmed" || res.outcome === "already" ? "paid" : "mismatch";
   }
-  if (payments.some((p) => p.status === "authorized")) return "authorized";
+  if (approved) return "authorized";
   const recent = Date.now() / 1000 - STILL_OPEN_SECONDS;
   return payments.some((p) => p.status === "created" && (p.created_at ?? recent + 1) > recent) ? "open" : "unpaid";
 }
@@ -497,7 +565,7 @@ async function cancelUnpaid(orderId: string, reason: string): Promise<boolean> {
 
 /**
  * The shopper gave up paying for this order (they chose another way to pay), so its stock and coupon
- * needn't wait UNPAID_HOLD_MINUTES. The caller has checked that the order is theirs. Afterwards the order
+ * needn't wait for the hold to end. The caller has checked that the order is theirs. Afterwards the order
  * is cancelled or paid; anything in doubt throws and leaves it as it is, so nobody pays for one order and
  * places another. Two calls at once are safe: the order's row is locked and checked again.
  */
@@ -523,22 +591,22 @@ export async function giveUpUnpaidOrder(order: { id: string; number: string; age
 }
 
 /**
- * Cancel online orders still unpaid after `olderThanMinutes` and put their stock back. Before
+ * Cancel online orders still unpaid when their hold ends (or after `olderThanMinutes`) and put their stock back. Before
  * releasing one it asks Razorpay whether a payment did go through (then it's confirmed instead);
  * if Razorpay can't be asked it waits, up to six hours. Safe to run often and on several servers.
  *
  * Call it from housekeeping (and it also runs, throttled, on new orders: releaseUnpaidOrdersSoon).
  */
 export async function releaseUnpaidOrders(opts: { olderThanMinutes?: number; limit?: number } = {}): Promise<{ released: string[]; paid: string[]; waiting: string[] }> {
-  const minutes = Math.max(1, Math.floor(opts.olderThanMinutes ?? UNPAID_HOLD_MINUTES));
+  const all = opts.olderThanMinutes === undefined ? null : Math.max(1, Math.floor(opts.olderThanMinutes));
   const rows = await sql<{ id: string; number: string; created_at: Date; total: number; razorpay_order_id: string | null }>(
     `SELECT o.id, o.number, o.created_at, o.total,
             (SELECT p.razorpay_order_id FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS razorpay_order_id
        FROM orders o
       WHERE o.payment_method = 'online' AND o.payment_status IN ('pending','failed') AND o.status = 'placed'
-        AND o.created_at < now() - make_interval(mins => $1)
-      ORDER BY o.created_at LIMIT $2`,
-    [minutes, Math.min(Math.max(1, opts.limit ?? 50), 200)],
+        AND o.created_at < now() - make_interval(mins => CASE WHEN o.customer_id IS NULL THEN $1::int ELSE $2::int END)
+      ORDER BY o.created_at LIMIT $3`,
+    [all ?? GUEST_HOLD_MINUTES, all ?? UNPAID_HOLD_MINUTES, Math.min(Math.max(1, opts.limit ?? 50), 200)],
   );
   const out = { released: [] as string[], paid: [] as string[], waiting: [] as string[] };
   const keys = razorpayKeys();
@@ -546,13 +614,13 @@ export async function releaseUnpaidOrders(opts: { olderThanMinutes?: number; lim
   for (const r of rows) {
     if (keys && r.razorpay_order_id) {
       try {
-        const at = await askRazorpay(r.razorpay_order_id);
+        const at = await askRazorpay(r.razorpay_order_id, { capture: true });
         if (at === "paid") {
           out.paid.push(r.number);
           continue;
         }
         if (at === "authorized") {
-          out.waiting.push(r.number); // being captured right now
+          out.waiting.push(r.number); // approved, and not captured yet: asked again next time
           continue;
         }
       } catch (err) {
@@ -588,6 +656,60 @@ export function releaseUnpaidOrdersSoon(): void {
   } catch {
     void task();
   }
+}
+
+/* ------------------------------------------------------- money to return */
+
+/**
+ * Orders whose online money still has to go back, as `due`: paid but cancelled, with a cancelled or returned
+ * part and no refund started for it, or holding a payment they can't use. `suggested` is in paise.
+ */
+const MONEY_DUE_SQL = `
+  SELECT * FROM (
+    SELECT o.id AS order_id, o.number, o.created_at, p.razorpay_payment_id, NULL::text AS stray_id,
+           CASE WHEN o.status = 'cancelled' THEN 'cancelled' ELSE 'part' END AS kind,
+           (CASE WHEN o.status = 'cancelled' THEN p.amount_paise - done.paise
+                 -- A refund made after the last part closed was the team's answer to it, whatever its amount.
+                 WHEN done.last >= closed.last THEN 0
+                 ELSE LEAST(p.amount_paise, 100 * (closed.sellers + closed.own)) - done.paise END)::int AS suggested
+      FROM orders o
+      JOIN payments p ON p.order_id = o.id AND p.status = 'paid'
+      CROSS JOIN LATERAL (SELECT COALESCE(sum(r.amount_paise), 0) AS paise, max(r.created_at) AS last FROM refunds r WHERE r.payment_id = p.id AND r.status <> 'failed') done
+      CROSS JOIN LATERAL (
+        SELECT (SELECT COALESCE(sum(vo.subtotal), 0) FROM vendor_orders vo WHERE vo.order_id = o.id AND vo.status IN ('cancelled','returned')) AS sellers,
+               CASE WHEN o.house_returned_at IS NULL THEN 0
+                    ELSE GREATEST(0, (SELECT COALESCE(sum(i.line_total), 0) FROM order_items i WHERE i.order_id = o.id AND i.vendor_order_id IS NULL) - o.discount) END AS own,
+               GREATEST(o.house_returned_at, (SELECT max(COALESCE(vo.returned_at, vo.cancelled_at)) FROM vendor_orders vo WHERE vo.order_id = o.id AND vo.status IN ('cancelled','returned'))) AS last
+      ) closed
+     WHERE o.payment_method = 'online' AND o.payment_status IN ('paid','partially_refunded')
+    UNION ALL
+    SELECT s.order_id, o.number, s.created_at, s.razorpay_payment_id, s.id, s.kind, s.amount_paise
+      FROM stray_payments s JOIN orders o ON o.id = s.order_id WHERE s.resolved_at IS NULL
+  ) due WHERE suggested > 0`;
+
+export type MoneyDue = { orderId: string; number: string; at: string; kind: "cancelled" | "part" | "second" | "wrong_amount"; paymentId: string | null; strayId: string | null; amountPaise: number };
+
+/** For Admin → Refunds, oldest first. */
+export async function moneyToReturn(): Promise<MoneyDue[]> {
+  const rows = await sql<{ order_id: string; number: string; created_at: Date; kind: MoneyDue["kind"]; razorpay_payment_id: string | null; stray_id: string | null; suggested: number }>(
+    `${MONEY_DUE_SQL} ORDER BY created_at LIMIT 200`,
+  );
+  return rows.map((r) => ({ orderId: r.order_id, number: r.number, at: iso(r.created_at)!, kind: r.kind, paymentId: r.razorpay_payment_id, strayId: r.stray_id, amountPaise: r.suggested }));
+}
+
+/** How many there are (the admin home page). Null when the database can't be reached. */
+export async function moneyToReturnCount(): Promise<number | null> {
+  return sql<{ n: number }>(`SELECT count(*)::int AS n FROM (${MONEY_DUE_SQL}) x`).then((r) => r[0]?.n ?? 0, () => null);
+}
+
+/** The team returned a payment the order couldn't use (from the Razorpay dashboard): off the list. */
+export async function resolveStray(actor: string, id: string, note: string, ip: string): Promise<void> {
+  const rows = await sql<{ order_id: string; razorpay_payment_id: string }>(
+    "UPDATE stray_payments SET resolved_at = now(), resolved_by = $2, note = $3 WHERE id = $1 AND resolved_at IS NULL RETURNING order_id, razorpay_payment_id",
+    [id, actor, note],
+  );
+  if (!rows[0]) throw new ApiError(404, "not_found", "That payment is already dealt with.");
+  await audit({ type: "admin", id: actor }, "payment.stray_resolved", { ip, detail: { orderId: rows[0].order_id, paymentId: rows[0].razorpay_payment_id, note } });
 }
 
 /* ------------------------------------------------------------ read views */
@@ -633,8 +755,12 @@ export async function adminPaymentSummary(orderId: string): Promise<AdminPayment
        FROM refunds WHERE order_id = $1 ORDER BY created_at`,
     [orderId],
   );
+  // Sellers' parts that were cancelled or returned, and Riderzpro's own if it came back (less its coupon).
   const closedParts = await sql<{ n: number }>(
-    "SELECT COALESCE(sum(subtotal), 0)::int AS n FROM vendor_orders WHERE order_id = $1 AND status IN ('cancelled','returned')",
+    `SELECT ((SELECT COALESCE(sum(subtotal), 0) FROM vendor_orders WHERE order_id = o.id AND status IN ('cancelled','returned'))
+             + CASE WHEN o.house_returned_at IS NULL THEN 0
+                    ELSE GREATEST(0, (SELECT COALESCE(sum(line_total), 0) FROM order_items WHERE order_id = o.id AND vendor_order_id IS NULL) - o.discount) END)::int AS n
+       FROM orders o WHERE o.id = $1`,
     [orderId],
   );
 
@@ -686,17 +812,23 @@ export async function adminPaymentSummary(orderId: string): Promise<AdminPayment
 
 const dayFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
+type PayRow = { id: string; status: string; payment_method: PaymentMethod; payment_status: PaymentStatus; paid_at: Date | null };
+const PAY_COLS = "id, status, payment_method, payment_status, paid_at";
+
 /**
  * Payment facts for a signed-in customer's own order (identity from the session: pass the
  * session's customer id). Null when the order isn't theirs.
  */
 export async function customerOrderPayment(customerId: string, number: string): Promise<CustomerPaymentView | null> {
-  const o = (
-    await sql<{ id: string; status: string; payment_method: PaymentMethod; payment_status: PaymentStatus; paid_at: Date | null }>(
-      "SELECT id, status, payment_method, payment_status, paid_at FROM orders WHERE number = $1 AND customer_id = $2",
-      [number, customerId],
-    )
-  )[0];
+  return paymentView((await sql<PayRow>(`SELECT ${PAY_COLS} FROM orders WHERE number = $1 AND customer_id = $2`, [number, customerId]))[0]);
+}
+
+/** How an order was or will be paid, in the customer's words (its receipt). The caller has checked whose it is. */
+export async function orderPaymentLabel(orderId: string): Promise<string | null> {
+  return (await paymentView((await sql<PayRow>(`SELECT ${PAY_COLS} FROM orders WHERE id = $1`, [orderId]))[0]))?.label ?? null;
+}
+
+async function paymentView(o: PayRow | undefined): Promise<CustomerPaymentView | null> {
   if (!o) return null;
   const refunds = await sql<{ amount_paise: number; status: RefundStatus; created_at: Date }>(
     "SELECT amount_paise, status, created_at FROM refunds WHERE order_id = $1 AND status <> 'failed' ORDER BY created_at",

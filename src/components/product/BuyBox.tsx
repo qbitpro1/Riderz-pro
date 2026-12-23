@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/cart/CartContext";
@@ -16,6 +17,7 @@ import { cartLineId, productHref, type ProductDetail } from "@/lib/store/types";
 const LOW_STOCK = 5;
 
 export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: ReactNode }) {
+  const gst = useGst();
   const { add } = useCart();
   const router = useRouter();
 
@@ -155,7 +157,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
                 </>
               )}
             </p>
-            <p className="mt-1 text-xs text-dim">Inclusive of GST</p>
+            <p className="mt-1 text-xs text-dim">{gst ? "Inclusive of GST" : "No extra charges at checkout beyond delivery"}</p>
           </>
         )}
       </div>

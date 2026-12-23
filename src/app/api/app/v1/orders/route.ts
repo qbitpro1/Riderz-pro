@@ -1,5 +1,6 @@
 import { appOk, appRoute, requireAppCustomer } from "@/lib/server/app/http";
-import { appOrderSchema, giveUpKey, orderForKey, placeOrderOnce, requestKey } from "@/lib/server/app/orders";
+import { appOrderSchema } from "@/lib/server/app/orders";
+import { giveUpKey, orderForKey, placeOrderOnce, requestKey } from "@/lib/server/order-once";
 import { rateLimit, readJson } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export const POST = appRoute(async (req) => {
   const me = await requireAppCustomer(req);
   await rateLimit(`order-try:${me.id}`, 60, 10 * 60);
   const key = requestKey(req);
-  const placed = await placeOrderOnce(me, key, await readJson(req, appOrderSchema, 32 * 1024));
+  const placed = await placeOrderOnce(me.id, key, await readJson(req, appOrderSchema, 32 * 1024), `order-customer:${me.id}`);
   return appOk(placed, placed.repeated ? 200 : 201);
 });
 

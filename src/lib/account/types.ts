@@ -52,10 +52,12 @@ export type AccountOrderItem = {
 export type AccountOrderPart = {
   key: string;
   seller: string;
-  /** For seller parts the seller's progress; Riderzpro's own items follow the order status. */
+  /** How far this parcel is. Riderzpro's own (key "house") is never "packed". */
   status: VendorOrderStatus | null;
   courier: string | null;
   trackingNumber: string | null;
+  /** The courier's own tracking page, when staff gave one. */
+  trackingUrl?: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;
   items: AccountOrderItem[];
@@ -86,6 +88,8 @@ export type AccountOrder = AccountOrderSummary & {
   state: string;
   pincode: string;
   notes: string | null;
+  /** What the customer gets for it: an order confirmed before Riderzpro registered for GST has a receipt. */
+  bill: "invoice" | "receipt";
   parts: AccountOrderPart[];
 };
 
@@ -119,7 +123,7 @@ export function safeNext(next: string | null | undefined): string {
 /** What a shopper sees for each stage (worded for them, not the seller). */
 export const PART_STATUS_LABELS: Record<VendorOrderStatus, string> = {
   new: "Order received",
-  accepted: "Confirmed by seller",
+  accepted: "Confirmed",
   packed: "Packed",
   shipped: "Shipped",
   delivered: "Delivered",
@@ -135,8 +139,8 @@ export const ORDER_STATUS_TEXT: Record<OrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
-/** The steps shown as a progress line for a seller's part of an order. */
-export const PART_STEPS: VendorOrderStatus[] = ["new", "accepted", "packed", "shipped", "delivered"];
+/** The steps shown as a progress line for one parcel. Riderzpro's own goes straight from confirmed to shipped. */
+export const partSteps = (key: string): VendorOrderStatus[] => (key === "house" ? ["new", "accepted", "shipped", "delivered"] : ["new", "accepted", "packed", "shipped", "delivered"]);
 
 /** "17 Oct 2026" */
 export const fmtDay = (iso: string) =>

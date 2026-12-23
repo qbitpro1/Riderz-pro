@@ -130,7 +130,7 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
     sections: [
       {
         heading: "A costed build sheet, not a vague quote",
-        body: "Use the configurator to pick exterior, wheels, interior, audio and performance items and watch a live estimate build up — parts, labour and GST included, filtered to your platform.",
+        body: "Use the configurator to pick exterior, wheels, interior, audio and performance items and watch a live estimate build up — parts and labour included, filtered to your platform.",
       },
       {
         heading: "One team, one point of contact",

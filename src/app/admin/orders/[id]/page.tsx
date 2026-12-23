@@ -7,6 +7,9 @@ import { PAYMENT_STATUS_LABELS } from "@/lib/payments/types";
 import { fmtDateTime } from "@/components/vendor/orders/format";
 import { StatusBadge } from "@/components/vendor/orders/StatusBadge";
 import type { OrderItemView } from "@/components/vendor/orders/types";
+import { OwnPartFacts } from "@/components/orders/OwnPartActions";
+import { OwnPartMoves } from "@/components/admin/orders/OwnPartMoves";
+import { ownPartStatus } from "@/lib/orders/own-part";
 import { cityLine, rupees } from "@/lib/format";
 import { adminOrderDetail } from "@/lib/server/orders";
 import { adminPaymentSummary } from "@/lib/server/payments";
@@ -44,6 +47,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const order = await adminOrderDetail((await params).id);
   if (!order) notFound();
   const payment = await adminPaymentSummary(order.id);
+  const ownStep = ownPartStatus(order.status, order.own);
   const paidOnline = order.paymentMethod === "online" && (order.paymentStatus === "paid" || order.paymentStatus === "partially_refunded");
 
   return (
@@ -59,7 +63,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         </p>
         {(order.status === "confirmed" || order.status === "completed") && (
           <Link href={`/admin/orders/${order.id}/invoice`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
-            Customer tax invoice
+            {order.bill === "invoice" ? "Customer tax invoice" : "Customer order receipt"}
           </Link>
         )}
 
@@ -67,8 +71,13 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <div className="space-y-6">
             {order.houseItems.length > 0 && (
               <div className="card p-5">
-                <h2 className="eyebrow mb-3">Riderzpro items</h2>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="eyebrow">Riderzpro items</h2>
+                  <StatusBadge status={ownStep} />
+                </div>
                 <Items items={order.houseItems} />
+                <OwnPartFacts own={order.own} />
+                <OwnPartMoves orderId={order.id} step={ownStep} own={order.own} />
               </div>
             )}
             {order.parts.map((p) => (
@@ -126,7 +135,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
 
             <div className="card p-5">
               <h2 className="eyebrow mb-3">Order status</h2>
-              <OrderStatusButtons orderId={order.id} status={order.status} paymentMethod={order.paymentMethod} paymentStatus={order.paymentStatus} />
+              <OrderStatusButtons ownDelivered={order.own.deliveredAt !== null} orderId={order.id} status={order.status} paymentMethod={order.paymentMethod} paymentStatus={order.paymentStatus} />
               {order.parts.length > 0 && (
                 <p className="mt-3 text-xs text-dim">
                   Orders with seller parts close on their own once every part is delivered, cancelled or returned.

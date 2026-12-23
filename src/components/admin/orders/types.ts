@@ -43,6 +43,9 @@ export type AdminOrder = {
   shipping: number;
   discount: number;
   couponCode: string | null;
+  /** How Riderzpro's own items travel; it says nothing when there are none. */
+  own: import("@/lib/orders/own-part").OwnPart;
+  bill: "invoice" | "receipt";
   total: number;
   channel: string;
   paymentMethod: PaymentMethod;

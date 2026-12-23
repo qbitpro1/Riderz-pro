@@ -13,7 +13,8 @@ import { useAccount } from "@/components/account/AccountContext";
 import { ADDRESS_MAX, type AddressView } from "@/lib/account/types";
 import { rupees } from "@/lib/format";
 import { openCheckout, type RazorpaySuccess } from "@/lib/payments/checkout";
-import { UNPAID_HOLD_MINUTES, type OnlinePaymentStart } from "@/lib/payments/types";
+import { holdMinutes } from "@/lib/payments/types";
+import { forgetAttempt, sendOrder } from "./attempt";
 import type { CustomerDetails } from "./orderSchema";
 import { DetectLocation, type DetectedLocation } from "@/components/location/DetectLocation";
 import type { LatLng } from "@/lib/tracking/geo";
@@ -31,7 +32,6 @@ export type PlacedOrder = {
 };
 
 type PayPhase = "idle" | "creating" | "open" | "verifying" | "dismissed";
-type PendingPayment = { key: string; number: string; total: number; payment: OnlinePaymentStart };
 const DEV = process.env.NODE_ENV !== "production";
 
 type Totals = { subtotal: number; installTotal: number; shipping: number; total: number; discount?: number; couponCode?: string };
@@ -53,8 +53,8 @@ const EMPTY: Values = { name: "", mobile: "", email: "", address: "", city: "", 
  *
  * The server prices the order and creates a Razorpay order; Razorpay Checkout
  * (loaded only now) takes the payment; /api/payments/razorpay/verify confirms it; then the cart
- * is cleared. A closed payment window keeps the order (and its stock) for UNPAID_HOLD_MINUTES so
- * "Try payment again" reuses it. Without Razorpay keys the pay button stays off and says why.
+ * is cleared. A closed payment window keeps the order (and its stock) for a while, so paying again
+ * reuses it, also after the page is opened again; choosing another way to pay gives it up (attempt.ts). Without Razorpay keys the pay button stays off and says why.
  */
 export function CheckoutForm({
   lines,
@@ -182,7 +182,8 @@ export function CheckoutForm({
   const [cod, setCod] = useState<{ enabled: boolean; max: number }>({ enabled: false, max: 0 });
   const [method, setMethod] = useState<"online" | "cod" | null>(null);
   const [phase, setPhase] = useState<PayPhase>("idle");
-  const [pending, setPending] = useState<PendingPayment | null>(null);
+  /** The order placed for an online payment that isn't made yet. It holds its pieces for a while. */
+  const [held, setHeld] = useState<{ number: string; total: number } | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -200,43 +201,56 @@ export function CheckoutForm({
     };
   }, []);
 
-  async function payOnline(details: CustomerDetails) {
-    const cartLines = lines.map((l) => ({ id: l.id, qty: l.qty, install: Boolean(l.install) }));
-    const key = JSON.stringify({ details, cartLines });
-    setPayError(null);
-    let p = pending && pending.key === key ? pending : null;
-    if (!p) {
-      setPhase("creating");
-      try {
-        const res = await api<{ order: { number: string; total: number }; payment: OnlinePaymentStart }>("/api/orders", {
-          body: { customer: values, lines: cartLines, paymentMethod: "online", deliveryPoint: point ?? undefined, couponCode: totals.couponCode, expectedTotal: totals.total },
-        });
-        p = { key, number: res.order.number, total: res.order.total, payment: res.payment };
-        setPending(p);
-      } catch (err) {
-        setPhase("idle");
-        if (err instanceof ApiFailure && err.code === "payments_unavailable") {
-          setOnlineEnabled(false);
-          setFormError(err.message);
-        } else if (err instanceof ApiFailure && err.status !== 503) {
-          const next: Record<string, string> = {};
-          for (const [k, v] of Object.entries(err.fields)) next[k.replace(/^customer\./, "")] = v;
-          setErrors(next);
-          setFormError(err.message);
-          if (err.code === "price_changed") onPriceChanged?.();
-        } else {
-          setFormError("We couldn't start the payment just now. Please try again in a few minutes.");
-        }
-        return;
+  /** A refusal, in the server's words, beside the fields it is about. No answer: the same press can be sent again. */
+  function refused(err: unknown) {
+    setPhase(held ? "dismissed" : "idle");
+    if (!(err instanceof ApiFailure) || err.status >= 500) {
+      if (err instanceof ApiFailure && err.code === "payments_unavailable") {
+        setOnlineEnabled(false);
+        setFormError(err.message);
+      } else {
+        setFormError(err instanceof ApiFailure && err.code === "payment_start_failed" ? err.message : "We couldn't reach Riderzpro just now. Press again: it's still one order, never two.");
       }
+      return;
     }
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(err.fields)) next[k.replace(/^customer\./, "")] = v;
+    setErrors(next);
+    setFormError(err.message);
+    if (err.code === "order_expired") setHeld(null);
+    if (err.code === "price_changed") onPriceChanged?.();
+  }
 
-    const current = p;
+  function finish(order: PlacedOrder, details: CustomerDetails) {
+    forgetAttempt();
+    clear();
+    rememberAddress(details);
+    setHeld(null);
+    setPhase("idle");
+    onPlaced(order);
+  }
+
+  async function placeOrder(paymentMethod: "online" | "cod", details: CustomerDetails) {
+    const cartLines = lines.map((l) => ({ id: l.id, qty: l.qty, install: Boolean(l.install) }));
+    setPayError(null);
+    setPhase("creating");
+    let r: Awaited<ReturnType<typeof sendOrder>>;
+    try {
+      r = await sendOrder({ customer: values, lines: cartLines, paymentMethod, deliveryPoint: point ?? undefined, couponCode: totals.couponCode, expectedTotal: totals.total });
+    } catch (err) {
+      return refused(err);
+    }
+    const { number, total } = r.order;
+    // Nothing left to pay here: cash on delivery, or the payment had gone through after all.
+    if (!r.payment) return finish({ number, total, payment: r.paid ? "paid" : "cod" }, details);
+
+    const current = { number, total };
+    setHeld(current);
     setPhase("open");
     try {
       await openCheckout({
-        ...current.payment,
-        orderNumber: current.number,
+        ...r.payment,
+        orderNumber: number,
         prefill: { name: details.name, email: details.email, mobile: details.mobile },
         onSuccess: (res) => void confirmPayment(current, res, details),
         onFailure: (message) => setPayError(`${message} You can try again in the payment window.`),
@@ -248,32 +262,7 @@ export function CheckoutForm({
     }
   }
 
-  async function placeCod(details: CustomerDetails) {
-    const cartLines = lines.map((l) => ({ id: l.id, qty: l.qty, install: Boolean(l.install) }));
-    setPhase("creating");
-    try {
-      const res = await api<{ order: { number: string; total: number } }>("/api/orders", {
-        body: { customer: values, lines: cartLines, paymentMethod: "cod", deliveryPoint: point ?? undefined, couponCode: totals.couponCode, expectedTotal: totals.total },
-      });
-      clear();
-      rememberAddress(details);
-      setPhase("idle");
-      onPlaced({ number: res.order.number, total: res.order.total, payment: "cod" });
-    } catch (err) {
-      setPhase("idle");
-      if (err instanceof ApiFailure && err.status !== 503) {
-        const next: Record<string, string> = {};
-        for (const [k, v] of Object.entries(err.fields)) next[k.replace(/^customer\./, "")] = v;
-        setErrors(next);
-        setFormError(err.message);
-        if (err.code === "price_changed") onPriceChanged?.();
-      } else {
-        setFormError("We couldn't place your order just now. Please try again in a few minutes.");
-      }
-    }
-  }
-
-  async function confirmPayment(p: PendingPayment, res: RazorpaySuccess, details: CustomerDetails) {
+  async function confirmPayment(p: { number: string; total: number }, res: RazorpaySuccess, details: CustomerDetails) {
     setPhase("verifying");
     setPayError(null);
     let outcome: PlacedOrder["payment"] = "paid";
@@ -291,11 +280,7 @@ export function CheckoutForm({
       }
       outcome = "confirming";
     }
-    clear();
-    rememberAddress(details);
-    setPending(null);
-    setPhase("idle");
-    onPlaced({ number: p.number, total, payment: outcome });
+    finish({ number: p.number, total, payment: outcome }, details);
   }
 
   const ADDRESS_FIELDS: (keyof Values)[] = ["address", "city", "state", "pincode"];
@@ -318,9 +303,8 @@ export function CheckoutForm({
   const payWith = method === "cod" && codBlocked ? (onlineEnabled ? "online" : null) : method;
 
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
-  // An order already placed (payment retry) holds its own stock, which the cart check counts as
-  // taken, so a retry is never blocked by it.
-  const blocked = unavailable > 0 && !pending;
+  // An order waiting for its payment holds its own pieces; the cart check knows (attempt.ts) and doesn't mark them.
+  const blocked = unavailable > 0;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -338,8 +322,7 @@ export function CheckoutForm({
       return;
     }
     setErrors({});
-    if (payWith === "cod") await placeCod(parsed.data);
-    else await payOnline(parsed.data);
+    await placeOrder(payWith === "cod" ? "cod" : "online", parsed.data);
   }
 
   const field = (k: keyof Values, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -468,7 +451,7 @@ export function CheckoutForm({
           {/* With online payment off, cash on delivery is simply the way to pay: no greyed-out choice. */}
           {!(onlineEnabled === false && cod.enabled) && (
           <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "online" ? "border-accent" : "border-tint/10"} ${onlineEnabled === false ? "cursor-not-allowed opacity-60" : ""}`}>
-            <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "online"} disabled={onlineEnabled !== true || Boolean(pending)} onChange={() => setMethod("online")} />
+            <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "online"} disabled={onlineEnabled !== true || payBusy} onChange={() => setMethod("online")} />
             <span>
               <span className="flex items-center gap-1.5 font-semibold text-chalk">
                 <Icon name="shield" size={14} />
@@ -488,7 +471,7 @@ export function CheckoutForm({
           )}
           {cod.enabled && (
             <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "cod" ? "border-accent" : "border-tint/10"} ${codBlocked ? "cursor-not-allowed opacity-60" : ""}`}>
-              <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "cod"} disabled={codBlocked || Boolean(pending)} onChange={() => setMethod("cod")} />
+              <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "cod"} disabled={codBlocked || payBusy} onChange={() => setMethod("cod")} />
               <span>
                 <span className="font-semibold text-chalk">Cash on delivery</span>
                 <span className="mt-0.5 block text-ash">
@@ -513,10 +496,10 @@ export function CheckoutForm({
           {formError}
         </p>
       )}
-      {pending && phase === "dismissed" && (
+      {held && phase === "dismissed" && (
         <div role="status" className="card border-gold/30 p-3 text-xs leading-relaxed text-chalk">
-          Payment not completed. Order <span className="font-semibold tnum">{pending.number}</span> is held for {UNPAID_HOLD_MINUTES} minutes:
-          pay below to finish it. Nothing has been charged unless Razorpay told you so.
+          Payment not completed. Order <span className="font-semibold tnum">{held.number}</span> is held for {holdMinutes(customerId)} minutes:
+          pay below to finish it{cod.enabled ? ", or choose another way to pay" : ""}. Nothing has been charged unless Razorpay told you so.
         </div>
       )}
       {payError && (
@@ -541,7 +524,7 @@ export function CheckoutForm({
       ) : (
       <button type="submit" disabled={payBusy || blocked || payWith === null || (payWith === "cod" ? codBlocked : onlineEnabled !== true)} aria-busy={payBusy} className="btn btn-primary btn-block">
         <Icon name="shield" size={16} />
-        {payWith === "cod" && !pending
+        {payWith === "cod"
           ? phase === "creating"
             ? "Placing your order…"
             : `Place order · ${rupees(totals.total)} cash on delivery`
@@ -551,9 +534,9 @@ export function CheckoutForm({
             ? "Waiting for payment…"
             : phase === "verifying"
               ? "Confirming payment…"
-              : pending && phase === "dismissed"
-                ? `Try payment again · ${rupees(pending.total)}`
-                : `Pay ${rupees(pending?.total ?? totals.total)} securely`}
+              : held && phase === "dismissed"
+                ? `Try payment again · ${rupees(totals.total)}`
+                : `Pay ${rupees(totals.total)} securely`}
       </button>
       )}
     </form>

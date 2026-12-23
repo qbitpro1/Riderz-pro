@@ -8,7 +8,7 @@ import { customerOrderPayment } from "@/lib/server/payments";
 import { reviewTargets } from "@/lib/server/reviews";
 import { ReviewForm } from "@/components/account/ReviewForm";
 import { cityLine, rupees } from "@/lib/format";
-import { ORDER_STATUS_TEXT, PART_STATUS_LABELS, PART_STEPS, fmtDay, type AccountOrderPart } from "@/lib/account/types";
+import { ORDER_STATUS_TEXT, PART_STATUS_LABELS, partSteps, fmtDay, type AccountOrderPart } from "@/lib/account/types";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 
 export const metadata: Metadata = { title: "Order details", robots: { index: false, follow: false } };
@@ -60,10 +60,10 @@ export default async function OrderPage({ params }: Params) {
               </div>
             </dl>
             {payment && <p className="mt-2 text-xs text-ash">{payment.label}</p>}
-            <p className="mt-3 text-xs text-dim">Prices include GST.</p>
+            {order.bill === "invoice" && <p className="mt-3 text-xs text-dim">Prices include GST.</p>}
             {(order.status === "confirmed" || order.status === "completed") && (
               <Link href={`/account/orders/${order.number}/invoice`} className="mt-3 inline-block text-xs font-semibold text-accent underline underline-offset-4">
-                Tax invoice
+                {order.bill === "invoice" ? "Tax invoice" : "Order receipt"}
               </Link>
             )}
           </div>
@@ -103,7 +103,7 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
 
 function Part({ part, orderStatus }: { part: AccountOrderPart; orderStatus: string }) {
   const stopped = part.status === "cancelled" || part.status === "return_requested" || part.status === "returned";
-  const reached = part.status ? PART_STEPS.indexOf(part.status) : -1;
+  const reached = part.status ? partSteps(part.key).indexOf(part.status) : -1;
   return (
     <section className="card p-4 sm:p-5" aria-label={`Sold by ${part.seller}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -117,8 +117,8 @@ function Part({ part, orderStatus }: { part: AccountOrderPart; orderStatus: stri
 
       {part.status && !stopped && (
         // Phones: a vertical list with whole labels (five columns cut them to "Confi…"). sm and up: one row.
-        <ol className="mt-4 grid gap-2 sm:grid-cols-5 sm:gap-1" aria-label="Progress">
-          {PART_STEPS.map((s, i) => (
+        <ol className={`mt-4 grid gap-2 sm:gap-1 ${part.key === "house" ? "sm:grid-cols-4" : "sm:grid-cols-5"}`} aria-label="Progress">
+          {partSteps(part.key).map((s, i) => (
             <li key={s} className="flex min-w-0 items-center gap-3 sm:block" aria-current={i === reached ? "step" : undefined}>
               <span className={`block h-1.5 w-8 shrink-0 rounded-full sm:w-auto ${i <= reached ? "bg-accent" : "bg-tint/10"}`} />
               <span className={`block text-xs sm:mt-1.5 sm:truncate sm:text-[11px] ${i <= reached ? "font-semibold text-chalk" : "text-dim"}`}>
@@ -148,11 +148,19 @@ function Part({ part, orderStatus }: { part: AccountOrderPart; orderStatus: stri
         </div>
       )}
 
-      {(part.courier || part.trackingNumber) && (
+      {(part.courier || part.trackingNumber || part.shippedAt) && (
         <p className="mt-4 rounded-sm bg-tint/5 px-3 py-2 text-sm text-ash">
           {part.courier && <span className="font-semibold text-chalk">{part.courier}</span>}
           {part.trackingNumber && <span className="tnum"> · Tracking number {part.trackingNumber}</span>}
-          {part.shippedAt && <span> · shipped {fmtDay(part.shippedAt)}</span>}
+          {part.shippedAt && <span>{part.courier || part.trackingNumber ? " · shipped " : "Shipped "}{fmtDay(part.shippedAt)}</span>}
+          {part.trackingUrl && (
+            <>
+              {" "}
+              <a href={part.trackingUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4 sm:min-h-0">
+                Track parcel
+              </a>
+            </>
+          )}
         </p>
       )}
       {part.deliveredAt && <p className="mt-2 text-sm text-ash">Delivered {fmtDay(part.deliveredAt)}</p>}

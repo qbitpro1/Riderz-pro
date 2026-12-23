@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,6 +37,7 @@ const INSTALL = [
 
 /** Everything about one of Riderzpro's own products. Saving changes the shop at once. */
 export function HouseProductForm({ product }: { product: HouseProductFull }) {
+  const gst = useGst();
   const router = useRouter();
   const [p, setP] = useState(product);
   const [v, setV] = useState(() => start(product));
@@ -139,7 +141,7 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
       <fieldset className="card space-y-4 p-5">
         <legend className="eyebrow px-1">Price and stock</legend>
         <div className="grid gap-4 sm:grid-cols-3">
-          {text("price", "Price (₹, GST included)", { inputMode: "numeric", placeholder: "On request" })}
+          {text("price", gst ? "Price (₹, GST included)" : "Price (₹)", { inputMode: "numeric", placeholder: "On request" })}
           {text("mrp", "MRP (₹)", { inputMode: "numeric" })}
           {text("stock", "Stock", { inputMode: "numeric", placeholder: "Not counted" })}
         </div>

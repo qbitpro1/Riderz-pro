@@ -2,6 +2,7 @@ import "server-only";
 
 import { after } from "next/server";
 import { sql } from "@/lib/db/client";
+import { issueMissingInvoices } from "./customer-invoice";
 import { releaseUnpaidOrders } from "./payments";
 import { trackingHousekeeping } from "./tracking";
 import { SALESMAN_LOG_DAYS } from "./salesman-log";
@@ -15,6 +16,7 @@ import { checkReceipts, sendAppNews } from "./app/push";
  * Releases what was held and deletes what nobody needs any more:
  *   - online orders unpaid after 30 minutes and shop counter orders not collected in 12 hours
  *     (stock goes back);
+ *   - tax invoices whose issue failed when the order was confirmed (issued now);
  *   - rider location trails of closed deliveries (tracking.ts retention);
  *   - expired seller, customer, rider and admin sessions; admin links a month past expiry;
  *   - sign-in codes and rate-limit windows older than a day; unused shop offers older than a week;
@@ -34,6 +36,7 @@ type Step = { name: string; run: () => Promise<unknown> };
 const STEPS: Step[] = [
   { name: "unpaid online orders", run: () => releaseUnpaidOrders() },
   { name: "uncollected counter orders", run: () => releaseStaleCounterOrders() },
+  { name: "invoices still owed", run: () => issueMissingInvoices() },
   { name: "tracking trails", run: () => trackingHousekeeping() },
   { name: "vendor sessions", run: () => sql("DELETE FROM vendor_sessions WHERE expires_at < now()") },
   { name: "customer sessions", run: () => sql("DELETE FROM customer_sessions WHERE expires_at < now()") },

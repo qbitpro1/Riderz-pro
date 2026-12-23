@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
@@ -16,6 +17,7 @@ import type { CouponQuote } from "@/lib/coupons/types";
 import { LineAvailability, unavailableSummary, useCartAvailability } from "./CartAvailability";
 
 export function CartView() {
+  const gst = useGst();
   const { lines, subtotal, installTotal, setQty, remove, clear, ready, count } = useCart();
   const availability = useCartAvailability(lines);
   const { problems } = availability;
@@ -71,10 +73,10 @@ export function CartView() {
         <p className="mt-2 font-display text-3xl font-extrabold tnum">{placed.number}</p>
         <p className="mt-2 text-sm text-ash">
           {placed.payment === "paid" && (
-            <>Paid {rupees(placed.total)}, inclusive of GST. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
+            <>Paid {rupees(placed.total)}{gst ? ", inclusive of GST" : ""}. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
           )}
           {placed.payment === "cod" && (
-            <>Pay {rupees(placed.total)}, inclusive of GST, when it arrives. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
+            <>Pay {rupees(placed.total)}{gst ? ", inclusive of GST," : ""} when it arrives. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
           )}
           {placed.payment === "confirming" && (
             <>
@@ -222,7 +224,7 @@ export function CartView() {
           <span className="font-display text-sm font-bold uppercase tracking-[0.14em]">Total</span>
           <span className="font-display text-2xl font-extrabold tnum">{rupees(total)}</span>
         </div>
-        <p className="mt-1 text-[11px] text-dim">Inclusive of GST</p>
+        <p className="mt-1 text-[11px] text-dim">{gst ? "Inclusive of GST" : "This is everything you pay"}</p>
 
         <CouponBox
           lines={lines}

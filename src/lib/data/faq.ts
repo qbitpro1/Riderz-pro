@@ -1,3 +1,4 @@
+import { gstRegistered } from "@/lib/invoice/supplier";
 import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -108,7 +109,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "What does the warranty cover?",
-        a: "Warranty is different for every product: each product page shows its own period, and your invoice confirms it. The warranty on any fitting we do depends on the product and is written on your invoice.",
+        a: "Warranty is different for every product: each product page shows its own period. The warranty on any fitting we do depends on the product and is confirmed to you in writing.",
         href: "/support/warranty#product-warranties",
         hrefLabel: "Product warranties",
       },
@@ -155,10 +156,10 @@ export const FAQ_GROUPS: FaqGroup[] = [
         hrefLabel: "How to pay",
       },
       {
-        q: "Do prices include GST?",
-        a: "Prices shown online include GST unless stated otherwise. Shipping is added as described under Shipping charges.",
+        q: gstRegistered() ? "Do prices include GST?" : "Are there extra charges at checkout?",
+        a: gstRegistered() ? "Prices shown online include GST unless stated otherwise. Shipping is added as described under Shipping charges." : "Only delivery, and installation if you choose it. Shipping is added as described under Shipping charges.",
         href: "/support/payments#prices",
-        hrefLabel: "Prices and GST",
+        hrefLabel: gstRegistered() ? "Prices and GST" : "Prices",
       },
     ],
   },

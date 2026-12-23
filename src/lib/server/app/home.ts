@@ -1,5 +1,6 @@
 import "server-only";
 
+import { gstRegistered } from "@/lib/invoice/supplier";
 import type { AppConfig, HomeSection, Offer } from "@contract";
 import type { AppHomeSectionId } from "@/lib/app-home";
 import { ADDRESS_MAX } from "@/lib/account/types";
@@ -94,6 +95,7 @@ export async function appConfig(): Promise<AppConfig> {
     // Only ones that find something today.
     searchSuggestions: SEARCH_SUGGESTIONS.filter((q) => searchItems(items, q).items.length > 0),
     states: [...INDIAN_STATES],
+    gst: gstRegistered(),
     support: { phone: SITE.phone, email: SITE.email },
   };
 }

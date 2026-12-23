@@ -3,6 +3,7 @@ import "server-only";
 import { sql, sqlOne } from "@/lib/db/client";
 import { SITE } from "@/lib/data/site";
 import { rupees } from "@/lib/format";
+import { gstRegistered } from "@/lib/invoice/supplier";
 import { issueCustomerInvoice } from "./customer-invoice";
 import { env, sendEmail, sendOnce, sendTemplateSms, type SendResult } from "./messaging";
 
@@ -54,6 +55,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** The email, as HTML and plain text. Exported for the test script. */
 export function confirmationEmail(o: OrderForMail, items: ItemForMail[], invoiceNumber: string | null) {
+  const gst = gstRegistered();
+  const paper = invoiceNumber ? `Tax invoice ${invoiceNumber}` : gst ? null : "Order receipt";
   const base = siteUrl();
   const orderUrl = `${base}/account/orders/${encodeURIComponent(o.number)}`;
   const invoiceUrl = `${orderUrl}/invoice`;
@@ -72,7 +75,7 @@ export function confirmationEmail(o: OrderForMail, items: ItemForMail[], invoice
     `Items: ${rupees(o.subtotal)}`,
     `Delivery: ${o.shipping ? rupees(o.shipping) : "Free"}`,
     ...(o.coupon_code ? [`Coupon ${o.coupon_code}: ${o.discount ? `-${rupees(o.discount)}` : "free delivery"}`] : []),
-    `Total: ${rupees(o.total)} (prices include GST)`,
+    `Total: ${rupees(o.total)}${gst ? " (prices include GST)" : ""}`,
     "",
     "Delivering to:",
     o.customer_name,
@@ -81,7 +84,7 @@ export function confirmationEmail(o: OrderForMail, items: ItemForMail[], invoice
     `+91 ${o.customer_phone}`,
     "",
     `Track your order: ${orderUrl}`,
-    ...(invoiceNumber ? [`Tax invoice ${invoiceNumber}: ${invoiceUrl}`] : []),
+    ...(paper ? [`${paper}: ${invoiceUrl}`] : []),
     "(Sign in with the mobile number you ordered with to see it.)",
     "",
     `Questions? Reply to this email, write to ${SITE.email} or call ${SITE.phone}.`,
@@ -109,11 +112,11 @@ ${items
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin-top:8px">
 ${row("Items", rupees(o.subtotal))}${row("Delivery", o.shipping ? rupees(o.shipping) : "Free")}${o.coupon_code ? row(`Coupon ${esc(o.coupon_code)}`, o.discount ? `-${rupees(o.discount)}` : "Free delivery") : ""}${row("Total", rupees(o.total), true)}
-</table><p style="margin:4px 0 0;font-size:12px;color:#777">Prices include GST.</p></td></tr>
+</table>${gst ? `<p style="margin:4px 0 0;font-size:12px;color:#777">Prices include GST.</p>` : ""}</td></tr>
 <tr><td style="padding:0 24px 16px;font-size:14px;line-height:1.5"><p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#888">Delivering to</p>
 <p style="margin:6px 0 0">${esc(o.customer_name)}<br>${esc(o.address)}<br>${esc(o.city)}, ${esc(o.state)} ${esc(o.pincode)}<br>+91 ${esc(o.customer_phone)}</p></td></tr>
 <tr><td style="padding:0 24px 24px"><a href="${esc(orderUrl)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px;font-size:14px;font-weight:700">Track your order</a>
-${invoiceNumber ? `<a href="${esc(invoiceUrl)}" style="display:inline-block;margin-left:8px;color:#111;font-size:14px">Tax invoice ${esc(invoiceNumber)}</a>` : ""}
+${paper ? `<a href="${esc(invoiceUrl)}" style="display:inline-block;margin-left:8px;color:#111;font-size:14px">${esc(paper)}</a>` : ""}
 <p style="margin:12px 0 0;font-size:12px;color:#777">Sign in with the mobile number you ordered with to see your order.</p></td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid #eee;font-size:12px;color:#777;line-height:1.5">Questions? Reply to this email, write to ${esc(SITE.email)} or call ${esc(SITE.phone)}.<br>Riderzpro · ${esc(SITE.legalName)}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -161,7 +164,7 @@ export async function smsOrderConfirmed(orderId: string): Promise<SendResult> {
  * order is real: when a cash-on-delivery order is placed, or an online one is paid. Never throws.
  */
 export async function emailTeamNewOrder(orderId: string): Promise<void> {
-  const to = (env("ORDER_ALERT_EMAIL") || env("ALERT_EMAIL")).split(",").map((s) => s.trim()).filter(Boolean);
+  const to = teamInboxes();
   if (to.length === 0) return;
   try {
     const o = await sqlOne<{ number: string; total: number; payment_method: string; customer_name: string; customer_phone: string; city: string; state: string }>(
@@ -187,6 +190,35 @@ export async function emailTeamNewOrder(orderId: string): Promise<void> {
     }
   } catch (err) {
     console.error("[order-messages] team alert failed:", err instanceof Error ? err.message : "error");
+  }
+}
+
+/** ORDER_ALERT_EMAIL, else ALERT_EMAIL (comma-separated). */
+const teamInboxes = () => (env("ORDER_ALERT_EMAIL") || env("ALERT_EMAIL")).split(",").map((s) => s.trim()).filter(Boolean);
+
+/**
+ * "Money to return" email to the team: Razorpay took a payment the order can't use (payments.ts). Nothing is
+ * refunded by itself. Once per payment; never throws.
+ */
+export async function emailTeamMoneyToReturn(orderId: string, why: "cancelled" | "second" | "wrong_amount", paymentId: string): Promise<void> {
+  const to = teamInboxes();
+  if (to.length === 0) return;
+  try {
+    const o = await sqlOne<{ number: string }>("SELECT number FROM orders WHERE id = $1", [orderId]);
+    if (!o) return;
+    const what = {
+      cancelled: "A payment arrived after this order was cancelled.",
+      second: "This order was paid twice.",
+      wrong_amount: "A payment arrived that isn't the order's amount.",
+    }[why];
+    const text = [what, `Razorpay payment: ${paymentId}`, "", "Nothing has been refunded. Look at it here:", `${siteUrl()}/admin/refunds`].join("\n");
+    for (const [n, address] of to.entries()) {
+      await sendOnce({ kind: "team_money_to_return", orderId, channel: "email", ref: `${paymentId}:${n}` }, () =>
+        sendEmail({ to: address, subject: `Money to return: order ${o.number}`, text, html: `<pre style="font:14px/1.6 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>` }),
+      );
+    }
+  } catch (err) {
+    console.error("[order-messages] money-to-return alert failed:", err instanceof Error ? err.message : "error");
   }
 }
 

@@ -34,6 +34,15 @@ export const REFUND_STATUS_LABELS: Record<RefundStatus, string> = {
 
 /** Minutes an unpaid online order holds its stock before it is cancelled and the stock released. */
 export const UNPAID_HOLD_MINUTES = 30;
+/** A guest's order holds it for less: anyone can place one, so it must not keep pieces from others for long. */
+export const GUEST_HOLD_MINUTES = 20;
+export const holdMinutes = (customerId: string | null | undefined) => (customerId ? UNPAID_HOLD_MINUTES : GUEST_HOLD_MINUTES);
+
+/** The most a guest can order at once; more needs an account (and none of it is held for long). */
+export const GUEST_MAX_QTY = 5;
+export const GUEST_MAX_PIECES = 20;
+/** Unpaid orders one guest's mobile number may have open at a time. */
+export const GUEST_MAX_UNPAID = 2;
 
 /** What the browser needs to open Razorpay Checkout. Never contains a secret. */
 export type OnlinePaymentStart = {

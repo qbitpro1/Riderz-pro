@@ -10,6 +10,8 @@ import { SiteTranslate } from "@/components/i18n/SiteTranslate";
 import { CartProvider } from "@/components/cart/CartContext";
 import { AccountProvider } from "@/components/account/AccountContext";
 import { liveGroups } from "@/lib/server/catalog";
+import { GstProvider } from "@/components/tax/GstContext";
+import { gstRegistered } from "@/lib/invoice/supplier";
 import { SITE } from "@/lib/data/site";
 import { ldJson } from "@/lib/data/seo";
 import { THEME_COLOR, THEME_SCRIPT } from "@/components/theme/theme";
@@ -72,7 +74,7 @@ export const viewport: Viewport = {
 
 const ORG_SCHEMA = {
   "@context": "https://schema.org",
-  // An online store: there is no walk-in address to publish yet (the region comes from the GSTIN).
+  // An online store: there is no walk-in address to publish yet.
   "@type": "OnlineStore",
   "@id": `${SITE.url}/#organization`,
   legalName: SITE.legalName,
@@ -85,7 +87,6 @@ const ORG_SCHEMA = {
   email: SITE.email,
   address: {
     "@type": "PostalAddress",
-    addressRegion: "Karnataka",
     addressCountry: "IN",
   },
 };
@@ -130,6 +131,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
+        <GstProvider registered={gstRegistered()}>
         <AccountProvider>
         <CartProvider>
           <SiteChrome part="header">
@@ -144,6 +146,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </SiteChrome>
         </CartProvider>
         </AccountProvider>
+        </GstProvider>
       </body>
     </html>
   );

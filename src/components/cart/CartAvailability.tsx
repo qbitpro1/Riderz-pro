@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/vendor/client";
 import { useLatest } from "@/lib/client/hooks";
 import { rupees } from "@/lib/format";
+import { openKey } from "./attempt";
 import { useCart } from "./CartContext";
 import type { CartLine, CartLineCheck } from "@/lib/store/types";
 
@@ -36,7 +37,7 @@ export function useCartAvailability(lines: CartLine[]) {
     let alive = true;
     // A short pause so a run of + / − clicks asks once.
     const t = setTimeout(() => {
-      api<{ lines: CartLineCheck[] }>("/api/cart/check", { body: { lines: wanted } })
+      api<{ lines: CartLineCheck[] }>("/api/cart/check", { body: { lines: wanted }, once: openKey() })
         .then((r) => {
           if (!alive) return;
           setChecks(new Map(r.lines.map((c) => [c.id, c])));

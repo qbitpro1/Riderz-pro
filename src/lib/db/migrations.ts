@@ -1438,4 +1438,64 @@ UPDATE catalog_products SET sale = 'on' WHERE sale = 'rule';
 ALTER TABLE catalog_products ALTER COLUMN sale SET DEFAULT 'on';
 `,
   },
+  {
+    // One press of "Place order" is one order for guests too (src/lib/server/order-once.ts): the website now
+    // sends the same key as the app. orders_request_key_idx doesn't cover rows without a customer.
+    id: "034_guest_order_key",
+    sql: `
+CREATE UNIQUE INDEX orders_guest_request_key_idx ON orders (request_key) WHERE customer_id IS NULL AND request_key IS NOT NULL;
+`,
+  },
+  {
+    // Money that reached Razorpay for an order that didn't need it: a second payment, or a wrong amount
+    // (payments.ts). An order holds one paid payment, so these are kept apart until the team has returned them.
+    id: "035_stray_payments",
+    sql: `
+CREATE TABLE stray_payments (
+  id                  text PRIMARY KEY,
+  order_id            text NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  razorpay_payment_id text NOT NULL UNIQUE,
+  amount_paise        integer NOT NULL CHECK (amount_paise > 0),
+  kind                text NOT NULL CHECK (kind IN ('second','wrong_amount')),
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  resolved_at         timestamptz,
+  resolved_by         text,
+  note                text
+);
+CREATE INDEX stray_payments_order_idx ON stray_payments (order_id);
+CREATE INDEX stray_payments_open_idx ON stray_payments (created_at) WHERE resolved_at IS NULL;
+`,
+  },
+  {
+    // How Riderzpro's own part of an order travels (orders.ts, moveHousePart). Sellers' parts have this on
+    // vendor_orders. 'status' keeps its four values, which the version before this one knows.
+    id: "036_own_shipping",
+    sql: `
+ALTER TABLE orders ADD COLUMN house_shipped_at timestamptz;
+ALTER TABLE orders ADD COLUMN house_courier text;
+ALTER TABLE orders ADD COLUMN house_tracking text;
+ALTER TABLE orders ADD COLUMN house_tracking_url text;
+ALTER TABLE orders ADD COLUMN house_delivered_at timestamptz;
+ALTER TABLE orders ADD COLUMN house_returned_at timestamptz;
+ALTER TABLE orders ADD COLUMN house_return_reason text;
+
+CREATE FUNCTION app_on_house_part() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.house_shipped_at IS NULL AND NEW.house_shipped_at IS NOT NULL THEN PERFORM app_note_event(NEW.id, 'shipped', 'house'); END IF;
+  IF OLD.house_delivered_at IS NULL AND NEW.house_delivered_at IS NOT NULL THEN PERFORM app_note_event(NEW.id, 'delivered', 'house'); END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER app_on_house_part AFTER UPDATE OF house_shipped_at, house_delivered_at ON orders FOR EACH ROW EXECUTE FUNCTION app_on_house_part();
+`,
+  },
+  {
+    // Orders confirmed while Riderzpro isn't registered for GST (src/lib/invoice/supplier.ts) have an order
+    // receipt and never a tax invoice, also after it registers: 'receipt_at' says so.
+    id: "037_order_receipts",
+    sql: `
+ALTER TABLE orders ADD COLUMN receipt_at timestamptz;
+UPDATE orders o SET receipt_at = now()
+ WHERE o.status IN ('confirmed','completed') AND NOT EXISTS (SELECT 1 FROM customer_invoices c WHERE c.order_id = o.id);
+`,
+  },
 ];

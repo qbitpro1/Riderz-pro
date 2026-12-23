@@ -28,7 +28,7 @@ and the database is Postgres on RDS. Port 3000 is closed to the internet; nginx 
 | `CRON_SECRET` (long random text) | strongly | Hema |
 | `NEXT_PUBLIC_SITE_URL` (`https://riderzpro.com`; staging its own address) | yes | Hema |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | **yes**: online payment is the only way to order | Sathwik |
-| `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS` (the registered company, its GSTIN and registered office, exactly as on the GST certificate) | **yes** before taking orders: GST invoices print placeholders until they are set | Owner, Sathwik |
+| `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS` (the registered company, its GSTIN and registered office, exactly as on the GST certificate) | only once registered for GST. Until all three are set (and the GSTIN is valid) customers get an order receipt and nothing mentions GST; orders confirmed after they are set get a tax invoice. Restart after setting them | Owner, Sathwik |
 | `RESEND_API_KEY`, `OTP_EMAIL_FROM`, `ORDERS_EMAIL_FROM` (the sending domain verified in Resend, with its DKIM/SPF records added at GoDaddy) | for email codes and order emails | Amrutha |
 | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `MSG91_TEMPLATE_*` incl. `MSG91_TEMPLATE_STORE_RECEIPT` (or `TWILIO_*`) | for SMS | Amrutha |
 | `ANTHROPIC_API_KEY` | optional: Salesman AI Full mode; Ask AI and Basic mode need no key | Owner (`Owner_work.md`) |
@@ -203,7 +203,7 @@ Read the log after every deploy:
 | `[config] features on: …` | The app started. Any other `[config]` line names a setting that is off or wrong. |
 | `Riderzpro can't start: …` | A required setting is missing or wrong. Fix it and restart. |
 | `[indus] Indus Enterprises set up: N products, M photos` | Printed **once**, on the start that creates the store. Later starts print nothing, which is fine: check that the Indus login still works. |
-| `[indus] not set up: …` or `[indus] set-up failed: …` | The store was not created. Don't assume it exists. |
+| `[indus set-up] failed: …` | The store was not created. Don't assume it exists. |
 | `[error] …` | A server error. Look into it before calling the deploy done. |
 
 To roll back, run the same steps with `git checkout <hash from ~/riderzpro-last-deploy>` instead of

@@ -3,6 +3,7 @@ import { clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/s
 import { priceCart } from "@/lib/server/orders";
 import { currentCustomer } from "@/lib/server/customers";
 import { quoteCoupon } from "@/lib/server/coupons";
+import { heldByKey, requestKey } from "@/lib/server/order-once";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
 import { codeSchema } from "@/lib/coupons/types";
 import { mobileSchema } from "@/lib/vendor/validators";
@@ -21,6 +22,8 @@ export const POST = route(async (req: Request) => {
   guardMutation(req);
   await rateLimit(`coupon-check:${clientIp(req)}`, 30, 10 * 60);
   const body = await readJson(req, schema, 32 * 1024);
-  const cart = await priceCart(body.lines);
-  return ok({ quote: await quoteCoupon(body.code, { houseItems: cart.houseItems, subtotal: cart.subtotal, shipping: cart.shipping }, { phone: body.mobile ?? null, customerId: (await currentCustomer())?.id ?? null }) });
+  const customerId = (await currentCustomer())?.id ?? null;
+  const held = req.headers.has("idempotency-key") ? await heldByKey(customerId, requestKey(req)) : null;
+  const cart = await priceCart(body.lines, held?.qty);
+  return ok({ quote: await quoteCoupon(body.code, { houseItems: cart.houseItems, subtotal: cart.subtotal, shipping: cart.shipping }, { phone: body.mobile ?? null, customerId }, held?.orderId ?? null) });
 });

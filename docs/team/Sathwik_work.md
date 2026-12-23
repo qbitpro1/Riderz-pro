@@ -19,10 +19,9 @@ email or git.
    - payment methods on (UPI, cards, netbanking, wallets; EMI?)
    - settlement to the company current account.
 4. **Live keys** at go-live (same names, production only).
-5. **GST invoice details.** Confirm or correct the values used today (`src/lib/invoice/gst.ts`,
-   `src/lib/data/site.ts`):
-   - Legal name Motorbotz Automotive Pvt. Ltd.; GSTIN 29AAJCM4412Q1ZP (Karnataka); the registered
-     office address to print (the Bengaluru address is used now).
+5. **GST registration.** The business isn't registered yet, so customers get an order receipt. Once it is, set on the server:
+   - Legal name, GSTIN and registered office, exactly as on the GST certificate (`INVOICE_LEGAL_NAME`,
+     `INVOICE_GSTIN`, `INVOICE_ADDRESS`).
    - HSN and GST rate per product category (today every item is HSN 8708 at 18%); send a sheet of
      category → HSN → rate.
    - Installation SAC 998714 at 18%; delivery SAC 996812 at 18% (or should delivery take the goods'

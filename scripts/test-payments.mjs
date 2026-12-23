@@ -20,8 +20,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 3102;
-const MOCK_PORT = 4599;
+const PORT = Number(process.env.TEST_PORT ?? 3102);
+const MOCK_PORT = Number(process.env.TEST_MOCK_PORT ?? 4599);
 const BASE = `http://localhost:${PORT}`;
 const KEY_ID = "rzp_test_FAKE0000000001";
 const KEY_SECRET = "fake_key_secret_not_real";
@@ -207,12 +207,11 @@ const customer = { name: "Pay Tester", mobile: "9123400000", email: "pay@example
 const line = (qty) => ({ id: `vendor:${SLUG}`, qty, install: false });
 const placeOnline = (qty, extra = {}) => call("POST", "/api/orders", { customer, lines: [line(qty)], paymentMethod: "online", ...extra });
 
-/** Stock left, read from the "Only N left" answer to an impossible order (places nothing). 99 is the most a line can ask for and above STOCK. */
+/** Stock left, as the cart check answers for an impossible quantity (places nothing). 99 is the most a line can ask for and above STOCK. */
 async function stockLeft() {
-  const r = await call("POST", "/api/orders", { customer, lines: [line(99)], paymentMethod: "online" });
-  assert.equal(r.status, 409, `stock probe: ${JSON.stringify(r.data)}`);
-  const m = r.data.message.match(/Only (\d+) of/);
-  return m ? Number(m[1]) : 0;
+  const r = await call("POST", "/api/cart/check", { lines: [{ id: line(1).id, qty: 99 }] });
+  assert.equal(r.status, 200, `stock probe: ${JSON.stringify(r.data)}`);
+  return r.data.lines[0].left ?? 0;
 }
 
 async function adminOrder(number) {
@@ -255,7 +254,7 @@ async function main() {
 
   /* config */
   let r = await call("GET", "/api/payments/razorpay/config");
-  assert.deepEqual(r.data, { ok: true, enabled: true });
+  assert.equal(r.data.enabled, true);
   assert.ok(!JSON.stringify(r.data).includes(KEY_SECRET));
   ok("config: online payment enabled, no secret exposed");
 

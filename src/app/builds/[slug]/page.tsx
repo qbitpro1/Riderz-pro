@@ -118,7 +118,7 @@ export default async function BuildDetailPage({ params }: { params: Promise<{ sl
                     <p className="font-display text-4xl font-extrabold tracking-[-0.04em] tnum">
                       {rupees(build.cost)}
                     </p>
-                    <p className="mt-1 text-xs text-dim">Parts, labour and GST, as invoiced.</p>
+                    <p className="mt-1 text-xs text-dim">Parts and labour, as billed.</p>
                   </>
                 )}
 

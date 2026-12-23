@@ -125,6 +125,10 @@ const env = {
   GOOGLE_CLIENT_SECRET: "e2e-not-a-real-secret",
   GOOGLE_API_BASE: `http://127.0.0.1:${MOCK_PORT}/google`,
   NEXT_PUBLIC_SITE_URL: "",
+  // Not registered for GST, as the business is today. test-invoice.mjs covers the registered side.
+  INVOICE_LEGAL_NAME: "",
+  INVOICE_GSTIN: "",
+  INVOICE_ADDRESS: "",
 };
 const server = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "dev", "-p", String(PORT)], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
 const logFile = createWriteStream(LOG, { flags: "a" });
@@ -170,13 +174,14 @@ async function step(name, fn) {
 /** A tiny client with its own cookie jar (one per person). */
 function client(label) {
   const jar = new Map();
-  const call = async (method, path, body, { form } = {}) => {
+  const call = async (method, path, body, { form, headers: more } = {}) => {
     const headers = {
       origin: BASE,
       cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
       "user-agent": `e2e-${label}`,
       // Each run looks like a new visitor, so a re-run isn't stopped by the per-IP order limit.
       "x-forwarded-for": `10.88.${Number(RUN) % 250}.${(label.length * 7) % 250 + 1}`,
+      ...more,
     };
     let payload;
     if (form) payload = form;
@@ -222,6 +227,10 @@ async function placePaid(who, body) {
   assert.equal(v.order.paymentStatus, "paid", JSON.stringify(v).slice(0, 300));
   return r;
 }
+
+/** What a page shows as text: no scripts, styles or tags. */
+const shown = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const NO_GST = /.{0,40}\b(GST(IN)?|[CSI]GST|HSN|tax invoice)\b.{0,30}/i;
 
 /** The newest dev code printed for this target after `since` lines. */
 async function codeFor(target, sinceLines) {
@@ -316,6 +325,80 @@ await step("customer: cart saved to the account and read back", async () => {
   assert.equal(got.lines[0].qty, 2);
   await cust.expect(200, "PUT", "/api/account/cart", { lines: [] });
   assert.equal((await cust.expect(200, "GET", "/api/account/cart")).lines.length, 0);
+});
+
+await step("website: one press is one order, also for a guest; another way to pay frees the unpaid order first", async () => {
+  // A shopper of their own, each request from a new address, so the other steps keep their share of the order limits.
+  let from = 0;
+  const address = () => ({ "x-forwarded-for": `10.89.${Number(RUN) % 250}.${++from}` });
+  const buyer = client("web-buyer");
+  const { devCode } = await buyer.expect(200, "POST", "/api/account/code/send", { identifier: mobile(76) });
+  await buyer.expect(200, "POST", "/api/account/code/verify", { identifier: mobile(76), code: devCode });
+  const slug = "all-weather-body-cover";
+  const row = async () => (await admin.expect(200, "GET", `/api/admin/products?q=${slug}`)).rows.find((r) => r.slug === slug);
+  const was = await row();
+  const setStock = async (stock) => {
+    await admin.expect(200, "PUT", `/api/admin/products/${slug}`, { price: was.price, mrp: was.mrp, stock, status: "live" });
+    await sleep(1100);
+  };
+  const code = `WEB${RUN}`;
+  await admin.expect(201, "POST", "/api/admin/coupons", { code, title: "Once", kind: "flat", value: 50, minOrder: 1, perCustomer: 1, public: false });
+  const who = { name: "Test Customer", mobile: mobile(76), address: "12 MG Road", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+  const lines = [{ id: slug, qty: 1, install: false }];
+  const once = () => ({ "idempotency-key": randomBytes(18).toString("base64url") });
+  const raw = (c, method, path, body, headers) => c.call(method, path, body, { headers: { ...address(), ...headers } });
+  const guest = client("web-guest");
+  try {
+    // The answer got lost and the button was pressed again: cash on delivery, five times at once.
+    await setStock(10);
+    const cash = once();
+    const same = await Promise.all(Array.from({ length: 5 }, () => raw(buyer, "POST", "/api/orders", { customer: who, lines, paymentMethod: "cod" }, cash)));
+    assert.ok(same.every((r) => r.status === 200 || r.status === 201), same.map((r) => r.text.slice(0, 100)).join(" | "));
+    assert.equal(new Set(same.map((r) => r.json.order.number)).size, 1);
+    assert.equal((await row()).stock, 9);
+    // Paying online, window closed: the last piece and the coupon are still theirs, and nobody else's.
+    await setStock(1);
+    const first = once();
+    const online = { customer: who, lines, paymentMethod: "online", couponCode: code };
+    const opened = await raw(buyer, "POST", "/api/orders", online, first);
+    assert.equal(opened.status, 201, opened.text.slice(0, 200));
+    const again = await raw(buyer, "POST", "/api/orders", online, first);
+    assert.equal(again.json.payment.razorpayOrderId, opened.json.payment.razorpayOrderId, "paying again reopens the same payment");
+    const state = async (c, h) => (await raw(c, "POST", "/api/cart/check", { lines: [{ id: slug, qty: 1 }] }, h)).json.lines[0].state;
+    assert.deepEqual([await state(buyer, first), await state(buyer), await state(guest)], ["ok", "sold_out", "sold_out"]);
+    assert.equal((await raw(buyer, "POST", "/api/coupons/check", { code, lines }, first)).status, 200);
+    const other = await raw(buyer, "DELETE", "/api/orders", undefined, first);
+    assert.equal(other.json.order.status, "cancelled");
+    await sleep(1100);
+    const instead = await raw(buyer, "POST", "/api/orders", { ...online, paymentMethod: "cod" }, once());
+    assert.equal(instead.status, 201, instead.text.slice(0, 200));
+    // A guest: no cash on delivery, no more than a few pieces, and the key works for them too.
+    await setStock(30);
+    const gone = { ...who, mobile: mobile(77) };
+    assert.equal((await raw(guest, "POST", "/api/orders", { customer: gone, lines, paymentMethod: "cod" }, once())).json.error, "sign_in_for_cod");
+    assert.equal((await raw(guest, "POST", "/api/orders", { customer: gone, lines: [{ ...lines[0], qty: 6 }], paymentMethod: "online" }, once())).json.error, "guest_limit");
+    const k = once();
+    const g = await Promise.all([1, 2].map(() => raw(guest, "POST", "/api/orders", { customer: gone, lines, paymentMethod: "online" }, k)));
+    const placed = g.find((r) => r.status === 201);
+    assert.ok(placed && g.every((r) => r === placed || r.json.order?.number === placed.json.order.number || r.json.error === "in_progress"), g.map((r) => r.text.slice(0, 100)).join(" | "));
+    assert.equal((await row()).stock, 29);
+    assert.equal((await raw(buyer, "DELETE", "/api/orders", undefined, k)).json.order.status, "cancelled", "signed in since: the browser still has its key");
+    assert.equal((await row()).stock, 30);
+  } finally {
+    await setStock(was.stock);
+  }
+});
+
+await step("admin: an owner can be disabled while there is another way in", async () => {
+  const { link } = await admin.expect(201, "POST", "/api/admin/team", { email: `own${RUN}@example.test`, name: "Second Owner", role: "owner" }).then((r) => ({ link: r.link ?? r.invite?.link }));
+  assert.ok(link, "an invite link");
+  const second = client("second-owner");
+  await second.expect(200, "POST", "/api/admin/auth/invite", { token: new URL(link).searchParams.get("token"), name: "Second Owner", password: "a long test password 1", confirm: "a long test password 1" });
+  const { link: l2 } = await admin.expect(201, "POST", "/api/admin/team", { email: `thr${RUN}@example.test`, name: "Third Owner", role: "owner" }).then((r) => ({ link: r.link ?? r.invite?.link }));
+  await client("third-owner").expect(200, "POST", "/api/admin/auth/invite", { token: new URL(l2).searchParams.get("token"), name: "Third Owner", password: "a long test password 1", confirm: "a long test password 1" });
+  const id = (await admin.expect(200, "GET", "/api/admin/team")).members.find((m) => m.email === `own${RUN}@example.test`).id;
+  await admin.expect(200, "POST", `/api/admin/team/${id}`, { action: "role", role: "support" });
+  await admin.expect(200, "POST", `/api/admin/team/${id}`, { action: "disable" });
 });
 
 await step("customer: wishlist saved and read back", async () => {
@@ -1076,7 +1159,12 @@ await step("coupon: admin creates it, checkout applies it, redemption recorded",
   const again = await cust.call("POST", "/api/coupons/check", { code, lines, mobile: custMobile });
   assert.notEqual(again.status, 200, "once per customer");
   assert.equal((await cust.call("POST", "/api/coupons/check", { code, lines, mobile: mobile(8) })).status, 409, "another number is still the same customer");
-  assert.equal((await client("coupon-guest").call("POST", "/api/coupons/check", { code, lines, mobile: mobile(8) })).status, 200, "somebody else can use it");
+  const guest = await client("coupon-guest").call("POST", "/api/coupons/check", { code, lines, mobile: mobile(8) });
+  assert.deepEqual([guest.status, guest.json.error], [409, "coupon_sign_in"], "a guest can't be counted, so signs in first");
+  const other = client("coupon-other");
+  const { devCode } = await other.expect(200, "POST", "/api/account/code/send", { identifier: mobile(9) });
+  await other.expect(200, "POST", "/api/account/code/verify", { identifier: mobile(9), code: devCode });
+  assert.equal((await other.call("POST", "/api/coupons/check", { code, lines })).status, 200, "somebody else can use it");
   // Removing: an unused code is gone and can be made again; a used one stops working and stays on record.
   const spare = { code: `GONE${RUN}`, title: "E2E spare code", kind: "flat", value: 100, perCustomer: 1, public: false };
   for (let i = 0; i < 2; i++) {
@@ -1085,7 +1173,7 @@ await step("coupon: admin creates it, checkout applies it, redemption recorded",
     assert.ok(!(await admin.expect(200, "GET", "/api/admin/coupons")).coupons.some((x) => x.code === spare.code));
   }
   await admin.expect(200, "POST", `/api/admin/coupons/${c.id}`, { action: "remove" });
-  assert.equal((await client("coupon-guest").call("POST", "/api/coupons/check", { code, lines, mobile: mobile(8) })).status, 409, "a removed code is refused");
+  assert.equal((await other.call("POST", "/api/coupons/check", { code, lines })).json.error, "coupon_invalid", "a removed code is refused");
   assert.equal((await admin.expect(200, "GET", "/api/admin/coupons")).coupons.find((x) => x.code === code).status, "ended");
 });
 
@@ -1182,10 +1270,19 @@ await step("rider: delivery job offered, accepted, picked up, delivered with the
   ctx.riderOrder = r.order.number;
 });
 
-await step("customer: GST invoice for the delivered order", async () => {
+await step("customer: order receipt for the delivered order, with no word about GST", async () => {
   const inv = await cust.call("GET", `/account/orders/${ctx.orderNumber}/invoice`);
   assert.equal(inv.status, 200);
-  assert.ok(/invoice/i.test(inv.text) && inv.text.includes(ctx.orderNumber));
+  assert.ok(inv.text.includes("Order receipt") && inv.text.includes(ctx.orderNumber));
+  assert.ok(!NO_GST.test(shown(inv.text)), shown(inv.text).match(NO_GST)?.[0]);
+  for (const page of [`/account/orders/${ctx.orderNumber}`, "/", "/shop", "/cart", "/faq", "/support/payments", "/support/warranty", "/legal/terms", "/legal/privacy", "/build", "/contact", "/products/riderzpro-9d-floor-mats", "/products/autoform-u-cruze"]) {
+    const r = await cust.call("GET", page);
+    if (r.status === 404 && page.includes("autoform")) continue;
+    assert.equal(r.status, 200, page);
+    assert.ok(!NO_GST.test(shown(r.text)), `${page}: ${shown(r.text).match(NO_GST)?.[0]}`);
+  }
+  // Sellers are asked for their own GSTIN; Riderzpro's commission says nothing of GST.
+  assert.ok(!/GST on|18% GST/.test(shown((await cust.call("GET", "/vendor")).text)));
 });
 
 /* ------------------------------------------------------ catalogue (database) */
@@ -1414,7 +1511,14 @@ await step("riderzpro store: an order for its product is confirmed and delivered
   const all = await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`);
   const id = all.orders[0].id;
   await house.expect(200, "POST", `/api/vendor/house/orders/${id}`, { to: "confirmed" });
-  await house.expect(200, "POST", `/api/vendor/house/orders/${id}`, { to: "completed" });
+  const move = (body, want = 200) => house.expect(want, "POST", `/api/vendor/house/orders/${id}`, body);
+  assert.ok((await move({ to: "shipped", trackingUrl: "javascript:alert(1)" }, 400)).fields.trackingUrl);
+  const { order: sent } = await move({ to: "shipped", courier: "Test Courier", trackingNumber: "TC1", trackingUrl: "https://courier.example/TC1" });
+  assert.deepEqual([sent.step, sent.own.courier, sent.own.trackingNumber], ["shipped", "Test Courier", "TC1"]);
+  assert.equal((await move({ to: "delivered" })).order.step, "delivered");
+  await move({ to: "returned" }, 400);
+  assert.equal((await move({ to: "returned", reason: "Wrong size" })).order.step, "returned");
+  assert.equal((await client("nobody").call("POST", `/api/admin/orders/${id}/own-part`, { to: "delivered" })).status, 409, "the open development admin, but the order is past that");
   const done = (await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`)).orders[0];
   assert.deepEqual([done.status, done.paymentStatus], ["completed", "paid"]);
   const others = (await admin.expect(200, "GET", `/api/admin/orders?q=${ctx.orderNumber}`)).orders[0];
@@ -1838,7 +1942,7 @@ await step("app: paying online; a repeat before paying reopens the same payment,
   assert.equal(order.payment.status, "paid");
 });
 
-await step("app: order page, tracking and GST invoice; a cancelled order's key does not order again", async () => {
+await step("app: order page, tracking and order receipt; a cancelled order's key does not order again", async () => {
   const { order } = await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`);
   assert.equal(order.parts[0].items[0].product.slug, HOUSE);
   assert.match(order.payment.label, /Cash on delivery/);
@@ -1847,8 +1951,12 @@ await step("app: order page, tracking and GST invoice; a cancelled order's key d
   const row = (await admin.expect(200, "GET", `/api/admin/orders?q=${ctx.appOrder}`)).orders[0];
   await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "confirmed" });
   const issued = await app.expect(200, "GET", `/me/orders/${ctx.appOrder}/invoice`);
-  assert.equal(issued.state, "issued");
-  assert.equal(issued.invoice.totals.amount, order.total);
+  // Not registered for GST: an app from before receipts reads "none", a newer one the receipt.
+  assert.equal(issued.state, "none");
+  assert.equal(issued.receipt.total, order.total);
+  assert.ok(!/gst|hsn|tax/i.test(JSON.stringify(issued)));
+  assert.equal((await app.expect(200, "GET", "/config")).config.gst, false);
+  assert.equal((await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`)).order.bill, "receipt");
   await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "completed" });
   const done = (await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`)).order;
   assert.equal(done.status, "completed");

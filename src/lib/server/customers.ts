@@ -28,6 +28,9 @@ import { checkOtp } from "./otp";
 import { isDevLogin } from "@/lib/dev-login";
 import { decoyHash, hashPassword, newId, newToken, sha256, verifyPassword } from "./security";
 import { audit } from "./vendors";
+import { ownPartStatus } from "@/lib/orders/own-part";
+import { billFor } from "@/lib/invoice/supplier";
+import { OWN_PART_COLS, toOwnPart, type OwnPartRow } from "./orders";
 import { riderInfoForOrder } from "./riders";
 import { vehicleLabel } from "@/lib/rider/types";
 
@@ -351,7 +354,7 @@ export async function contactFree(customerId: string, id: Identifier): Promise<b
  */
 export async function deleteAccount(customerId: string, kind: SessionKind = "web"): Promise<void> {
   await transaction(async (q) => {
-    await q("UPDATE orders SET customer_id = NULL WHERE customer_id = $1", [customerId]);
+    await q("UPDATE orders SET customer_id = NULL, request_key = NULL WHERE customer_id = $1", [customerId]);
     await q("UPDATE customer_tickets SET customer_id = NULL WHERE customer_id = $1", [customerId]);
     await q("DELETE FROM customers WHERE id = $1", [customerId]);
   });
@@ -528,7 +531,8 @@ type OrderRow = {
   coupon_code: string | null;
   total: number;
   created_at: Date;
-};
+  receipt_at: Date | null;
+} & OwnPartRow;
 
 export async function listCustomerOrders(customerId: string): Promise<AccountOrderSummary[]> {
   // Guest orders placed since the last sign-in with the account's verified mobile join it now.
@@ -559,7 +563,7 @@ export async function listCustomerOrders(customerId: string): Promise<AccountOrd
 export async function customerOrderDetail(customerId: string, number: string): Promise<AccountOrder | null> {
   const o = await sqlOne<OrderRow>(
     `SELECT id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode, notes,
-            subtotal, shipping, discount, coupon_code, total, created_at
+            subtotal, shipping, discount, coupon_code, total, created_at, receipt_at, ${OWN_PART_COLS}
        FROM orders WHERE number = $1 AND customer_id = $2`,
     [number, customerId],
   );
@@ -637,7 +641,20 @@ export async function customerOrderDetail(customerId: string, number: string): P
   const out: AccountOrderPart[] = [];
   const house = items.filter((i) => !i.vendor_order_id);
   if (house.length) {
-    out.push({ key: "house", seller: "Riderzpro", status: null, courier: null, trackingNumber: null, shippedAt: null, deliveredAt: null, items: house.map(toItem), rider: riderFor("house") });
+    const own = toOwnPart(o);
+    out.push({
+      key: "house",
+      seller: "Riderzpro",
+      status: ownPartStatus(o.status, own),
+      // The app shows a number only beside a courier's name.
+      courier: own.courier ?? (own.trackingNumber ? "Courier" : null),
+      trackingNumber: own.trackingNumber,
+      trackingUrl: own.trackingUrl,
+      shippedAt: own.shippedAt,
+      deliveredAt: own.deliveredAt,
+      items: house.map(toItem),
+      rider: riderFor("house"),
+    });
   }
   for (const p of parts) {
     out.push({
@@ -672,6 +689,7 @@ export async function customerOrderDetail(customerId: string, number: string): P
     state: o.state,
     pincode: o.pincode,
     notes: o.notes,
+    bill: billFor(o.receipt_at),
     parts: out,
   };
 }

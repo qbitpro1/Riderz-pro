@@ -1,12 +1,10 @@
 import "server-only";
 
-import { sqlOne, transaction, type Query } from "@/lib/db/client";
+import { sql, sqlOne, transaction, type Query } from "@/lib/db/client";
 import { departmentsFor } from "./catalog";
 import { parseLineId } from "@/lib/shopify/variants";
 import {
   GST_STATE_CODES,
-  SUPPLIER,
-  stateForCode,
   TAX_CODES,
   computeInvoice,
   financialYear,
@@ -15,7 +13,12 @@ import {
   rupeesInWords,
   type CustomerInvoiceSnapshot,
   type InvoiceInputLine,
+  type InvoiceSupplier,
 } from "@/lib/invoice/gst";
+import type { OrderReceipt } from "@/lib/invoice/receipt";
+import { gstRegistered, invoiceSupplier } from "@/lib/invoice/supplier";
+import { SITE } from "@/lib/data/site";
+import { orderPaymentLabel } from "./payments";
 import { newId } from "./security";
 
 /**
@@ -48,6 +51,7 @@ type OrderRow = {
   coupon_code: string | null;
   total: number;
   created_at: Date;
+  receipt_at: Date | null;
 };
 
 type ItemRow = {
@@ -98,26 +102,7 @@ function spreadDiscount(input: InvoiceInputLine[], discount: number) {
   });
 }
 
-/**
- * The business that issues customer invoices. The registered company name, its GSTIN and its
- * registered office come from the server settings INVOICE_LEGAL_NAME, INVOICE_GSTIN and
- * INVOICE_ADDRESS (docs/DEPLOY.md), so they can be set without a code change; anything not set falls
- * back to the placeholders in src/lib/invoice/gst.ts, and the server warns about it at start-up.
- */
-export function invoiceSupplier(): CustomerInvoiceSnapshot["supplier"] {
-  const gstin = (process.env.INVOICE_GSTIN ?? "").trim().toUpperCase() || SUPPLIER.gstin;
-  const code = gstin.slice(0, 2);
-  return {
-    ...SUPPLIER,
-    legalName: (process.env.INVOICE_LEGAL_NAME ?? "").trim() || SUPPLIER.legalName,
-    gstin,
-    address: (process.env.INVOICE_ADDRESS ?? "").trim() || SUPPLIER.address,
-    stateCode: code,
-    state: stateForCode(code) ?? SUPPLIER.state,
-  };
-}
-
-function buildSnapshot(o: OrderRow, items: ItemRow[], number: string, issuedAt: Date, departments: Map<string, string>): CustomerInvoiceSnapshot | null {
+function buildSnapshot(supplier: InvoiceSupplier, o: OrderRow, items: ItemRow[], number: string, issuedAt: Date, departments: Map<string, string>): CustomerInvoiceSnapshot | null {
   const input: InvoiceInputLine[] = [];
   for (const i of items.filter((i) => i.product_kind === "house" && !i.vendor_order_id)) {
     const tax = goodsTax(departmentOf(i.product_ref, departments));
@@ -132,7 +117,6 @@ function buildSnapshot(o: OrderRow, items: ItemRow[], number: string, issuedAt: 
   if (input.length === 0) return null;
   spreadDiscount(input, o.discount);
 
-  const supplier = invoiceSupplier();
   const { intraState, lines, totals } = computeInvoice(input, { supplierState: supplier.state, buyerState: o.state });
   return {
     version: 1,
@@ -171,7 +155,7 @@ const toIssued = (r: { number: string; issued_at: Date; snapshot: CustomerInvoic
 
 /**
  * Issues the order's invoice, once. A repeat call answers the invoice already issued. Answers null
- * for an unknown or cancelled order, or one with nothing Riderzpro invoices. Call when the order is
+ * for an unknown or cancelled order, one with nothing Riderzpro invoices, or one that has a receipt instead. Call when the order is
  * confirmed or paid. `opts.at` is for tests only (the issue time decides the financial year).
  */
 export async function issueCustomerInvoice(orderId: string, opts: { at?: Date } = {}): Promise<IssuedInvoice | null> {
@@ -180,7 +164,7 @@ export async function issueCustomerInvoice(orderId: string, opts: { at?: Date } 
     const o = (
       await q<OrderRow>(
         `SELECT id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode,
-                shipping, discount, coupon_code, total, created_at
+                shipping, discount, coupon_code, total, created_at, receipt_at
            FROM orders WHERE id = $1 FOR UPDATE`,
         [orderId],
       )
@@ -193,7 +177,12 @@ export async function issueCustomerInvoice(orderId: string, opts: { at?: Date } 
       )
     )[0];
     if (existing) return toIssued(existing);
-    if (o.status === "cancelled") return null;
+    const supplier = invoiceSupplier();
+    if (o.status === "cancelled" || o.receipt_at) return null;
+    if (!supplier) {
+      await giveReceipt(q, orderId);
+      return null;
+    }
 
     const items = await q<ItemRow>(
       `SELECT i.vendor_order_id, i.product_kind, i.product_ref, i.title, i.variant, i.unit_price, i.install_price, i.qty,
@@ -210,9 +199,9 @@ export async function issueCustomerInvoice(orderId: string, opts: { at?: Date } 
       q,
     );
     // Check there is something to invoice before taking a number.
-    if (!buildSnapshot(o, items, "", at, departments)) return null;
+    if (!buildSnapshot(supplier, o, items, "", at, departments)) return null;
     const { fy, seq, number } = await allocateInvoiceNumber(q, at);
-    const snapshot = buildSnapshot(o, items, number, at, departments)!;
+    const snapshot = buildSnapshot(supplier, o, items, number, at, departments)!;
     await q(
       `INSERT INTO customer_invoices (id, order_id, number, fy, seq, issued_at, total, snapshot)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -225,7 +214,70 @@ export async function issueCustomerInvoice(orderId: string, opts: { at?: Date } 
 /** Statuses at which an invoice is due (it is issued on first view if the hook has not run yet). */
 const INVOICEABLE = new Set(["confirmed", "completed"]);
 
-type Found = { state: "issued"; invoice: IssuedInvoice } | { state: "pending" | "none"; orderNumber: string };
+type Found = { state: "issued"; invoice: IssuedInvoice } | { state: "receipt"; receipt: OrderReceipt } | { state: "pending" | "none"; orderNumber: string };
+
+/**
+ * Called in the transaction that confirms or closes an order: while Riderzpro isn't registered for GST the
+ * order gets a receipt, for good. One that already has a tax invoice keeps it.
+ */
+export async function giveReceipt(q: Query, orderId: string): Promise<void> {
+  if (gstRegistered()) return;
+  await q("UPDATE orders o SET receipt_at = now() WHERE o.id = $1 AND o.receipt_at IS NULL AND NOT EXISTS (SELECT 1 FROM customer_invoices c WHERE c.order_id = o.id)", [orderId]);
+}
+
+/** SQL condition on orders o: something in it is invoiced by Riderzpro (what buildSnapshot puts on lines). */
+const RIDERZPRO_INVOICES = "(o.shipping > 0 OR EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.product_kind = 'house' AND i.vendor_order_id IS NULL))";
+
+/**
+ * Issues the invoices whose issue failed when their order was confirmed, oldest first (housekeeping). Orders
+ * confirmed before Riderzpro registered for GST have a receipt and are left alone.
+ */
+export async function issueMissingInvoices(limit = 200): Promise<number> {
+  if (!gstRegistered()) return 0;
+  const rows = await sql<{ id: string }>(
+    `SELECT o.id FROM orders o
+      WHERE o.status IN ('confirmed','completed') AND o.receipt_at IS NULL AND ${RIDERZPRO_INVOICES}
+        AND NOT EXISTS (SELECT 1 FROM customer_invoices c WHERE c.order_id = o.id)
+      ORDER BY o.created_at, o.id LIMIT $1`,
+    [limit],
+  );
+  let issued = 0;
+  for (const r of rows) if (await issueCustomerInvoice(r.id)) issued++;
+  return issued;
+}
+
+/** The receipt of an order that has one (giveReceipt), with everything in it, sellers' items too. */
+async function receiptFor(orderId: string): Promise<OrderReceipt | null> {
+  const o = await sqlOne<OrderRow & { subtotal: number }>(
+    `SELECT id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode,
+            subtotal, shipping, discount, coupon_code, total, created_at, receipt_at
+       FROM orders WHERE id = $1 AND receipt_at IS NOT NULL`,
+    [orderId],
+  );
+  if (!o) return null;
+  const items = await sql<ItemRow & { line_total: number }>(
+    `SELECT i.vendor_order_id, i.product_kind, i.product_ref, i.title, i.variant, i.unit_price, i.install_price, i.qty, i.line_total, v.store_name
+       FROM order_items i LEFT JOIN vendor_orders vo ON vo.id = i.vendor_order_id LEFT JOIN vendors v ON v.id = vo.vendor_id
+      WHERE i.order_id = $1 ORDER BY i.id`,
+    [orderId],
+  );
+  return {
+    number: o.number,
+    placedAt: new Date(o.created_at).toISOString(),
+    from: { name: SITE.name, email: SITE.email, phone: SITE.phone },
+    buyer: { name: o.customer_name, phone: o.customer_phone, address: o.address, city: o.city, state: o.state, pincode: o.pincode },
+    items: items.map((i) => ({
+      title: i.title, variant: i.variant, qty: i.qty, unitPrice: i.unit_price, installPrice: i.install_price, amount: i.line_total,
+      seller: i.vendor_order_id ? (i.store_name ?? "Riderzpro seller") : null,
+    })),
+    subtotal: o.subtotal,
+    delivery: o.shipping,
+    discount: o.discount,
+    couponCode: o.coupon_code,
+    total: o.total,
+    payment: (await orderPaymentLabel(orderId)) ?? "",
+  };
+}
 
 async function findFor(o: { id: string; number: string; status: string } | null): Promise<Found | null> {
   if (!o) return null;
@@ -236,7 +288,9 @@ async function findFor(o: { id: string; number: string; status: string } | null)
   if (row) return { state: "issued", invoice: toIssued(row) };
   if (INVOICEABLE.has(o.status)) {
     const issued = await issueCustomerInvoice(o.id);
-    return issued ? { state: "issued", invoice: issued } : { state: "none", orderNumber: o.number };
+    if (issued) return { state: "issued", invoice: issued };
+    const receipt = await receiptFor(o.id);
+    return receipt ? { state: "receipt", receipt } : { state: "none", orderNumber: o.number };
   }
   return { state: o.status === "cancelled" ? "none" : "pending", orderNumber: o.number };
 }

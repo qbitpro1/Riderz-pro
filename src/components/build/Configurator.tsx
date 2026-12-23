@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { rupees } from "@/lib/format";
@@ -21,6 +22,7 @@ export function Configurator() {
 }
 
 function Build({ garage }: { garage: Garage | null }) {
+  const registered = useGst();
   const [brandSlug, setBrandSlug] = useState(garage?.brandSlug ?? "");
   const [modelSlug, setModelSlug] = useState(garage?.modelSlug ?? "");
   const [year, setYear] = useState(garage ? String(garage.year) : "");
@@ -46,7 +48,7 @@ function Build({ garage }: { garage: Garage | null }) {
 
   const parts = selected.reduce((n, o) => n + o.price, 0);
   const labour = Math.round(parts * INSTALLATION_RATE);
-  const gst = Math.round((parts + labour) * GST_RATE);
+  const gst = registered ? Math.round((parts + labour) * GST_RATE) : 0;
   const total = parts + labour + gst;
 
   function toggle(slug: string) {
@@ -73,7 +75,7 @@ function Build({ garage }: { garage: Garage | null }) {
     "",
     ...selected.map((o) => `• ${o.stage} — ${o.name} (${rupees(o.price)})`),
     "",
-    `Estimated total including labour and GST: ${rupees(total)}`,
+    `Estimated total including labour${registered ? " and GST" : ""}: ${rupees(total)}`,
     "Please confirm fitment and send me a firm quote.",
   ].join("\n");
 
@@ -268,7 +270,7 @@ function Build({ garage }: { garage: Garage | null }) {
           <dl className="mt-5 space-y-2 border-t border-tint/8 pt-4 text-sm">
             <SummaryRow label="Parts" value={rupees(parts)} />
             <SummaryRow label="Installation labour" value={rupees(labour)} />
-            <SummaryRow label="GST (18%)" value={rupees(gst)} />
+            {registered && <SummaryRow label="GST (18%)" value={rupees(gst)} />}
           </dl>
 
           <EnquiryButton topic="installation" message={quoteMessage} className={`btn btn-block mt-5 ${selected.length ? "btn-accent" : "btn-outline pointer-events-none opacity-40"}`}>

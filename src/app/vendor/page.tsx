@@ -1,3 +1,4 @@
+import { gstRegistered } from "@/lib/invoice/supplier";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
@@ -152,7 +153,7 @@ export default function VendorLandingPage() {
             <p className="eyebrow mb-2">Commission</p>
             <p className="text-sm leading-relaxed text-ash md:text-base">
               There is no fee to open a store. On orders placed on the Riderzpro website, Riderzpro takes a commission on each delivered
-              order at a rate agreed with you at approval, plus 18% GST on the commission.
+              order at a rate agreed with you at approval{gstRegistered() ? ", plus 18% GST on the commission" : ""}.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/vendor/auth?mode=signup" className="btn btn-primary">

@@ -28,7 +28,7 @@ export default async function OffersPage() {
         <p className="eyebrow mb-3">Save on your build</p>
         <h1 className="display-2">OFFERS</h1>
         <p className="mt-3 text-sm text-ash">
-          Enter a code in your cart. Codes work on Riderzpro&apos;s own products, installation and delivery; marketplace sellers&apos; items keep their price.
+          Sign in and enter a code in your cart. Codes work on Riderzpro&apos;s own products, installation and delivery; marketplace sellers&apos; items keep their price.
         </p>
 
         {offers.length === 0 ? (

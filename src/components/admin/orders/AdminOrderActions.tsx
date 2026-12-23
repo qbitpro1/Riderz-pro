@@ -82,18 +82,21 @@ export function OrderStatusButtons({
   status,
   paymentMethod = "online",
   paymentStatus = "pending",
+  ownDelivered = false,
 }: {
   orderId: string;
   status: OrderStatus;
   paymentMethod?: PaymentMethod;
   paymentStatus?: PaymentStatus;
+  /** Riderzpro's own items were delivered: a return, not a cancellation. */
+  ownDelivered?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const awaitingPayment = paymentMethod === "online" && (paymentStatus === "pending" || paymentStatus === "failed");
   const paidOnline = paymentMethod === "online" && (paymentStatus === "paid" || paymentStatus === "partially_refunded");
-  const moves = NEXT[status].filter((to) => !(awaitingPayment && to !== "cancelled"));
+  const moves = NEXT[status].filter((to) => !(awaitingPayment && to !== "cancelled") && !(ownDelivered && to === "cancelled"));
   if (moves.length === 0) return null;
 
   async function go(to: "confirmed" | "completed" | "cancelled") {

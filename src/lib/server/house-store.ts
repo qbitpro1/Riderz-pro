@@ -13,7 +13,8 @@ import { mobileSchema, emailSchema, passwordSchema } from "@/lib/vendor/validato
 import { z } from "@/lib/zod";
 import { houseRows, invalidateCatalog, type HouseRow } from "./catalog";
 import { ApiError } from "./http";
-import { adminChangeOrderStatus, AWAITING_PAYMENT_SQL } from "./orders";
+import { ownPartStatus, type OwnPart, type OwnPartMove } from "@/lib/orders/own-part";
+import { adminChangeOrderStatus, AWAITING_PAYMENT_SQL, moveOwnPart, OWN_PART_COLS, toOwnPart, type OwnPartRow } from "./orders";
 import { hashPassword, newId } from "./security";
 import { CAN_SELL, endAllSessions, requireVendor } from "./session";
 import { audit } from "./vendors";
@@ -271,6 +272,9 @@ export type HouseOrder = {
   /** Riderzpro's own items; other sellers' parts are theirs. */
   subtotal: number;
   payment: string;
+  /** Where Riderzpro's part is: new, accepted (to ship), shipped, delivered, returned or cancelled. */
+  step: ReturnType<typeof ownPartStatus>;
+  own: OwnPart;
   /** Sellers' parts in the same order that are still open: it can't be completed or cancelled before them. */
   openParts: number;
 };
@@ -278,16 +282,17 @@ export type HouseOrder = {
 type OrderRow = {
   id: string; number: string; status: HouseOrder["status"]; created_at: Date; customer_name: string; customer_phone: string; address: string; city: string; state: string; pincode: string; notes: string | null;
   payment_method: string; payment_status: string; open_parts: number;
-};
+} & OwnPartRow;
 
 /** Orders with something of Riderzpro's in them, newest first. Ones still waiting for their online payment are left out. */
-export async function houseOrders(limit = 200): Promise<HouseOrder[]> {
+export async function houseOrders(limit = 200, only?: string): Promise<HouseOrder[]> {
   const rows = await sql<OrderRow>(
-    `SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.address, o.city, o.state, o.pincode, o.notes, o.payment_method, o.payment_status,
+    `SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.address, o.city, o.state, o.pincode, o.notes, o.payment_method, o.payment_status, ${OWN_PART_COLS},
             (SELECT count(*)::int FROM vendor_orders v WHERE v.order_id = o.id AND v.status NOT IN ('delivered','cancelled','returned')) AS open_parts
        FROM orders o
-      WHERE EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.product_kind = 'house') AND NOT ${AWAITING_PAYMENT_SQL}
+      WHERE EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.product_kind = 'house') AND NOT ${AWAITING_PAYMENT_SQL} AND ($1::text IS NULL OR o.id = $1)
       ORDER BY o.created_at DESC LIMIT ${Math.min(500, limit)}`,
+    [only ?? null],
   );
   if (!rows.length) return [];
   const items = await sql<{ order_id: string; title: string; variant: string | null; qty: number; line_total: number; install_price: number }>(
@@ -302,16 +307,20 @@ export async function houseOrders(limit = 200): Promise<HouseOrder[]> {
       items: mine.map((i) => ({ title: i.title, variant: i.variant, qty: i.qty, total: i.line_total, install: i.install_price > 0 })),
       subtotal: mine.reduce((n, i) => n + i.line_total, 0),
       payment: r.payment_method === "cod" ? (r.payment_status === "paid" ? "Cash collected" : "Cash on delivery") : r.payment_status === "paid" ? "Paid online" : r.payment_status.replace("_", " "),
+      step: ownPartStatus(r.status, { shippedAt: r.house_shipped_at, deliveredAt: r.house_delivered_at, returnedAt: r.house_returned_at }),
+      own: toOwnPart(r),
       openParts: r.open_parts,
     };
   });
 }
 
-/** Confirms, completes or cancels an order of Riderzpro's, under the same rules as Admin → Orders. */
-export async function moveHouseOrder(vendor: VendorSelf, orderId: string, to: "confirmed" | "completed" | "cancelled"): Promise<void> {
+/** Moves an order of Riderzpro's, under the same rules as Admin → Orders. Answers with the order as it is now. */
+export async function moveHouseOrder(vendor: VendorSelf, orderId: string, m: OwnPartMove | { to: "confirmed" | "completed" | "cancelled" }): Promise<HouseOrder> {
   const own = await sqlOne("SELECT 1 FROM order_items WHERE order_id = $1 AND product_kind = 'house'", [orderId]);
   if (!own) throw new ApiError(404, "not_found", "Order not found.");
-  await adminChangeOrderStatus(vendor.email, orderId, to);
+  if (m.to === "shipped" || m.to === "delivered" || m.to === "returned") await moveOwnPart(vendor.email, orderId, m);
+  else await adminChangeOrderStatus(vendor.email, orderId, m.to);
+  return (await houseOrders(1, orderId))[0];
 }
 
 export async function houseOverview() {
@@ -322,8 +331,8 @@ export async function houseOverview() {
     products: { all: products.length, selling: count("selling"), soon: count("soon"), out: count("out"), noPrice: count("no_price"), hidden: count("hidden"), low: products.filter((p) => p.state === "selling" && p.stock !== null && p.stock <= 3).length },
     orders: {
       fresh: orders.filter((o) => o.status === "placed").length,
-      open: orders.filter((o) => o.status === "confirmed").length,
-      sold30: orders.filter((o) => o.status === "completed" && Date.parse(o.createdAt) >= month).reduce((n, o) => n + o.subtotal, 0),
+      open: orders.filter((o) => o.step === "accepted").length,
+      sold30: orders.filter((o) => o.step === "delivered" && Date.parse(o.createdAt) >= month).reduce((n, o) => n + o.subtotal, 0),
       recent: orders.slice(0, 5),
     },
   };

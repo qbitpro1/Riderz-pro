@@ -9,6 +9,8 @@ import type { PlaceOrderInput } from "@/components/cart/orderSchema";
 import type { CartLineCheck } from "@/lib/store/types";
 import type { OrderItemView, VendorOrderDetail, VendorOrderListItem } from "@/components/vendor/orders/types";
 import type { AdminOrder, AdminOrderPart, OrderStatus } from "@/components/admin/orders/types";
+import { billFor } from "@/lib/invoice/supplier";
+import { ownPartStatus, type OwnPart, type OwnPartMove } from "@/lib/orders/own-part";
 import { ApiError } from "./http";
 import { invalidateCatalog, lineSlug, restoreHouseStock, takeHouseStock } from "./catalog";
 import { newId, sha256 } from "./security";
@@ -19,8 +21,9 @@ import { audit, notifyVendor, type Actor } from "./vendors";
 import { applyCoupon, recordRedemption } from "./coupons";
 import { emailTeamNewOrder, onOrderConfirmedMessages } from "./order-emails";
 import { codMaxTotal } from "./cod";
+import { giveReceipt } from "./customer-invoice";
 import { codCollection, type CodCollection } from "@/lib/payments/cod-collect";
-import type { PaymentMethod, PaymentStatus } from "@/lib/payments/types";
+import { GUEST_MAX_PIECES, GUEST_MAX_QTY, GUEST_MAX_UNPAID, type PaymentMethod, type PaymentStatus } from "@/lib/payments/types";
 
 /**
  * ORDERS
@@ -30,6 +33,8 @@ import type { PaymentMethod, PaymentStatus } from "@/lib/payments/types";
  * always recomputed here from the catalogue / database — the browser only
  * names products and quantities.
  */
+
+export const OWN_PART_COLS = "house_shipped_at, house_courier, house_tracking, house_tracking_url, house_delivered_at, house_returned_at, house_return_reason";
 
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
@@ -205,20 +210,40 @@ export async function checkCartLines(lines: { id: string; qty: number }[], held?
 }
 
 /**
+ * A guest's order holds stock before anything is paid and nobody stands behind it, so it stays small:
+ * otherwise one visitor could keep whole products from everyone else. An account may order more.
+ */
+async function checkGuestOrder(input: PlaceOrderInput): Promise<void> {
+  const perProduct = new Map<string, number>();
+  for (const l of input.lines) perProduct.set(lineSlug(l.id), (perProduct.get(lineSlug(l.id)) ?? 0) + l.qty);
+  const pieces = [...perProduct.values()];
+  if (Math.max(...pieces) > GUEST_MAX_QTY) throw new ApiError(409, "guest_limit", `Please sign in to order more than ${GUEST_MAX_QTY} of one product.`);
+  if (pieces.reduce((a, b) => a + b, 0) > GUEST_MAX_PIECES) throw new ApiError(409, "guest_limit", `Please sign in to order more than ${GUEST_MAX_PIECES} items at once.`);
+  const open = await sql<{ n: number }>(
+    "SELECT count(*)::int AS n FROM orders WHERE customer_id IS NULL AND customer_phone = $1 AND payment_method = 'online' AND payment_status IN ('pending','failed') AND status = 'placed'",
+    [input.customer.mobile],
+  );
+  if ((open[0]?.n ?? 0) >= GUEST_MAX_UNPAID) {
+    throw new ApiError(409, "guest_limit", "Orders with this mobile number are still waiting for payment. Finish paying one of them, sign in, or try again in a few minutes.");
+  }
+}
+
+/**
  * `customerId` comes from the session (never the request body); null for guest checkout.
  *
  * The order waits for its Razorpay payment (payments.ts). Stock is taken now and
  * held; sellers are told and see the order only once it is paid; unpaid orders are cancelled and
- * their stock released after UNPAID_HOLD_MINUTES (releaseUnpaidOrders).
+ * their stock released after a while (holdMinutes, releaseUnpaidOrders).
  */
 export async function placeOrder(
   input: PlaceOrderInput,
   customerId: string | null = null,
-  /** The buyer app's Idempotency-Key and what was asked with it (placeOrderOnce in app/orders.ts). */
+  /** The Idempotency-Key of the press and what was asked with it (placeOrderOnce in order-once.ts). */
   request: { key: string; hash: string } | null = null,
 ): Promise<PlacedOrderRecord> {
   const { customer } = input;
   const method = input.paymentMethod;
+  if (!customerId) await checkGuestOrder(input);
 
   /* ---- 1. price every line from the server's own data ---- */
   const { items, commissions, subtotal, shipping: listShipping, houseItems } = await priceCart(input.lines);
@@ -460,17 +485,19 @@ export async function restoreStock(q: Query, vendorOrderId: string) {
 
 const TERMINAL: VendorOrderStatus[] = ["delivered", "cancelled", "returned"];
 
-/** When every seller part is finished and the house sells nothing in the order, close the order. */
+/** When every seller part is finished, and Riderzpro's own is delivered if there is one, close the order. */
 export async function settleOrderStatus(q: Query, orderId: string) {
   const parts = await q<{ status: VendorOrderStatus }>("SELECT status FROM vendor_orders WHERE order_id = $1", [orderId]);
   if (parts.length === 0 || !parts.every((p) => TERMINAL.includes(p.status))) return;
-  const house = await q<{ n: number }>(
-    "SELECT count(*)::int AS n FROM order_items WHERE order_id = $1 AND vendor_order_id IS NULL",
+  const own = await q<{ has: boolean; delivered: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.vendor_order_id IS NULL) AS has, o.house_delivered_at IS NOT NULL AS delivered
+       FROM orders o WHERE o.id = $1`,
     [orderId],
   );
-  if ((house[0]?.n ?? 0) > 0) return;
-  const next: OrderStatus = parts.every((p) => p.status === "cancelled") ? "cancelled" : "completed";
+  if (own[0]?.has && !own[0].delivered) return;
+  const next: OrderStatus = !own[0]?.has && parts.every((p) => p.status === "cancelled") ? "cancelled" : "completed";
   await q("UPDATE orders SET status = $2, updated_at = now() WHERE id = $1 AND status <> $2", [orderId, next]);
+  if (next === "completed") await giveReceipt(q, orderId);
   // Cash on delivery: a parcel that was handed over was paid for at the door.
   if (next === "completed") {
     await q(
@@ -766,7 +793,8 @@ type AdminOrderRow = {
   payment_status: PaymentStatus;
   paid_at: Date | null;
   created_at: Date;
-};
+  receipt_at: Date | null;
+} & OwnPartRow;
 
 type PartRow = {
   id: string;
@@ -843,12 +871,14 @@ async function assembleAdminOrders(rows: AdminOrderRow[]): Promise<AdminOrder[]>
       createdAt: iso(r.created_at)!,
       parts: adminParts,
       houseItems: houseItems.map((i) => toItem(i)),
+      own: toOwnPart(r),
+      bill: billFor(r.receipt_at),
     };
   });
 }
 
 const ORDER_COLS =
-  "id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode, notes, subtotal, shipping, discount, coupon_code, total, channel, payment_method, payment_status, paid_at, created_at";
+  "id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode, notes, subtotal, shipping, discount, coupon_code, total, channel, payment_method, payment_status, paid_at, created_at, receipt_at, " + OWN_PART_COLS;
 
 export const ADMIN_ORDERS_PER_PAGE = 50;
 
@@ -939,6 +969,73 @@ export async function adminChangePartStatus(
   });
 }
 
+/* ---- Riderzpro's own part: how it travels (migration 036) ---- */
+
+export type OwnPartRow = {
+  house_shipped_at: Date | null;
+  house_courier: string | null;
+  house_tracking: string | null;
+  house_tracking_url: string | null;
+  house_delivered_at: Date | null;
+  house_returned_at: Date | null;
+  house_return_reason: string | null;
+};
+export const toOwnPart = (r: OwnPartRow): OwnPart => ({
+  shippedAt: iso(r.house_shipped_at),
+  courier: r.house_courier,
+  trackingNumber: r.house_tracking,
+  trackingUrl: r.house_tracking_url,
+  deliveredAt: iso(r.house_delivered_at),
+  returnedAt: iso(r.house_returned_at),
+  returnReason: r.house_return_reason,
+});
+
+/**
+ * Staff move what Riderzpro itself sends: shipped (again, to correct the courier or number), delivered, or
+ * returned, which puts its stock back. Delivering closes the order unless a seller's part is still open.
+ * A refund is separate, on the order's Payment card.
+ */
+export async function moveOwnPart(actor: string, orderId: string, m: OwnPartMove): Promise<void> {
+  await transaction(async (q) => {
+    const o = (
+      await q<OwnPartRow & { status: OrderStatus; number: string; own: boolean }>(
+        `SELECT o.status, o.number, ${OWN_PART_COLS}, EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.vendor_order_id IS NULL AND i.product_kind = 'house') AS own
+           FROM orders o WHERE o.id = $1 FOR UPDATE OF o`,
+        [orderId],
+      )
+    )[0];
+    if (!o || !o.own) throw new ApiError(404, "not_found", "Order not found.");
+    const at = ownPartStatus(o.status, { shippedAt: o.house_shipped_at, deliveredAt: o.house_delivered_at, returnedAt: o.house_returned_at });
+    const from = { shipped: ["accepted", "shipped"], delivered: ["accepted", "shipped"], returned: ["delivered"] }[m.to];
+    if (!from.includes(at)) {
+      const is = { new: "waiting to be confirmed", accepted: "not delivered yet", shipped: "not delivered yet", delivered: "delivered", returned: "returned", cancelled: "cancelled" }[at];
+      throw new ApiError(409, "bad_transition", `This order is ${is}, so it can't be marked ${m.to}.`);
+    }
+    if (m.to === "shipped") {
+      await q(
+        "UPDATE orders SET house_shipped_at = COALESCE(house_shipped_at, now()), house_courier = $2, house_tracking = $3, house_tracking_url = $4, updated_at = now() WHERE id = $1",
+        [orderId, m.courier, m.trackingNumber, m.trackingUrl],
+      );
+    } else if (m.to === "delivered") {
+      await q("UPDATE orders SET house_delivered_at = now(), updated_at = now() WHERE id = $1", [orderId]);
+      await closeIfDone(q, orderId);
+    } else {
+      await q("UPDATE orders SET house_returned_at = now(), house_return_reason = $2, updated_at = now() WHERE id = $1", [orderId, m.reason]);
+      await restoreHouseStock(q, orderId);
+    }
+    await audit({ type: "admin", id: actor }, `order.own_${m.to}`, { detail: { orderId, number: o.number, from: at, ...m } }, q);
+  });
+  if (m.to === "returned") invalidateCatalog();
+}
+
+/** Riderzpro's own part was delivered: the order is complete once no seller's part is open. */
+async function closeIfDone(q: Query, orderId: string): Promise<void> {
+  const open = await q("SELECT 1 FROM vendor_orders WHERE order_id = $1 AND status NOT IN ('delivered','cancelled','returned') LIMIT 1", [orderId]);
+  if (open.length) return;
+  await q("UPDATE orders SET status = 'completed', updated_at = now() WHERE id = $1", [orderId]);
+  await q("UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, now()) WHERE id = $1 AND payment_method = 'cod' AND payment_status = 'pending'", [orderId]);
+}
+
 const ORDER_MOVES: Record<OrderStatus, OrderStatus[]> = {
   placed: ["confirmed", "cancelled"],
   confirmed: ["completed", "cancelled"],
@@ -950,8 +1047,8 @@ const ORDER_MOVES: Record<OrderStatus, OrderStatus[]> = {
 export async function adminChangeOrderStatus(actor: string, orderId: string, to: OrderStatus): Promise<void> {
   await transaction(async (q) => {
     const row = (
-      await q<{ status: OrderStatus; number: string; payment_method: PaymentMethod; payment_status: PaymentStatus; total: number }>(
-        "SELECT status, number, payment_method, payment_status, total FROM orders WHERE id = $1 FOR UPDATE",
+      await q<{ status: OrderStatus; number: string; payment_method: PaymentMethod; payment_status: PaymentStatus; total: number; house_delivered_at: Date | null }>(
+        "SELECT status, number, payment_method, payment_status, total, house_delivered_at FROM orders WHERE id = $1 FOR UPDATE",
         [orderId],
       )
     )[0];
@@ -963,6 +1060,9 @@ export async function adminChangeOrderStatus(actor: string, orderId: string, to:
     if (to !== "cancelled" && row.payment_method === "online" && (row.payment_status === "pending" || row.payment_status === "failed")) {
       throw new ApiError(409, "awaiting_payment", "This order hasn't been paid yet. It confirms itself when the payment arrives.");
     }
+    if (to === "cancelled" && row.house_delivered_at) {
+      throw new ApiError(409, "delivered", "Riderzpro's part of this order was delivered. Record a return instead of cancelling.");
+    }
     if (to === "completed" || to === "cancelled") {
       const open = await q<{ n: number }>(
         "SELECT count(*)::int AS n FROM vendor_orders WHERE order_id = $1 AND status NOT IN ('delivered','cancelled','returned')",
@@ -972,7 +1072,14 @@ export async function adminChangeOrderStatus(actor: string, orderId: string, to:
         throw new ApiError(409, "parts_open", "Finish or cancel each seller's part of this order first.");
       }
     }
-    await q("UPDATE orders SET status = $2, updated_at = now() WHERE id = $1", [orderId, to]);
+    await q(
+      `UPDATE orders o SET status = $2, updated_at = now(),
+              house_delivered_at = CASE WHEN $2 = 'completed' AND EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.vendor_order_id IS NULL)
+                                        THEN COALESCE(house_delivered_at, now()) ELSE house_delivered_at END
+        WHERE id = $1`,
+      [orderId, to],
+    );
+    if (to !== "cancelled") await giveReceipt(q, orderId);
     // Cash on delivery: the money was collected at the door, so a completed COD order counts as paid.
     if (to === "completed" && row.payment_method === "cod") {
       await q("UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, now()) WHERE id = $1", [orderId]);
@@ -984,6 +1091,6 @@ export async function adminChangeOrderStatus(actor: string, orderId: string, to:
     await audit({ type: "admin", id: actor }, `order.status_${to}`, { detail: { orderId, number: row.number, from: row.status, ...(refundDue ? { refundDue: true } : {}) } }, q);
   });
   if (to === "cancelled") invalidateCatalog();
-  // GST invoice, confirmation email and SMS, once per order (a paid online order already had them).
+  // Invoice or receipt, confirmation email and SMS, once per order (a paid online order already had them).
   if (to === "confirmed") await onOrderConfirmedMessages(orderId);
 }

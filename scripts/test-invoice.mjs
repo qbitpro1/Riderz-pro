@@ -40,6 +40,9 @@ for (const k of Object.keys(process.env)) {
   if (/^(RESEND_|MSG91_|TWILIO_|OTP_|ORDERS_EMAIL|DATABASE_URL|NEXT_PUBLIC_SITE_URL)/.test(k)) delete process.env[k];
 }
 process.env.NODE_ENV = "development";
+// A made-up company: the real one is only ever in the server's settings.
+const COMPANY = { INVOICE_LEGAL_NAME: "Example Traders Private Limited", INVOICE_GSTIN: "29AAAAA0000A1ZY", INVOICE_ADDRESS: "1 Example Road, Bengaluru, Karnataka 560001" };
+Object.assign(process.env, COMPANY);
 const sent = [];
 let fetchAnswer = () => new Response(JSON.stringify({ id: "fake_1", message: "req_1", sid: "SM1", request_id: "otp_1" }), { status: 200 });
 globalThis.fetch = async (url, init = {}) => {
@@ -227,7 +230,9 @@ try {
     assert.equal(s.lines[0].igst, 360);
     assert.equal(s.order.total, 2360 + 590 + 99 + 4999);
     assert.deepEqual(s.sellerItems, [{ title: "Dashcam", variant: null, qty: 1, amount: 4999, seller: "Indus Enterprises" }]);
-    assert.equal(s.supplier.gstin, "29AAJCM4412Q1ZP");
+    assert.equal(s.supplier.gstin, COMPANY.INVOICE_GSTIN);
+    assert.equal(s.supplier.legalName, COMPANY.INVOICE_LEGAL_NAME);
+    assert.equal(s.supplier.address, COMPANY.INVOICE_ADDRESS);
     assert.equal(s.supplier.state, "Karnataka");
     assert.equal(s.amountInWords, "Rupees Three Thousand Forty-Nine Only");
     // Reprint reads the frozen copy.
@@ -255,6 +260,48 @@ try {
     const mine = await inv.customerInvoiceFor("cus_a", number);
     assert.equal(mine.state, "issued");
     assert.match(mine.invoice.number, new RegExp(`^RZP/${gst.financialYear(new Date())}/\\d{5}$`));
+  });
+
+  await check("not registered for GST (a detail missing, or a wrong GSTIN): a receipt, no number used, no word about tax", async () => {
+    const counter = async () => (await db.sql("SELECT coalesce(sum(last_no), 0)::int AS n FROM invoice_series"))[0].n;
+    const before = await counter();
+    const set = (over) => { for (const [k, v] of Object.entries({ ...COMPANY, ...over })) process.env[k] = v; };
+    const ids = [];
+    try {
+      for (const over of [{ INVOICE_LEGAL_NAME: "" }, { INVOICE_GSTIN: "" }, { INVOICE_ADDRESS: " " }, { INVOICE_GSTIN: "29AAAAA0000A1ZX" }]) {
+        set(over);
+        const id = await mkOrder({ shipping: 99, house: [[2360, 590]], vendorItems: [500] });
+        ids.push(id);
+        await db.sql("UPDATE orders SET payment_method = 'cod', discount = 100, coupon_code = 'NEW100', total = total - 100 WHERE id = $1", [id]);
+        logs.length = 0;
+        const mailed = await mail.onOrderConfirmedMessages(id);
+        assert.equal(mailed.invoice, null, JSON.stringify(over));
+        assert.equal(mailed.email.status, "dev", "the order is still confirmed to the customer");
+        const email = logs.find((l) => l.startsWith("[mail:dev]"));
+        assert.ok(email.includes("Order receipt: ") && !/\bGST|tax invoice/i.test(email), email);
+        const { state, receipt } = await inv.adminInvoiceFor(id);
+        assert.equal(state, "receipt");
+        assert.deepEqual([receipt.subtotal, receipt.delivery, receipt.discount, receipt.couponCode, receipt.total], [3450, 99, 100, "NEW100", 3449]);
+        assert.deepEqual(receipt.items.map((i) => [i.title, i.qty, i.amount, i.seller]), [["Seat covers", 1, 2950, null], ["Dashcam", 1, 500, "Indus Enterprises"]]);
+        assert.match(receipt.payment, /Cash on delivery: pay/);
+        assert.ok(!/gst|hsn|tax/i.test(JSON.stringify(receipt)), "nothing on it is about tax");
+      }
+      assert.equal(await inv.issueMissingInvoices(), 0);
+    } finally {
+      set({});
+    }
+    // Registered now: those orders keep their receipt, and the next one gets an invoice.
+    assert.equal(await inv.issueMissingInvoices(), 0);
+    for (const id of ids) {
+      assert.equal(await inv.issueCustomerInvoice(id), null);
+      assert.equal((await inv.adminInvoiceFor(id)).state, "receipt");
+    }
+    assert.equal(await counter(), before, "no number was taken");
+    const next = await mkOrder();
+    assert.equal((await inv.adminInvoiceFor(next)).state, "issued");
+    const failed = await mkOrder();
+    assert.equal(await inv.issueMissingInvoices(), 1, "one whose issue failed is caught up");
+    assert.equal((await inv.adminInvoiceFor(failed)).state, "issued");
   });
 
   process.stdout.write("4. Order messages (console provider)\n");

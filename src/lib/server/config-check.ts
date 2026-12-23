@@ -74,8 +74,8 @@ export function checkConfig(): ConfigReport {
   const speech = speechConfigWarning();
   if (speech) warnings.push(speech);
   const missingInvoice = ["INVOICE_LEGAL_NAME", "INVOICE_GSTIN", "INVOICE_ADDRESS"].filter((k) => !env(k));
-  if (missingInvoice.length) warnings.push(`${missingInvoice.join(", ")} not set: GST invoices print placeholder seller details. Set the registered company name, its GSTIN and registered office before taking orders.`);
-  else if (gstinProblem(env("INVOICE_GSTIN").toUpperCase())) warnings.push(`INVOICE_GSTIN looks wrong: ${gstinProblem(env("INVOICE_GSTIN").toUpperCase())}`);
+  if (missingInvoice.length) warnings.push(`${missingInvoice.join(", ")} not set: Riderzpro counts as not registered for GST. Customers get an order receipt instead of a tax invoice, and nothing on the site mentions GST.`);
+  else if (gstinProblem(env("INVOICE_GSTIN").toUpperCase())) warnings.push(`INVOICE_GSTIN looks wrong, so Riderzpro counts as not registered for GST: ${gstinProblem(env("INVOICE_GSTIN").toUpperCase())}`);
   if (!env("ALERT_EMAIL")) warnings.push("ALERT_EMAIL not set: nobody is emailed about server errors or new orders.");
   if (!env("GRIEVANCE_OFFICER_NAME")) warnings.push("GRIEVANCE_OFFICER_NAME not set: the Privacy and Terms pages name no Grievance Officer. Set it and rebuild before opening to customers.");
   if (!features.cron) warnings.push("CRON_SECRET not set: schedule /api/cron/housekeeping hourly (see docs/DEPLOY.md); until then it only runs when the site is busy.");

@@ -69,7 +69,15 @@ function discountFor(c: CouponRow, cart: CartForCoupon): { discount: number; fre
 /** Who uses the code. Counted by account as well as number, so another number at checkout isn't another use. */
 export type CouponUser = { phone: string | null; customerId: string | null };
 
+/**
+ * Every code has a limit per customer, and only an account can be counted: a guest could type another
+ * number each time. So codes are for signed-in customers.
+ */
 async function checkLimits(q: Query, c: CouponRow, who: CouponUser, except: string | null = null) {
+  if (!who.customerId) {
+    const message = "Sign in to use this code.";
+    throw new ApiError(409, "coupon_sign_in", message, { couponCode: message });
+  }
   const rows = await q<{ total: number; mine: number }>(
     `SELECT count(*)::int AS total, count(*) FILTER (WHERE r.customer_phone = $2 OR o.customer_id = $4)::int AS mine
        FROM coupon_redemptions r JOIN orders o ON o.id = r.order_id

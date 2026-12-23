@@ -23,6 +23,7 @@ import {
   Contact,
   ChartColumn,
   ScrollText,
+  Undo2,
   Wrench,
   Inbox,
   Smartphone,
@@ -31,6 +32,7 @@ import {
 } from "lucide-react";
 import { adminCounts } from "@/lib/server/admin-vendors";
 import { openCustomerTickets } from "@/lib/server/admin-customers";
+import { moneyToReturnCount } from "@/lib/server/payments";
 import { riderCounts } from "@/lib/server/riders";
 import { adminPage } from "@/lib/server/admin-auth";
 import { can, ROLE_LABELS, type AdminPerm } from "@/lib/admin/roles";
@@ -49,19 +51,21 @@ type Tile = { href: string; title: string; text: string; icon: LucideIcon; perm:
 export default async function AdminHub({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const me = await adminPage(null, "/admin");
   const { denied } = await searchParams;
-  const [counts, customerMessages, riders, reviewsWaiting, leadsNew] = await Promise.all([
+  const [counts, customerMessages, riders, reviewsWaiting, leadsNew, refundsDue] = await Promise.all([
     adminCounts(),
     openCustomerTickets(),
     riderCounts(),
     sqlOne<{ n: number }>("SELECT count(*)::int AS n FROM reviews WHERE status = 'pending'").then((r) => r?.n ?? null, () => null),
     sqlOne<{ n: number }>("SELECT count(*)::int AS n FROM leads WHERE status = 'new'").then((r) => r?.n ?? null, () => null),
+    moneyToReturnCount(),
   ]);
   const marketplace: Tile[] = [
     { href: "/admin/vendors", perm: "sellers", title: "Seller KYC", text: "Applications, documents, approve or reject.", icon: Users, count: counts?.kyc },
     { href: "/admin/riderzpro-store", perm: "sellers", title: "Riderzpro store", text: "Riderzpro's own seller login, for its prices, stock and products.", icon: Store },
     { href: "/admin/vendor-products", perm: "sellers", title: "Seller products", text: "Approve new products and edits to live ones.", icon: PackageCheck, count: counts?.products },
     { href: "/admin/change-requests", perm: "sellers", title: "Bank changes", text: "Verify and approve payout account changes.", icon: Landmark, count: counts?.changeRequests },
-    { href: "/admin/orders", perm: "orders.view", title: "Orders", text: `Every order: confirm, cancel, returns.${counts?.newOrders ? ` ${counts.newOrders} to confirm.` : ""}${counts?.refunds ? ` ${counts.refunds} to refund.` : ""}`, icon: ShoppingBag, count: counts ? counts.newOrders + counts.refunds : null },
+    { href: "/admin/orders", perm: "orders.view", title: "Orders", text: `Every order: confirm, cancel, returns.${counts?.newOrders ? ` ${counts.newOrders} to confirm.` : ""}`, icon: ShoppingBag, count: counts?.newOrders },
+    { href: "/admin/refunds", perm: "orders.view", title: "Refunds", text: "Online money that has to go back: cancelled, returned or paid twice.", icon: Undo2, count: refundsDue },
     { href: "/admin/payouts", perm: "payouts", title: "Payouts", text: "Settlements due and payments made to sellers.", icon: Banknote },
     { href: "/admin/support", perm: "support", title: "Seller support", text: "Tickets raised from the seller portal.", icon: LifeBuoy, count: counts?.tickets },
     { href: "/admin/customers", perm: "customers", title: "Customers", text: "Accounts, their orders, addresses and messages.", icon: Contact },

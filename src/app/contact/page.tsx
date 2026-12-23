@@ -6,6 +6,7 @@ import { SectionHead } from "@/components/ui/Section";
 import { Icon } from "@/components/ui/Icon";
 import { SITE } from "@/lib/data/site";
 import { pageMeta } from "@/lib/data/seo";
+import { businessDetails } from "@/lib/data/policies";
 
 export const metadata: Metadata = pageMeta({
   title: "Contact Riderzpro",
@@ -57,6 +58,7 @@ const QUICK_LINKS = [
 ];
 
 export default function ContactPage() {
+  const company = businessDetails();
   return (
     <>
       <PageHero
@@ -111,7 +113,7 @@ export default function ContactPage() {
             <SectionHead
               eyebrow="Support"
               title="Everything else"
-              blurb={`${SITE.legalName}${SITE.registeredOffice ? ` Registered office: ${SITE.registeredOffice}.` : ""}`}
+              blurb={`${company.legalName}${company.address ? ` Registered office: ${company.address}.` : ""}`}
             />
             <ul className="space-y-2.5">
               {QUICK_LINKS.map((l) => (

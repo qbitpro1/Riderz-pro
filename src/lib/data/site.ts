@@ -11,16 +11,10 @@ export const SITE = {
   // No social media accounts yet: add their links here (and in the footer) when they exist.
   hours: "Mon – Sat · 9:30 AM – 8:00 PM · Sunday by appointment",
   /**
-   * The name the website, emails and invoices use for the business. The registered company name is
-   * to be confirmed by the owner (with the GSTIN below and the registered office); until then, Riderzpro.
+   * The name the website and emails use for the business. The registered company name, its GSTIN and its
+   * registered office are server settings (INVOICE_*, src/lib/invoice/supplier.ts), never written here.
    */
   legalName: "Riderzpro",
-  gstin: "29AAJCM4412Q1ZP",
-  /**
-   * Registered office address printed on GST invoices. Empty until the company confirms it
-   * (docs/team/Sathwik_work.md §5); the invoice leaves the line out while it is empty.
-   */
-  registeredOffice: "",
 } as const;
 
 export type Location = {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useGst } from "@/components/tax/GstContext";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
@@ -12,6 +13,7 @@ import { EmptyState, ReadOnlyNotice, Thumb, failureMessage, statusLabel, toInt, 
 type Row = { p: VendorProduct; mrp: string; price: string };
 
 export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }: { initial: VendorProduct[]; readOnly: boolean; offlineOnly: boolean; commissionRate: number | null }) {
+  const gst = useGst();
   const [rows, setRows] = useState<Row[]>(() => initial.map((p) => ({ p, mrp: String(p.mrp), price: String(p.price) })));
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState(false);
@@ -85,7 +87,7 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
     const mrp = toInt(r.mrp);
     const price = toInt(r.price);
     const discount = mrp && price && price <= mrp ? Math.round(((mrp - price) / mrp) * 100) : null;
-    const s = price && price > 0 ? settlementFor(price, rate) : null;
+    const s = price && price > 0 ? settlementFor(price, rate, gst) : null;
     return { discount, s };
   };
 
@@ -120,7 +122,7 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
       {readOnly && <ReadOnlyNotice />}
       <p className="text-sm text-ash">
         Prices are in rupees and include GST.{" "}
-        {offlineOnly ? "Sales on your shop screen carry no commission." : <>“You receive” is the selling price minus your {rate}% commission and 18% GST on that commission.</>}
+        {offlineOnly ? "Sales on your shop screen carry no commission." : <>“You receive” is the selling price minus your {rate}% commission{gst ? " and 18% GST on that commission" : ""}.</>}
       </p>
 
       <div className="relative sm:w-72">
@@ -180,7 +182,7 @@ export function PricingTable({ initial, readOnly, offlineOnly, commissionRate }:
                           <>
                             <span className="font-semibold text-chalk">{rupees(s.net)}</span>
                             <span className="block text-xs text-dim">
-                              −{rupees(s.commission)} − {rupees(s.commissionGst)} GST
+                              −{rupees(s.commission)}{gst ? <> − {rupees(s.commissionGst)} GST</> : " commission"}
                             </span>
                           </>
                         ) : (

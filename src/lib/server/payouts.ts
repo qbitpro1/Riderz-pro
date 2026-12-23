@@ -3,6 +3,7 @@ import "server-only";
 import { sql, transaction } from "@/lib/db/client";
 import { SETTLEMENT_DELAY_DAYS, settlementFor } from "@/lib/vendor/types";
 import type { PayoutOverview, PayoutRow, SettlementRow, DueVendor } from "@/components/vendor/payments/types";
+import { billFor } from "@/lib/invoice/supplier";
 import { ApiError } from "./http";
 import { newId } from "./security";
 import { audit, notifyVendor } from "./vendors";
@@ -16,6 +17,9 @@ import { audit, notifyVendor } from "./vendors";
  * commission rate snapshotted when the order was placed — never taken from a client.
  */
 
+/** Orders from before Riderzpro registered for GST (they have a receipt) stay without GST on their commission. */
+const commissionGst = (r: { receipt: boolean }) => billFor(r.receipt ? new Date(0) : null) === "invoice";
+
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
 type SettleRow = {
@@ -27,11 +31,13 @@ type SettleRow = {
   due: boolean;
   payout_id: string | null;
   reference: string | null;
+  receipt: boolean;
+  paid_gst: boolean | null;
 };
 
 export async function payoutOverview(vendorId: string): Promise<PayoutOverview> {
   const rows = await sql<SettleRow>(
-    `SELECT vo.id, o.number, vo.subtotal, vo.commission_rate, vo.delivered_at, vo.payout_id, p.reference,
+    `SELECT vo.id, o.number, vo.subtotal, vo.commission_rate, vo.delivered_at, vo.payout_id, p.reference, o.receipt_at IS NOT NULL AS receipt, p.commission_gst > 0 AS paid_gst,
             (vo.delivered_at <= now() - make_interval(days => $2)) AS due
        FROM vendor_orders vo JOIN orders o ON o.id = vo.order_id
        LEFT JOIN vendor_payouts p ON p.id = vo.payout_id
@@ -45,7 +51,8 @@ export async function payoutOverview(vendorId: string): Promise<PayoutOverview> 
     deliveredAt: iso(r.delivered_at)!,
     state: r.payout_id ? "paid" : r.due ? "due" : "in_window",
     reference: r.reference,
-    ...settlementFor(r.subtotal, Number(r.commission_rate)),
+    // One that was paid out shows what it was paid with.
+    ...settlementFor(r.subtotal, Number(r.commission_rate), r.payout_id ? r.paid_gst === true : commissionGst(r)),
   }));
 
   const payouts = (
@@ -107,11 +114,12 @@ export async function dueVendors(): Promise<DueVendor[]> {
     subtotal: number;
     commission_rate: string;
     delivered_at: Date;
+    receipt: boolean;
     bank_holder: string | null;
     bank_account_last4: string | null;
     bank_ifsc: string | null;
   }>(
-    `SELECT vo.id AS vendor_order_id, vo.vendor_id, v.store_name, o.number, o.payment_method, vo.subtotal, vo.commission_rate, vo.delivered_at,
+    `SELECT vo.id AS vendor_order_id, vo.vendor_id, v.store_name, o.number, o.payment_method, vo.subtotal, vo.commission_rate, vo.delivered_at, o.receipt_at IS NOT NULL AS receipt,
             s.bank_holder, s.bank_account_last4, s.bank_ifsc
        FROM vendor_orders vo
        JOIN orders o ON o.id = vo.order_id
@@ -138,7 +146,7 @@ export async function dueVendors(): Promise<DueVendor[]> {
       };
       byVendor.set(r.vendor_id, v);
     }
-    const s = settlementFor(r.subtotal, Number(r.commission_rate));
+    const s = settlementFor(r.subtotal, Number(r.commission_rate), commissionGst(r));
     v.orders.push({ id: r.vendor_order_id, number: r.number, deliveredAt: iso(r.delivered_at)!, cod: r.payment_method === "cod", ...s });
     v.net += s.net;
   }
@@ -152,8 +160,8 @@ export async function recordPayout(
 ): Promise<{ id: string; net: number; orders: number }> {
   const ids = [...new Set(input.vendorOrderIds)];
   const result = await transaction(async (q) => {
-    const rows = await q<{ id: string; subtotal: number; commission_rate: string }>(
-      `SELECT id, subtotal, commission_rate FROM vendor_orders
+    const rows = await q<{ id: string; subtotal: number; commission_rate: string; receipt: boolean }>(
+      `SELECT id, subtotal, commission_rate, (SELECT o.receipt_at IS NOT NULL FROM orders o WHERE o.id = order_id) AS receipt FROM vendor_orders
         WHERE id = ANY($1) AND vendor_id = $2 AND status = 'delivered' AND payout_id IS NULL AND collected_by = 'platform'
           AND delivered_at <= now() - make_interval(days => $3)
         FOR UPDATE`,
@@ -164,7 +172,7 @@ export async function recordPayout(
     }
     const total = { gross: 0, commission: 0, commissionGst: 0, net: 0 };
     for (const r of rows) {
-      const s = settlementFor(r.subtotal, Number(r.commission_rate));
+      const s = settlementFor(r.subtotal, Number(r.commission_rate), commissionGst(r));
       total.gross += s.gross;
       total.commission += s.commission;
       total.commissionGst += s.commissionGst;
