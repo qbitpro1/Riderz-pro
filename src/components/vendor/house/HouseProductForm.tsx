@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ALL_MODELS } from "@/lib/data/vehicles";
 import { DEPARTMENTS, type DepartmentSlug } from "@/lib/data/taxonomy";
@@ -23,8 +24,7 @@ const start = (p: HouseProductFull) => ({
 });
 
 const SALE = [
-  { id: "rule", label: "Follow the shop's rule", text: "Covers are sold; everything else shows “Coming soon”." },
-  { id: "on", label: "Sell it now", text: "Customers can order it, as long as it has a price and stock." },
+  { id: "on", label: "Sell it now", text: "Customers can order it, once it has a price and stock." },
   { id: "off", label: "Coming soon", text: "Customers see it but can't order it yet." },
 ] as const;
 
@@ -36,6 +36,7 @@ const INSTALL = [
 
 /** Everything about one of Riderzpro's own products. Saving changes the shop at once. */
 export function HouseProductForm({ product }: { product: HouseProductFull }) {
+  const router = useRouter();
   const [p, setP] = useState(product);
   const [v, setV] = useState(() => start(product));
   const [car, setCar] = useState("");
@@ -101,6 +102,7 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
       const r = await api<{ product: HouseProductFull }>(`/api/vendor/house/products/${encodeURIComponent(p.slug)}`, { method: "PATCH", body });
       setP(r.product);
       setV(start(r.product));
+      router.refresh(); // the page's heading is the product's name
       setMessage({ ok: true, text: "Saved. The shop shows it now." });
     } catch (err) {
       if (err instanceof ApiFailure) setErrors(err.fields);
@@ -130,6 +132,11 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
   return (
     <form onSubmit={save} noValidate className="mt-6 max-w-4xl space-y-6">
       <fieldset className="card space-y-4 p-5">
+        <legend className="eyebrow px-1">Name</legend>
+        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">{text("title", "Product name", { maxLength: 200 })}{text("code", "Model number or SKU", { maxLength: 64 })}</div>
+      </fieldset>
+
+      <fieldset className="card space-y-4 p-5">
         <legend className="eyebrow px-1">Price and stock</legend>
         <div className="grid gap-4 sm:grid-cols-3">
           {text("price", "Price (₹, GST included)", { inputMode: "numeric", placeholder: "On request" })}
@@ -137,7 +144,7 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
           {text("stock", "Stock", { inputMode: "numeric", placeholder: "Not counted" })}
         </div>
         <p className="text-xs text-dim">Leave stock empty if you don&apos;t count it. A number goes down with every order and back up when one is cancelled.</p>
-        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Selling">
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Selling">
           {SALE.map((s) => (
             <label key={s.id} className={`cursor-pointer border p-3 text-sm ${v.sale === s.id ? "border-accent bg-accent/10" : "border-tint/15"}`}>
               <input type="radio" name="sale" className="sr-only" checked={v.sale === s.id} onChange={() => set("sale", s.id)} />
@@ -195,7 +202,6 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
 
       <fieldset className="card space-y-4 p-5">
         <legend className="eyebrow px-1">Details</legend>
-        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">{text("title", "Product name")}{text("code", "Model number or SKU")}</div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="hf-dept">Department</label>

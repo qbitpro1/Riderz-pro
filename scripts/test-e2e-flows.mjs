@@ -1190,7 +1190,7 @@ await step("customer: GST invoice for the delivered order", async () => {
 
 /* ------------------------------------------------------ catalogue (database) */
 
-// A car cover: while only car covers are on sale (src/lib/catalog/on-sale.ts), other products are "Coming soon".
+// One of Riderzpro's own products.
 const HOUSE = "all-weather-body-cover";
 // Each catalogue order uses its own mobile (orders are limited to 5 per mobile per hour).
 let houseSeq = 10;
@@ -1217,7 +1217,7 @@ await step("catalogue: products come from the database; admin price change shows
 /** What the cart says about one line of the house product (POST /api/cart/check). */
 const cartCheck = async (qty, id = HOUSE) => (await cust.expect(200, "POST", "/api/cart/check", { lines: [{ id, qty }] })).lines[0];
 
-await step("cart: marks fewer left, sold out, coming soon and no longer sold before payment", async () => {
+await step("cart: marks fewer left, sold out and no longer sold before payment", async () => {
   const enough = await cartCheck(2);
   assert.equal(enough.state, "ok", "2 in stock, 2 wanted");
   assert.ok(Number.isInteger(enough.price) && enough.price > 0, "with today's price");
@@ -1227,8 +1227,6 @@ await step("cart: marks fewer left, sold out, coming soon and no longer sold bef
   assert.equal((await cartCheck(1, "no-such-product-e2e")).state, "gone");
   assert.equal((await cartCheck(1, `${HOUSE}?no-such-option=x`)).state, "gone");
   assert.equal((await cartCheck(1, "vendor:no-such-product-e2e")).state, "gone");
-  const comingSoon = (await admin.expect(200, "GET", "/api/admin/products?q=floor")).rows.find((p) => p.status === "live" && !/cover/i.test(p.title));
-  if (comingSoon) assert.equal((await cartCheck(1, comingSoon.slug)).state, "coming_soon", `${comingSoon.slug} is held back (covers only)`);
 });
 
 await step("catalogue: orders take counted stock; sold out is refused; a cancel puts it back", async () => {
@@ -1335,23 +1333,27 @@ await step("riderzpro store: price, details, photos and stock change on the webs
   assert.deepEqual([after.title, after.price, after.stock, after.photos, after.options], [before.title, before.price, before.stock, before.photos, before.options]);
 });
 
-await step("riderzpro store: “Sell now” opens a product the covers-only rule holds; “Coming soon” closes one", async () => {
+await step("riderzpro store: every product sells unless it is marked Coming soon; one without a price sells once it has one", async () => {
   const { products } = await house.expect(200, "GET", "/api/vendor/house/products");
-  const held = products.find((p) => p.state === "soon" && p.price && p.sale === "rule");
-  const noPrice = products.find((p) => p.state === "no_price");
-  assert.equal((await cartCheck(1, held.slug)).state, "coming_soon");
+  assert.ok(products.every((p) => p.sale === "on"), "nothing follows the old covers rule");
+  const mats = products.find((p) => /floor mat/i.test(p.title) && p.price);
+  assert.equal((await cartCheck(1, mats.slug)).state, "ok", "not only covers");
+  assert.equal((await house.call("PATCH", housePath(), { sale: "rule" })).status, 400);
   try {
-    assert.equal((await house.expect(200, "PATCH", housePath(held.slug), { sale: "on" })).product.state, "selling");
-    await sleep(1100);
-    const line = await cartCheck(1, held.slug);
-    assert.ok(line.state === "ok" || line.price > 0, JSON.stringify(line));
-    if (noPrice) assert.equal((await house.call("PATCH", housePath(noPrice.slug), { sale: "on" })).status, 400, "not without a price");
-    await house.expect(200, "PATCH", housePath(), { sale: "off" });
+    assert.equal((await house.expect(200, "PATCH", housePath(), { sale: "off" })).product.state, "soon");
     await sleep(1100);
     assert.equal((await cartCheck(1)).state, "coming_soon");
   } finally {
-    await house.expect(200, "PATCH", housePath(held.slug), { sale: "rule" });
-    await house.expect(200, "PATCH", housePath(), { sale: "rule" });
+    await house.expect(200, "PATCH", housePath(), { sale: "on" });
+  }
+  const bare = products.find((p) => p.state === "no_price" && p.brand === "RECOIL");
+  await house.expect(200, "PATCH", housePath(bare.slug), { title: `${bare.title} ` });
+  try {
+    assert.equal((await house.expect(200, "PATCH", housePath(bare.slug), { price: 900, mrp: 1000 })).product.state, "selling");
+    await sleep(1100);
+    assert.equal((await cartCheck(1, bare.slug)).state, "ok");
+  } finally {
+    await house.expect(200, "PATCH", housePath(bare.slug), { price: null, mrp: bare.mrp });
   }
   await sleep(1100);
   assert.equal((await cartCheck(1)).state, "ok");
@@ -1384,20 +1386,21 @@ await step("riderzpro store: installation on, self or not required shows on the 
   }
 });
 
-await step("riderzpro store: a product with only a page gets a shop card when it is sold", async () => {
-  const { products } = await house.expect(200, "GET", "/api/vendor/house/products");
-  const shopHas = async (slug) => JSON.stringify(await cust.expect(200, "GET", "/search-index.json")).includes(`/products/${slug}"`);
-  let hidden = null;
-  for (const p of products.filter((x) => x.brand === "RECOIL" && x.state === "soon" && x.price)) if (!(await shopHas(p.slug))) { hidden = p; break; }
-  assert.ok(hidden, "RECOIL has some");
+await step("riderzpro store: a product with only a page has a shop card while it is sold", async () => {
+  const slug = "manl100-2";
+  const shopHas = async () => JSON.stringify(await cust.expect(200, "GET", "/search-index.json")).includes(`/products/${slug}"`);
+  const was = (await house.expect(200, "GET", housePath(slug))).product;
   try {
-    await house.expect(200, "PATCH", housePath(hidden.slug), { sale: "on", stock: 10, stockWas: hidden.stock });
+    await house.expect(200, "PATCH", housePath(slug), { sale: "off", stock: 10, stockWas: was.stock });
     await sleep(1100);
-    assert.ok(await shopHas(hidden.slug));
-    assert.equal((await cartCheck(10, hidden.slug)).state, "ok");
-    assert.equal((await cartCheck(11, hidden.slug)).left, 10);
+    assert.ok(!(await shopHas()), "Coming soon: only its page");
+    await house.expect(200, "PATCH", housePath(slug), { sale: "on" });
+    await sleep(1100);
+    assert.ok(await shopHas());
+    assert.equal((await cartCheck(10, slug)).state, "ok");
+    assert.equal((await cartCheck(11, slug)).left, 10);
   } finally {
-    await house.expect(200, "PATCH", housePath(hidden.slug), { sale: "rule", stock: hidden.stock, stockWas: 10 });
+    await house.expect(200, "PATCH", housePath(slug), { sale: "on", stock: was.stock, stockWas: 10 });
   }
 });
 

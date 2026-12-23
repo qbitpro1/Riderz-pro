@@ -1,5 +1,4 @@
 import "server-only";
-import { onSaleNow } from "@/lib/catalog/on-sale";
 
 import { z } from "@/lib/zod";
 import { sql, type Query } from "@/lib/db/client";
@@ -41,8 +40,8 @@ type Row = {
   mrp: number | null;
   stock: number | null;
   sort: number;
-  /** "on" / "off": the seller decided for this product. "rule": on-sale.ts decides. */
-  sale: "rule" | "on" | "off";
+  /** "on": it sells as soon as it has a price. "off": the seller shows it as Coming soon. */
+  sale: "on" | "off";
   updated_at: Date;
   updated_by: string | null;
 };
@@ -147,13 +146,10 @@ function cardFrom(r: Row): CatalogItem {
 
 /** The database row with the admin's price, MRP and stock and the real review ratings laid over the imported record. */
 function present(r: Row, rating: { rating: number; count: number } | undefined): { item: CatalogItem | null; detail: ProductDetail } {
-  // A stock count of 0 always shows "Out of stock", even on a product the Coming soon rule holds back.
+  // A stock count of 0 always shows "Out of stock", even on a product marked Coming soon.
   const soldOut = r.stock === 0;
-  // Held back by the "only car covers for now" rule (src/lib/catalog/on-sale.ts): shown as Coming soon.
-  // The seller's own choice for this product (Riderzpro's seller panel) comes before the rule.
   const open = r.sale === "on" && r.price !== null;
-  const byRule = !onSaleNow({ department: r.detail.department, group: r.detail.group, sub: r.item?.sub, title: r.detail.title });
-  const held = !soldOut && !open && (r.sale === "off" || byRule);
+  const held = !soldOut && r.sale === "off";
   const comingSoon = held || (!open && r.detail.availability === "coming-soon");
   // "Sell this now" also opens a page that was kept back while its price list entry was unconfirmed.
   const indexable = open || r.detail.indexable;

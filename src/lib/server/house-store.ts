@@ -102,7 +102,7 @@ export type HouseProduct = {
   /** null: not counted (made to order, or the supplier's stock). */
   stock: number | null;
   status: "live" | "hidden";
-  sale: "rule" | "on" | "off";
+  sale: "on" | "off";
   install: { mode: InstallMode; price: number | null };
   /** What a shopper sees now. */
   state: HouseState;
@@ -160,7 +160,7 @@ export const houseEditSchema = z
     /** The count the page showed. If orders took some since, the edit is refused instead of undoing them. */
     stockWas: z.number().int().min(0).nullable(),
     status: z.enum(["live", "hidden"]),
-    sale: z.enum(["rule", "on", "off"]),
+    sale: z.enum(["on", "off"]),
     title: line(200).min(3, "Enter the product name"),
     code: line(64).nullable(),
     department: z.enum(DEPARTMENTS.map((d) => d.slug) as [DepartmentSlug, ...DepartmentSlug[]]),
@@ -191,7 +191,6 @@ export async function updateHouseProduct(vendor: VendorSelf, slug: string, e: Ho
     const mrp = e.mrp === undefined ? r.mrp : e.mrp;
     if (price !== null && mrp !== null && price > mrp) throw new ApiError(400, "invalid", "The price can't be above the MRP.", { price: "The price can't be above the MRP" });
     const sale = e.sale ?? r.sale;
-    if (sale === "on" && price === null) throw new ApiError(400, "invalid", "Set a price before selling it.", { price: "Set a price first" });
     if (e.stock !== undefined && e.stockWas !== undefined && e.stock !== r.stock && e.stockWas !== r.stock) {
       throw new ApiError(409, "stock_changed", `Orders changed the stock while you were editing: it is ${r.stock ?? "not counted"} now. Check it and save again.`, { stock: `Now ${r.stock ?? "not counted"}` });
     }

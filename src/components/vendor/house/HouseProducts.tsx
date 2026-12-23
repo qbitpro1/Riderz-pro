@@ -93,7 +93,7 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[₹,\s]/
 const str = (n: number | null) => (n === null ? "" : String(n));
 
 function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => void }) {
-  const [edit, setEdit] = useState<{ price: string; mrp: string; stock: string; mode: HouseProduct["install"]["mode"]; fitting: string } | null>(null);
+  const [edit, setEdit] = useState<{ title: string; price: string; mrp: string; stock: string; mode: HouseProduct["install"]["mode"]; fitting: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,7 +113,9 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
   const save = () => {
     const fitting = edit!.mode === "offered" ? num(edit!.fitting) : null;
     const install = edit!.mode !== p.install.mode || fitting !== p.install.price ? { install: { mode: edit!.mode, price: fitting } } : {};
-    const body = { price: num(edit!.price), mrp: num(edit!.mrp), stock: num(edit!.stock), stockWas: p.stock, ...install };
+    const title = edit!.title.trim();
+    if (title.length < 3) return setError("Enter the product name.");
+    const body = { ...(title !== p.title ? { title } : {}), price: num(edit!.price), mrp: num(edit!.mrp), stock: num(edit!.stock), stockWas: p.stock, ...install };
     if ([body.price, body.mrp, body.stock, fitting].some((n) => n !== null && (!Number.isInteger(n) || n < 0))) return setError("Use whole numbers.");
     void send(body);
   };
@@ -141,7 +143,11 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
           </p>
         </div>
         {edit ? (
-          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
+          <form className="flex w-full flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
+            <label className="grid w-full text-xs text-ash">
+              Product name
+              <input className="field mt-1 h-10 w-full" value={edit.title} maxLength={200} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+            </label>
             {box("price", "Price", "On request")}
             {box("mrp", "MRP", "None")}
             {box("stock", "Stock", "Not counted")}
@@ -166,7 +172,7 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
             <p className="w-20 text-right text-xs tnum">{p.stock === null ? <span className="text-dim">Not counted</span> : `${p.stock} in stock`}</p>
             <div className="flex gap-2">
               {p.state === "soon" && p.price !== null && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void send({ sale: "on" })}>Sell now</button>}
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEdit({ price: str(p.price), mrp: str(p.mrp), stock: str(p.stock), mode: p.install.mode, fitting: str(p.install.price) })} aria-label={`Change price, stock and installation of ${p.title}`}>Quick edit</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEdit({ title: p.title, price: str(p.price), mrp: str(p.mrp), stock: str(p.stock), mode: p.install.mode, fitting: str(p.install.price) })} aria-label={`Change the name, price, stock and installation of ${p.title}`}>Quick edit</button>
             </div>
           </>
         )}

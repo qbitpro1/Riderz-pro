@@ -68,8 +68,7 @@ Sellers do the same from Products → Bulk upload, where there's a template to d
 Both show a preview of every row before saving. For our own products, uploading a sheet again updates
 the matching SKUs, which is a quick way to change prices and stock.
 
-To start selling more than covers, change `ONLY_CAR_COVERS_ON_SALE` in `src/lib/catalog/on-sale.ts`.
-Sellers' products have their own switch under Admin → Product approvals.
+Riderzpro's own products are put on sale, or shown as coming soon, one by one in its seller panel. Other sellers follow the "Covers only" switch in Admin.
 
 ## Before we open
 

@@ -10,7 +10,7 @@ import { audit } from "./vendors";
  *   seller_covers_only  true (default): sellers' products that are not covers show "Coming soon"
  *                       on the website and can't be ordered. false: every approved, in-stock seller
  *                       product can be bought. Set on Admin → Product approvals (owner only).
- *                       Riderzpro's own products follow ONLY_CAR_COVERS_ON_SALE in on-sale.ts, and
+ *                       Riderzpro's own products don't follow it (catalog_products.sale), and
  *                       sellers' Offline Store screens are never affected.
  *
  *   app_home            the buyer app's home screen: its sections in order, on or off, and a notice.

@@ -1429,4 +1429,13 @@ ALTER TABLE catalog_products ADD COLUMN vendor_id text REFERENCES vendors(id) ON
 ALTER TABLE catalog_products ADD COLUMN sale text NOT NULL DEFAULT 'rule' CHECK (sale IN ('rule','on','off'));
 `,
   },
+  {
+    // Riderzpro's own products are open for sale (owner, 23 Dec 2026): each is on sale or marked Coming soon by
+    // its seller, and nothing follows the "only covers" rule any more. One without a price sells once it has one.
+    id: "033_own_range_open",
+    sql: `
+UPDATE catalog_products SET sale = 'on' WHERE sale = 'rule';
+ALTER TABLE catalog_products ALTER COLUMN sale SET DEFAULT 'on';
+`,
+  },
 ];
