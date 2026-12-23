@@ -330,14 +330,14 @@ export async function changeMember(by: AdminSelf, id: string, a: MemberAction): 
   }
 
   await transaction(async (q) => {
-    // Keep at least one active team owner besides the hosting-settings login.
+    // Somebody must always be able to run the team: another active owner, or the hosting-settings login.
+    // The owners are locked, so two owners removing each other at once can't both succeed.
     const losingOwner = m.role === "owner" && m.status === "active" && ((a.action === "role" && a.role !== "owner") || a.action === "disable");
     if (losingOwner) {
-      const others = await q<{ n: number }>(
-        "SELECT count(*)::int AS n FROM admin_users WHERE role = 'owner' AND status = 'active' AND id <> $1 FOR UPDATE",
-        [m.id],
+      const owners = await q<{ id: string }>(
+        "SELECT id FROM admin_users WHERE role = 'owner' AND status = 'active' AND source = 'team' ORDER BY id FOR UPDATE",
       );
-      if ((others[0]?.n ?? 0) === 0) throw new ApiError(409, "last_owner", "There must always be an active owner.");
+      if (!envLogin() && !owners.some((o) => o.id !== m.id)) throw new ApiError(409, "last_owner", "There must always be an active owner.");
     }
     if (a.action === "role") {
       if (!ADMIN_ROLES.includes(a.role)) throw new ApiError(400, "invalid", "Unknown role.");
