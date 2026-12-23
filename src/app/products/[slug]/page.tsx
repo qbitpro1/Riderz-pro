@@ -8,7 +8,7 @@ import { FitsYourCar } from "@/components/product/FitsYourCar";
 import { ProductDetails } from "@/components/product/ProductDetails";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { RecentlyViewed } from "@/components/product/RecentlyViewed";
-import { ldJson } from "@/lib/data/seo";
+import { pageTitle, ldJson } from "@/lib/data/seo";
 import { SITE } from "@/lib/data/site";
 import { DEPARTMENT_BY_SLUG, departmentHref, groupHref } from "@/lib/data/taxonomy";
 import { MEDIA } from "@/lib/media";
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     d.summary ??
     `${d.title} by ${d.brandName}${d.code ? `, model ${d.code}` : ""}. Available from Riderzpro${d.installation ? " with installation" : ""}.`;
   return {
-    title,
+    title: pageTitle(d.title, d.code),
     description,
     alternates: { canonical: productHref(slug) },
     openGraph: {

@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!page) return { title: "Product not found", robots: { index: false, follow: false } };
   const { product: p, seller } = page;
   return pageMeta({
-    title: `${p.title} by ${p.brand}, sold by ${seller.name}`,
+    title: `${p.title}, sold by ${seller.name}`,
     description: p.summary?.slice(0, 155) ?? `${p.title} by ${p.brand}, sold by ${seller.name}, a verified seller on Riderzpro.`,
     path: vendorProductHref(seller.slug, p.slug),
     image: p.images[0] ? fileHref(p.images[0]) : undefined,

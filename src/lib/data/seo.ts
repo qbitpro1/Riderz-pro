@@ -42,6 +42,22 @@ export function itemListLd(name: string, items: LdLink[]) {
   };
 }
 
+/** What a search result shows of a title before it cuts it off. */
+const TITLE_MAX = 65;
+
+/**
+ * A page's <title>. The root layout adds " | Riderzpro"; a title that would get too long with it goes
+ * without, and one that is too long by itself ends at a word. `code` (a model number) is always kept.
+ */
+export function pageTitle(title: string, code?: string | null): NonNullable<Metadata["title"]> {
+  const end = code && !title.includes(code) ? ` (${code})` : "";
+  const full = title + end;
+  if (!/riderzpro/i.test(full) && `${full} | ${SITE.name}`.length <= TITLE_MAX) return full;
+  if (full.length <= TITLE_MAX) return { absolute: full };
+  const cut = title.slice(0, TITLE_MAX - end.length + 1);
+  return { absolute: cut.slice(0, Math.max(cut.lastIndexOf(" "), 20)).replace(/[\s,;:|&–—(+-]+$/, "") + end };
+}
+
 /** Site default share image (file-convention routes in `src/app`). */
 const DEFAULT_OG = { url: "/opengraph-image", width: 1200, height: 630, alt: "Riderzpro: Car & Bike Accessories" };
 const DEFAULT_TWITTER = "/twitter-image";
@@ -52,8 +68,7 @@ const DEFAULT_TWITTER = "/twitter-image";
  * Open Graph and Twitter fields. A page's own `openGraph` replaces the layout's
  * wholesale, so siteName / locale / type are repeated here.
  *
- * `title` goes through the root `%s | Riderzpro` template; a title that already
- * names the brand is emitted as `title.absolute` so it is not doubled. Optional:
+ * `title` becomes the page's <title> through `pageTitle`; share cards get it in full. Optional:
  * `image` (absolute or root-relative URL, falls back to the site image),
  * `ogTitle` / `ogDescription` (share-card wording that differs from the page's),
  * `type` (Open Graph type, default "website"), `robots`.
@@ -74,7 +89,7 @@ export function pageMeta(opts: {
   const shareDescription = opts.ogDescription ?? opts.description;
   const image = opts.image ? { url: opts.image, alt: opts.imageAlt ?? shareTitle } : DEFAULT_OG;
   return {
-    title: named ? { absolute: opts.title } : opts.title,
+    title: pageTitle(opts.title),
     description: opts.description,
     alternates: { canonical: opts.path },
     ...(opts.robots ? { robots: opts.robots } : {}),
