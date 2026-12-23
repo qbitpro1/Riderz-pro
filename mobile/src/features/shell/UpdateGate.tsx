@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import type { ReactNode } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig } from "@/api/queries";
 import { isTooOld } from "@/lib/version";
@@ -18,7 +18,7 @@ export function UpdateGate({ children }: { children: ReactNode }) {
   if (!oldest || !isTooOld(Constants.expoConfig?.version ?? "0.0.0", oldest)) return children;
   return (
     <View style={[styles.page, { backgroundColor: c.bg, paddingTop: top + space.huge, paddingBottom: bottom + space.lg }]}>
-      <View style={styles.middle}>
+      <ScrollView contentContainerStyle={styles.middle} alwaysBounceVertical={false}>
         <Logo height={56} />
         <Text variant="title" center accessibilityRole="header">
           Please update Riderzpro
@@ -26,10 +26,10 @@ export function UpdateGate({ children }: { children: ReactNode }) {
         <Text color="muted" center>
           This version is too old to order with. The new one takes a moment, and your cart stays where it is.
         </Text>
-      </View>
+      </ScrollView>
       <Button title="Update" full onPress={() => Linking.openURL(STORE).catch(() => {})} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ page: { flex: 1, paddingHorizontal: space.xl }, middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.lg } });
+const styles = StyleSheet.create({ page: { flex: 1, paddingHorizontal: space.xl }, middle: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: space.lg } });

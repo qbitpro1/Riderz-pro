@@ -51,6 +51,17 @@ npm run typecheck && npm run lint && npm test && npm run doctor
 
 GitHub runs the same on every push, and bundles both apps.
 
+**The whole app, on a phone or emulator.** The flows are in `.maestro/`: browse, search with a car, cart, sign in,
+and a cash order up to its page. They need [Maestro](https://docs.maestro.dev), an installed build, and an account
+with a password on the website the app talks to. Pass the account on the command line; never write it in a file.
+
+```bash
+maestro test --exclude-tags places-order -e APP_ID=com.riderzpro.app.preview -e LOGIN=… -e PASSWORD=… .maestro
+```
+
+`cash-order` places a real order. Run it only with the development build and the website on this Mac, and add
+`-e ORDERS=yes` and `-e DEV_URL="riderzpro-dev://expo-development-client/?url=http%3A%2F%2F<this Mac>%3A8081"`.
+
 ## Rules
 
 - Colours, sizes and fonts come from `src/theme`. Screens never write their own.

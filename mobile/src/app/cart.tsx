@@ -9,7 +9,7 @@ import { Sum } from "@/features/checkout/Sum";
 import { rupees } from "@/lib/money";
 import { useCart, type SavedLine } from "@/stores/cart";
 import { useMe } from "@/stores/session";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, TOUCH_MIN, useColors } from "@/theme";
 import { AddButton, Button, Card, EmptyState, Photo, Pressable, Text, useToast } from "@/ui";
 import { ShoppingBag, Trash2 } from "@/ui/icons";
 
@@ -96,7 +96,7 @@ function Line({ line: l, index, server: s }: { line: SavedLine; index: number; s
   };
   return (
     <View style={[styles.line, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-      <Pressable onPress={() => router.push({ pathname: "/product/[slug]", params: { slug: l.slug, ...(l.seller ? { seller: l.seller.slug } : {}) } })} accessibilityLabel={l.title} style={styles.photo}>
+      <Pressable onPress={() => router.push({ pathname: "/product/[slug]", params: { slug: l.slug, ...(l.seller ? { seller: l.seller.slug } : {}) } })} accessibilityLabel={`Open ${l.title}`} style={styles.photo}>
         {l.image && <Photo image={l.image} width={72} style={styles.grow} />}
       </Pressable>
       <View style={styles.words}>
@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
   photo: { width: 72, height: 72, borderRadius: radius.md, overflow: "hidden", backgroundColor: "#F3F4F5" },
   grow: { flex: 1 },
   words: { flex: 1, gap: 2 },
-  bottom: { flexDirection: "row", alignItems: "center", marginTop: space.sm },
-  remove: { flexDirection: "row", alignItems: "center", gap: space.sm, height: 40, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1 },
+  bottom: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", rowGap: space.sm, marginTop: space.sm },
+  remove: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: TOUCH_MIN, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1 },
   page: { flex: 1 },
   foot: { paddingHorizontal: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth },
 });

@@ -13,7 +13,7 @@ import { whereAmI } from "@/platform/location";
 import { useCheckoutAddress } from "@/stores/checkout";
 import { useMe } from "@/stores/session";
 import { radius, space, TOUCH, useColors } from "@/theme";
-import { Button, Chip, Input, Pressable, Sheet, Skeleton, Text, useToast, type SheetRef } from "@/ui";
+import { Button, Chip, Input, Pressable, Sheet, Skeleton, Text, useAnnounce, useToast, type SheetRef } from "@/ui";
 import { Check, ChevronDown, LocateFixed } from "@/ui/icons";
 
 const LABELS = ["Home", "Work", "Other"];
@@ -43,6 +43,7 @@ function Form({ old, first }: { old?: Address; first: boolean }) {
   const [errors, setErrors] = useState<AddressErrors>({});
   const [busy, setBusy] = useState(false);
   const [finding, setFinding] = useState(false);
+  useAnnounce(errors.state);
   const set = <K extends keyof AddressFields>(k: K, v: AddressFields[K]) => {
     setA((x) => ({ ...x, [k]: v }));
     setErrors((e) => ({ ...e, [k]: undefined }));
@@ -136,7 +137,7 @@ function Form({ old, first }: { old?: Address; first: boolean }) {
             <ChevronDown size={18} color={c.dim} />
           </Pressable>
           {errors.state && (
-            <Text variant="small" color="danger">
+            <Text variant="small" color="danger" accessibilityLiveRegion="polite">
               {errors.state}
             </Text>
           )}
@@ -184,7 +185,7 @@ const styles = StyleSheet.create({
   pair: { flexDirection: "row", gap: space.md },
   grow: { flex: 1 },
   group: { gap: space.sm },
-  chips: { flexDirection: "row", gap: space.sm },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   state: { minHeight: TOUCH + 2, flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg },
   option: { minHeight: 48, flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth },
 });

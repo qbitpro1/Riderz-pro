@@ -43,7 +43,7 @@ export function Button({ title, onPress, kind = "primary", icon: Icon, busy = fa
       {/* The label keeps its place while busy, so the button never changes size. */}
       <View style={[styles.row, busy && styles.hidden]}>
         {Icon && <Icon size={18} color={fg} />}
-        <Text variant="button" style={{ color: fg }} numberOfLines={1}>
+        <Text variant="button" center style={[styles.label, { color: fg }]}>
           {title}
         </Text>
       </View>
@@ -53,8 +53,10 @@ export function Button({ title, onPress, kind = "primary", icon: Icon, busy = fa
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: TOUCH, paddingHorizontal: space.xl, borderRadius: radius.md, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
+  // Taller when a long label needs two lines, never cut off.
+  button: { minHeight: TOUCH, paddingVertical: space.sm, paddingHorizontal: space.xl, borderRadius: radius.md, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
   full: { alignSelf: "stretch" },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  label: { flexShrink: 1 },
   hidden: { opacity: 0 },
 });

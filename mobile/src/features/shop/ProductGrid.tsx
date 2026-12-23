@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type ReactElement } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useProducts, type Filters } from "@/api/queries";
 import { useCarSlug, useShopper } from "@/stores/shopper";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, TOUCH_MIN, useColors } from "@/theme";
 import { Chip, EmptyState, Pressable, Text, type SheetRef } from "@/ui";
 import { PackageOpen, SlidersHorizontal } from "@/ui/icons";
 import { useCardActions } from "./actions";
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   top: { gap: space.md, paddingBottom: space.md },
   tools: { gap: space.sm, alignItems: "center" },
-  filter: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 40, paddingHorizontal: space.lg, borderRadius: radius.round, borderWidth: 1 },
+  filter: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: TOUCH_MIN, paddingHorizontal: space.lg, borderRadius: radius.round, borderWidth: 1 },
   cell: { flex: 1, paddingHorizontal: GAP / 2 },
   loading: { flexDirection: "row", flexWrap: "wrap" },
   waiting: { opacity: 0.55 },

@@ -44,6 +44,7 @@ import { audit } from "./vendors";
  *      server, deduplicated by event id, so a closed tab never loses a payment.
  *   4. releaseUnpaidOrders cancels online orders still unpaid after UNPAID_HOLD_MINUTES and puts
  *      their stock back (it asks Razorpay first, so a payment that did go through is kept).
+ *      giveUpUnpaidOrder does the same at once when the shopper picks another way to pay.
  *   5. Refunds are started by an admin (adminRefund) and settled by refund.* webhooks.
  *
  * Units: orders.total is integer RUPEES; every `*_paise` / `*Paise` value is integer PAISE.
@@ -463,6 +464,64 @@ export async function adminRefund(actor: string, orderId: string, input: RefundI
 
 /* ------------------------------------------------------- unpaid release */
 
+/** A payment the shopper began this recently may still be approved in their UPI or bank app. */
+const STILL_OPEN_SECONDS = 10 * 60;
+
+type AtRazorpay = "paid" | "authorized" | "open" | "mismatch" | "unpaid";
+
+/** Asks Razorpay what became of an order's payment, and records it when it did go through. Throws when Razorpay can't be asked. */
+async function askRazorpay(razorpayOrderId: string): Promise<AtRazorpay> {
+  const payments = await fetchOrderPayments(razorpayOrderId);
+  const captured = payments.find((p) => p.status === "captured");
+  if (captured) {
+    const res = await transaction((q) =>
+      markPaid(q, { razorpayOrderId, paymentId: captured.id, amountPaise: captured.amount, currency: captured.currency, method: captured.method ?? null, via: "reconcile" }),
+    );
+    if (res.outcome === "confirmed") await afterPaid(res.orderId!);
+    return res.outcome === "confirmed" || res.outcome === "already" ? "paid" : "mismatch";
+  }
+  if (payments.some((p) => p.status === "authorized")) return "authorized";
+  const recent = Date.now() / 1000 - STILL_OPEN_SECONDS;
+  return payments.some((p) => p.status === "created" && (p.created_at ?? recent + 1) > recent) ? "open" : "unpaid";
+}
+
+/** Cancels an order that is still unpaid. The payment row is locked first, as markPaid does, so the two can't deadlock. */
+async function cancelUnpaid(orderId: string, reason: string): Promise<boolean> {
+  return transaction(async (q) => {
+    await q("SELECT id FROM payments WHERE order_id = $1 ORDER BY id FOR UPDATE", [orderId]);
+    const done = await cancelUnpaidOnlineOrder(q, orderId, reason);
+    if (done) await q("UPDATE payments SET status = 'expired', updated_at = now() WHERE order_id = $1 AND status IN ('created','failed')", [orderId]);
+    return done;
+  });
+}
+
+/**
+ * The shopper gave up paying for this order (they chose another way to pay), so its stock and coupon
+ * needn't wait UNPAID_HOLD_MINUTES. The caller has checked that the order is theirs. Afterwards the order
+ * is cancelled or paid; anything in doubt throws and leaves it as it is, so nobody pays for one order and
+ * places another. Two calls at once are safe: the order's row is locked and checked again.
+ */
+export async function giveUpUnpaidOrder(order: { id: string; number: string; ageSeconds: number }): Promise<void> {
+  const p = (await sql<{ razorpay_order_id: string }>("SELECT razorpay_order_id FROM payments WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1", [order.id]))[0];
+  // No payment yet: the request that placed it is still talking to Razorpay (its calls stop after 15 seconds).
+  if (!p && order.ageSeconds < 60) throw new ApiError(409, "in_progress", "Your first order is still being placed. Please wait a moment and press again.");
+  if (p) {
+    let at: AtRazorpay;
+    try {
+      at = await askRazorpay(p.razorpay_order_id);
+    } catch (err) {
+      console.warn("[payments] could not check before giving up", order.number, err instanceof Error ? err.message : err);
+      throw new ApiError(409, "payment_unknown", "We couldn't check your first payment just now, so nothing was changed. Please press again in a moment.");
+    }
+    if (at === "paid") return;
+    if (at === "open") {
+      throw new ApiError(409, "payment_open", "Your UPI or bank app may still be waiting for you to approve the first payment. Decline it there and press again in a few minutes, or finish paying online.");
+    }
+    if (at !== "unpaid") throw new ApiError(409, "payment_pending", `We're still confirming your payment for order ${order.number}. Please check again in a few minutes.`);
+  }
+  if (await cancelUnpaid(order.id, "Customer chose another way to pay")) invalidateCatalog();
+}
+
 /**
  * Cancel online orders still unpaid after `olderThanMinutes` and put their stock back. Before
  * releasing one it asks Razorpay whether a payment did go through (then it's confirmed instead);
@@ -487,25 +546,12 @@ export async function releaseUnpaidOrders(opts: { olderThanMinutes?: number; lim
   for (const r of rows) {
     if (keys && r.razorpay_order_id) {
       try {
-        const payments = await fetchOrderPayments(r.razorpay_order_id);
-        const captured = payments.find((p) => p.status === "captured");
-        if (captured) {
-          const res = await transaction((q) =>
-            markPaid(q, {
-              razorpayOrderId: r.razorpay_order_id!,
-              paymentId: captured.id,
-              amountPaise: captured.amount,
-              currency: captured.currency,
-              method: captured.method ?? null,
-              via: "reconcile",
-            }),
-          );
-          if (res.outcome === "confirmed") await afterPaid(res.orderId!);
-          if (res.outcome === "confirmed" || res.outcome === "already") {
-            out.paid.push(r.number);
-            continue;
-          }
-        } else if (payments.some((p) => p.status === "authorized")) {
+        const at = await askRazorpay(r.razorpay_order_id);
+        if (at === "paid") {
+          out.paid.push(r.number);
+          continue;
+        }
+        if (at === "authorized") {
           out.waiting.push(r.number); // being captured right now
           continue;
         }
@@ -518,12 +564,7 @@ export async function releaseUnpaidOrders(opts: { olderThanMinutes?: number; lim
         }
       }
     }
-    const released = await transaction(async (q) => {
-      const done = await cancelUnpaidOnlineOrder(q, r.id, "Online payment not completed in time");
-      if (done) await q("UPDATE payments SET status = 'expired', updated_at = now() WHERE order_id = $1 AND status IN ('created','failed')", [r.id]);
-      return done;
-    });
-    if (released) out.released.push(r.number);
+    if (await cancelUnpaid(r.id, "Online payment not completed in time")) out.released.push(r.number);
   }
   // Released orders put counted stock back.
   if (out.released.length) invalidateCatalog();

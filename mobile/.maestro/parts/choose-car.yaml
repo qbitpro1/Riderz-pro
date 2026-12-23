@@ -1,0 +1,13 @@
+# Picks a car on the home screen.
+appId: ${APP_ID}
+---
+- tapOn: "Choose your car"
+- assertVisible: "What do you drive\\?"
+- tapOn: "Search your car"
+- inputText: "Mahindra Thar"
+- tapOn: "Mahindra Thar"
+- assertVisible: "Which year is your Thar\\?"
+- tapOn: "2023"
+- extendedWaitUntil:
+    visible: "My car: 2023 Mahindra Thar. Change"
+    timeout: 10000

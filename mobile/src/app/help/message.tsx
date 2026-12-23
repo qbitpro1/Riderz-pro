@@ -7,7 +7,7 @@ import { mobileOf } from "@/features/account/identify";
 import { haptic } from "@/lib/haptics";
 import { useMe } from "@/stores/session";
 import { space } from "@/theme";
-import { Button, Chip, Input, Screen, Text, useToast } from "@/ui";
+import { Button, Chip, Input, Screen, Text, useAnnounce, useToast } from "@/ui";
 
 export default function MessageScreen() {
   const router = useRouter();
@@ -20,6 +20,7 @@ export default function MessageScreen() {
   const [body, setBody] = useState("");
   const [errors, setErrors] = useState<{ topic?: string; mobile?: string; body?: string }>({});
   const [busy, setBusy] = useState(false);
+  useAnnounce(errors.topic);
 
   const send = async () => {
     const wrong = { ...(topic ? {} : { topic: "Pick what it's about" }), ...(mobileOf(mobile) ? {} : { mobile: "Enter a 10-digit mobile number" }), ...(body.trim().length < 10 ? { body: "Tell us a little more (10 characters or more)" } : {}) };
@@ -54,7 +55,7 @@ export default function MessageScreen() {
           ))}
         </View>
         {errors.topic && (
-          <Text variant="small" color="danger">
+          <Text variant="small" color="danger" accessibilityLiveRegion="polite">
             {errors.topic}
           </Text>
         )}

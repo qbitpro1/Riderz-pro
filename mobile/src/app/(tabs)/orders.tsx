@@ -44,7 +44,7 @@ export default function Orders() {
         <Pressable onPress={() => router.push({ pathname: "/orders/[number]", params: { number: o.number } })} accessibilityLabel={`${o.firstItem}, ${ORDER_STATUS[o.status].text}, ${rupees(o.total)}`}>
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Text variant="strong" style={styles.grow} numberOfLines={1}>
+            <Text variant="strong" style={styles.grow} numberOfLines={2}>
               {o.firstItem}
             </Text>
             <Text variant="smallStrong" color={ORDER_STATUS[o.status].color}>

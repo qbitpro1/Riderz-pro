@@ -1,0 +1,14 @@
+# A search shows what fits the shopper's own car.
+appId: ${APP_ID}
+name: search-with-car
+---
+- runFlow: parts/open.yaml
+- runFlow: parts/choose-car.yaml
+- tapOn: "Search products"
+- inputText: "car cover"
+- pressKey: enter
+- tapOn: "Fits my Thar"
+- extendedWaitUntil:
+    visible: ".*Fits your car"
+    timeout: 20000
+- assertNotVisible: "Nothing matches those filters"

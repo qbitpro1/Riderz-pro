@@ -1,0 +1,26 @@
+# Home, a category, and a product page.
+appId: ${APP_ID}
+name: browse
+---
+- runFlow: parts/open.yaml
+- tapOn: "Categories.*"
+- extendedWaitUntil:
+    visible: "Sort and filter"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "[0-9]+ products?"
+    timeout: 20000
+# A photo is the way into a product: its label is the name and the brand.
+- tapOn:
+    below: "Sort and filter"
+    text: ".+, .+"
+    index: 0
+- extendedWaitUntil:
+    visible: "Photo 1 of .*"
+    timeout: 20000
+- assertVisible: "Save to wishlist"
+- scrollUntilVisible:
+    element: "Sold by .*"
+    direction: DOWN
+- tapOn: "Back"
+- assertVisible: "Sort and filter"

@@ -15,7 +15,7 @@ import { rupees } from "@/lib/money";
 import { count } from "@/lib/report";
 import { countOf, lineFromCard, lineId, MAX_LINES, useCart, useQty } from "@/stores/cart";
 import { useShopper, useWished } from "@/stores/shopper";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, useBigText, useColors } from "@/theme";
 import { AddButton, Button, Pressable, Price, Skeleton, Text, useToast } from "@/ui";
 import { ArrowLeft, Heart, Share2, ShieldCheck, Star, Store, Truck, Wrench, type LucideIcon } from "@/ui/icons";
 
@@ -65,6 +65,8 @@ export default function Product() {
 
   return (
     <View style={[styles.page, { backgroundColor: c.bg }]}>
+      {/* First, so that Back is the first thing a screen reader finds. zIndex keeps it above the photos. */}
+      <TopBar top={top} card={p ? asCard(p) : card} share={p} />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} style={query.isPlaceholderData && styles.waiting}>
         <Gallery
           key={shown.slug}
@@ -136,7 +138,6 @@ export default function Product() {
           </View>
         )}
       </ScrollView>
-      <TopBar top={top} card={p ? asCard(p) : card} share={p} />
       {now?.buyable && p && price !== null && !query.isPlaceholderData && (
         <BuyBar key={lineId(p.lineId, choices)} product={p} id={lineId(p.lineId, choices)} variant={now.label} price={price} bottom={bottom} />
       )}
@@ -264,7 +265,7 @@ function Reviews({ reviews }: { reviews: ProductDetail["reviews"] }) {
       </Text>
       {reviews.map((r) => (
         <View key={r.id} style={[styles.review, { borderColor: c.line }]}>
-          <View style={styles.stars}>
+          <View style={styles.stars} accessible accessibilityLabel={`${r.rating} out of 5 stars. ${[r.name, r.city, r.date].filter(Boolean).join(", ")}`}>
             <Star size={14} color={c.gold} fill={c.gold} />
             <Text variant="smallStrong">{r.rating}</Text>
             <Text variant="small" color="dim">
@@ -287,9 +288,12 @@ function BuyBar({ product: p, id, variant, price, bottom }: { product: ProductDe
   const setQty = useCart((s) => s.setQty);
   const inCart = useCart((s) => countOf(s.lines));
   const qty = useQty(id);
+  // Side by side, or under each other when the words are very large.
+  const big = useBigText();
+  const cell = big ? undefined : styles.grow;
   return (
-    <View style={[styles.buy, { paddingBottom: bottom + space.md, backgroundColor: c.bg, borderTopColor: c.line }]}>
-      <View style={styles.grow}>
+    <View style={[styles.buy, big && styles.stacked, { paddingBottom: bottom + space.md, backgroundColor: c.bg, borderTopColor: c.line }]}>
+      <View style={cell}>
         <AddButton
           full
           strong
@@ -302,7 +306,7 @@ function BuyBar({ product: p, id, variant, price, bottom }: { product: ProductDe
         />
       </View>
       {inCart > 0 && (
-        <View style={styles.grow}>
+        <View style={cell}>
           <Button title={`View cart (${inCart})`} onPress={() => router.push("/cart")} full />
         </View>
       )}
@@ -340,9 +344,10 @@ const styles = StyleSheet.create({
   first: { borderTopWidth: 0, paddingTop: 0 },
   specName: { width: "38%" },
   review: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
-  top: { position: "absolute", left: space.lg, right: space.lg, flexDirection: "row", justifyContent: "space-between" },
+  top: { position: "absolute", zIndex: 1, left: space.lg, right: space.lg, flexDirection: "row", justifyContent: "space-between" },
   right: { flexDirection: "row", gap: space.sm },
   round: { width: 44, height: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   buy: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth },
+  stacked: { flexDirection: "column", alignItems: "stretch" },
   loading: { gap: space.md },
 });

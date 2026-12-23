@@ -88,6 +88,8 @@ export type RazorpayPayment = {
   method?: string;
   error_code?: string | null;
   error_description?: string | null;
+  /** When the attempt began, in Unix seconds. */
+  created_at?: number;
 };
 export type RazorpayRefund = { id: string; payment_id: string; amount: number; status: "pending" | "processed" | "failed"; notes?: Record<string, string> };
 

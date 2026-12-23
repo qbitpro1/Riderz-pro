@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { useReducedMotion, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig } from "@/api/queries";
@@ -21,7 +21,8 @@ export default function Placed() {
   const amount = total ? rupees(Number(total)) : null;
   return (
     <View style={[styles.page, { backgroundColor: c.bg, paddingTop: top + space.huge, paddingBottom: bottom + space.lg }]}>
-      <View style={styles.middle}>
+      {/* Scrolls only when very large text needs it. */}
+      <ScrollView style={styles.fill} contentContainerStyle={styles.middle} alwaysBounceVertical={false}>
         <Animated.View entering={still ? undefined : ZoomIn.springify().damping(12)} style={[styles.mark, { backgroundColor: c.goodBg }]}>
           <Check size={44} color={c.good} strokeWidth={3} />
         </Animated.View>
@@ -39,7 +40,7 @@ export default function Placed() {
             It leaves us within {hours} hours.
           </Text>
         )}
-      </View>
+      </ScrollView>
       <Ask />
       <Button title="Follow this order" full onPress={() => { router.dismissAll(); router.navigate("/orders"); router.push({ pathname: "/orders/[number]", params: { number } }); }} />
       <Button title="Keep shopping" kind="outline" full onPress={() => { router.dismissAll(); router.navigate("/"); }} />
@@ -68,6 +69,7 @@ function Ask() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: space.lg, gap: space.md },
-  middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.md },
+  fill: { flex: 1 },
+  middle: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: space.md },
   mark: { width: 96, height: 96, borderRadius: 48, alignItems: "center", justifyContent: "center", marginBottom: space.md },
 });

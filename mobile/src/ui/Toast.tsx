@@ -10,7 +10,8 @@ type Message = { id: number; text: string; action?: { label: string; onPress: ()
 type Show = (text: string, action?: Message["action"]) => void;
 
 const ToastContext = createContext<Show | null>(null);
-const SHOWN_MS = 3500;
+/** Long enough to read it, and with a screen reader to hear it and still reach its button. */
+const shownFor = (m: Message, reader: boolean) => Math.min(9000, Math.max(3500, 1500 + m.text.length * 60)) * (reader ? (m.action ? 3 : 1.5) : 1);
 /** Above the tab bar and the cart bar. */
 const CLEAR = 144;
 
@@ -28,8 +29,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(null), SHOWN_MS);
-    return () => clearTimeout(t);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let here = true;
+    const hide = (reader: boolean) => {
+      if (here) t = setTimeout(() => setMessage(null), shownFor(message, reader));
+    };
+    AccessibilityInfo.isScreenReaderEnabled().then(hide, () => hide(false));
+    return () => {
+      here = false;
+      clearTimeout(t);
+    };
   }, [message]);
 
   const value = useMemo(() => show, [show]);
@@ -43,7 +52,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           exiting={FadeOutDown.duration(motion.fast)}
           style={[styles.toast, { bottom: bottom + CLEAR, backgroundColor: c.primary }]}
         >
-          <Text variant="strong" style={[styles.text, { color: c.onPrimary }]} numberOfLines={3}>
+          <Text variant="strong" style={[styles.text, { color: c.onPrimary }]} numberOfLines={7}>
             {message.text}
           </Text>
           {message.action && (

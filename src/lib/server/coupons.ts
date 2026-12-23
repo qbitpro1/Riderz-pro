@@ -66,12 +66,12 @@ function discountFor(c: CouponRow, cart: CartForCoupon): { discount: number; fre
   return { discount: capped, freeShipping: false };
 }
 
-async function checkLimits(q: Query, c: CouponRow, phone: string | null) {
+async function checkLimits(q: Query, c: CouponRow, phone: string | null, except: string | null = null) {
   const rows = await q<{ total: number; mine: number }>(
     `SELECT count(*)::int AS total, count(*) FILTER (WHERE r.customer_phone = $2)::int AS mine
        FROM coupon_redemptions r JOIN orders o ON o.id = r.order_id
-      WHERE r.coupon_id = $1 AND o.status <> 'cancelled'`,
-    [c.id, phone ?? ""],
+      WHERE r.coupon_id = $1 AND o.status <> 'cancelled' AND ($3::text IS NULL OR o.id <> $3)`,
+    [c.id, phone ?? "", except],
   );
   const { total, mine } = rows[0] ?? { total: 0, mine: 0 };
   if (c.usage_limit !== null && total >= c.usage_limit) throw refuse("This code has been fully used.");
@@ -80,13 +80,16 @@ async function checkLimits(q: Query, c: CouponRow, phone: string | null) {
 
 const COLS = "id, code, title, description, kind, value, max_discount, min_order, starts_at, ends_at, usage_limit, per_customer, public, status, created_by, created_at";
 
-/** Checkout preview: what the code takes off this cart. Throws 409 with a message for people. */
-export async function quoteCoupon(code: string, cart: CartForCoupon, phone: string | null): Promise<CouponQuote> {
+/**
+ * Checkout preview: what the code takes off this cart. Throws 409 with a message for people.
+ * `exceptOrder`: the shopper's own unpaid order, whose use of the code is this same one.
+ */
+export async function quoteCoupon(code: string, cart: CartForCoupon, phone: string | null, exceptOrder: string | null = null): Promise<CouponQuote> {
   const c = await sqlOne<CouponRow>(`SELECT ${COLS} FROM coupons WHERE code = $1`, [code]);
   if (!c) throw refuse("That code isn't valid.");
   checkUsable(c, cart);
   const { discount, freeShipping } = discountFor(c, cart);
-  await checkLimits(sql, c, phone);
+  await checkLimits(sql, c, phone, exceptOrder);
   const shipping = freeShipping ? 0 : cart.shipping;
   return { code: c.code, title: c.title, discount, freeShipping, subtotal: cart.subtotal, shipping, total: cart.subtotal + shipping - discount };
 }

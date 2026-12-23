@@ -74,6 +74,10 @@ export const radius = { sm: 6, md: 10, lg: 16, round: 999 } as const;
 
 /** Smallest comfortable touch area (Apple asks for 44, Android for 48). */
 export const TOUCH = 48;
+/** Smaller things that sit close together: chips, a card's button. Never less than this. */
+export const TOUCH_MIN = 44;
+/** How far text follows the phone's text size. Larger than this, a word no longer fits a small phone. */
+export const MAX_TEXT = 1.6;
 
 export const font = {
   heading: "Archivo_800ExtraBold",

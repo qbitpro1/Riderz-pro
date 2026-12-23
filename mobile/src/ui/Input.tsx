@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
-import { font, radius, space, TOUCH, useColors } from "@/theme";
+import { font, MAX_TEXT, radius, space, TOUCH, useColors } from "@/theme";
+import { useAnnounce } from "./announce";
 import { Text } from "./Text";
 
 /** A labelled text box. An error replaces the hint and is read out. */
 export function Input({ label, error, hint, onFocus, onBlur, ...rest }: Omit<TextInputProps, "style"> & { label: string; error?: string | null; hint?: string }) {
   const c = useColors();
   const [focused, setFocused] = useState(false);
+  useAnnounce(error);
   return (
     <View style={styles.wrap}>
-      <Text variant="smallStrong" color="muted">
+      {/* The box itself says its label, so a screen reader needn't stop here first. */}
+      <Text variant="smallStrong" color="muted" accessible={false} importantForAccessibility="no">
         {label}
       </Text>
       <TextInput
@@ -17,7 +20,7 @@ export function Input({ label, error, hint, onFocus, onBlur, ...rest }: Omit<Tex
         accessibilityHint={error ?? hint}
         placeholderTextColor={c.dim}
         selectionColor={c.accent}
-        maxFontSizeMultiplier={1.6}
+        maxFontSizeMultiplier={MAX_TEXT}
         {...rest}
         onFocus={(e) => {
           setFocused(true);

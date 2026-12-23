@@ -1,5 +1,5 @@
 import { appOk, appRoute, requireAppCustomer } from "@/lib/server/app/http";
-import { appOrderSchema, orderForKey, placeOrderOnce, requestKey } from "@/lib/server/app/orders";
+import { appOrderSchema, giveUpKey, orderForKey, placeOrderOnce, requestKey } from "@/lib/server/app/orders";
 import { rateLimit, readJson } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
@@ -22,4 +22,14 @@ export const POST = appRoute(async (req) => {
   const key = requestKey(req);
   const placed = await placeOrderOnce(me, key, await readJson(req, appOrderSchema, 32 * 1024));
   return appOk(placed, placed.repeated ? 200 : 201);
+});
+
+/**
+ * DELETE with `Idempotency-Key` → { order } as GET gives it: the shopper won't pay online for that press
+ * after all. An unpaid order is cancelled and its stock freed; one that was paid, or is cash, stands.
+ */
+export const DELETE = appRoute(async (req) => {
+  const me = await requireAppCustomer(req);
+  await rateLimit(`order-try:${me.id}`, 60, 10 * 60);
+  return appOk({ order: await giveUpKey(me.id, requestKey(req)) });
 });

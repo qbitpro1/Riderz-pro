@@ -8,7 +8,7 @@ import { catalogSnapshot } from "@/lib/server/catalog";
 import { quoteCoupon } from "@/lib/server/coupons";
 import { CART_MAX_LINES, getCart, saveCart, type SavedCartLine } from "@/lib/server/customer-cart";
 import { vendorLineInfo } from "@/lib/server/marketplace";
-import { checkCartLines, priceCart } from "@/lib/server/orders";
+import { checkCartLines, priceCart, type Held } from "@/lib/server/orders";
 import { canonicalLineId, parseLineId } from "@/lib/shopify/variants";
 import { FREE_SHIPPING_OVER, shippingFor } from "@/lib/store/shipping";
 import { productHref } from "@/lib/store/types";
@@ -46,10 +46,10 @@ function tidy(lines: Wanted[]): Wanted[] {
 
 type Built = { line: CartLine; /** The line as the website's cart keeps it; null when the product is gone. */ saved: SavedCartLine | null };
 
-async function build(requested: Wanted[]): Promise<{ cart: Cart; built: Built[] }> {
+async function build(requested: Wanted[], held?: Held | null): Promise<{ cart: Cart; built: Built[] }> {
   const wanted = tidy(requested);
   const [checks, { details }, vendors] = await Promise.all([
-    checkCartLines(wanted),
+    checkCartLines(wanted, held?.qty),
     catalogSnapshot(),
     vendorLineInfo(wanted.filter((l) => isVendorLineSlug(l.id)).map((l) => l.id.slice(VENDOR_LINE_PREFIX.length))),
   ]);
@@ -106,7 +106,8 @@ async function build(requested: Wanted[]): Promise<{ cart: Cart; built: Built[] 
   };
 }
 
-export const viewCart = async (lines: Wanted[]): Promise<Cart> => (await build(lines)).cart;
+/** `held`: what the shopper's own unpaid order holds (heldByKey), which they can still have. */
+export const viewCart = async (lines: Wanted[], held?: Held | null): Promise<Cart> => (await build(lines, held)).cart;
 
 export async function savedCart(customerId: string): Promise<Cart> {
   const { lines } = await getCart(customerId);
@@ -129,8 +130,8 @@ export async function replaceCart(customerId: string, lines: Wanted[]): Promise<
 
 export const couponRequestSchema = z.object({ code: codeSchema, lines: placeOrderSchema.shape.lines, mobile: mobileSchema.optional() });
 
-export async function checkCoupon(input: z.output<typeof couponRequestSchema>): Promise<CouponAnswer> {
-  const cart = await priceCart(input.lines);
-  const q = await quoteCoupon(input.code, { houseItems: cart.houseItems, subtotal: cart.subtotal, shipping: cart.shipping }, input.mobile ?? null);
+export async function checkCoupon(input: z.output<typeof couponRequestSchema>, held?: Held | null): Promise<CouponAnswer> {
+  const cart = await priceCart(input.lines, held?.qty);
+  const q = await quoteCoupon(input.code, { houseItems: cart.houseItems, subtotal: cart.subtotal, shipping: cart.shipping }, input.mobile ?? null, held?.orderId ?? null);
   return { code: q.code, title: q.title, discount: q.discount, freeDelivery: q.freeShipping, delivery: q.shipping, total: q.total };
 }

@@ -14,13 +14,13 @@ export function Offers({ title, offers }: { title: string; offers: Offer[] }) {
       <RowTitle title={title} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {offers.map((o) => (
-          <View key={o.code} accessible accessibilityLabel={`${o.title}. ${o.text}. Code ${o.code}`} style={[styles.ticket, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <View key={o.code} accessible accessibilityLabel={`${o.title}. ${o.text}.${o.minOrder > 1 ? ` For orders over ${rupees(o.minOrder)}.` : ""} Code ${o.code}`} style={[styles.ticket, { backgroundColor: c.surface, borderColor: c.line }]}>
             <TicketPercent size={22} color={c.gold} />
             <View style={styles.words}>
-              <Text variant="strong" numberOfLines={1}>
+              <Text variant="strong" numberOfLines={2}>
                 {o.title}
               </Text>
-              <Text variant="small" color="muted" numberOfLines={2}>
+              <Text variant="small" color="muted" numberOfLines={3}>
                 {o.text}
                 {o.minOrder > 1 ? ` · orders over ${rupees(o.minOrder)}` : ""}
               </Text>

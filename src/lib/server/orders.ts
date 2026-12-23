@@ -10,7 +10,7 @@ import type { CartLineCheck } from "@/lib/store/types";
 import type { OrderItemView, VendorOrderDetail, VendorOrderListItem } from "@/components/vendor/orders/types";
 import type { AdminOrder, AdminOrderPart, OrderStatus } from "@/components/admin/orders/types";
 import { ApiError } from "./http";
-import { invalidateCatalog, restoreHouseStock, takeHouseStock } from "./catalog";
+import { invalidateCatalog, lineSlug, restoreHouseStock, takeHouseStock } from "./catalog";
 import { newId, sha256 } from "./security";
 import { LIVE_PRODUCT_WHERE } from "./vendor-products";
 import { sellerOnSaleNow } from "@/lib/catalog/on-sale";
@@ -63,13 +63,17 @@ type VendorProductLookup = {
   commission_rate: string | null;
 };
 
+/** Pieces one unpaid order holds, by product: the house slug, or "vendor:" and the seller's product slug. */
+export type Held = { orderId: string; qty: ReadonlyMap<string, number> };
+
 export type PlacedOrderRecord = { id: string; number: string; total: number };
 
 /**
  * Prices a cart from the server's own data (the browser only names products and quantities).
  * `houseItems` is Riderzpro's own products and installation, the part a coupon can lower.
+ * `held` counts as available: for a preview only, never when placing.
  */
-export async function priceCart(lines: PlaceOrderInput["lines"]) {
+export async function priceCart(lines: PlaceOrderInput["lines"], held?: Held["qty"]) {
   const seen = new Set<string>();
   const items: PricedItem[] = [];
   const commissions = new Map<string, number>();
@@ -87,13 +91,14 @@ export async function priceCart(lines: PlaceOrderInput["lines"]) {
       continue;
     }
 
-    const buyable = await checkBuyable(line.id);
+    const mine = held?.get(lineSlug(line.id)) ?? 0;
+    const buyable = await checkBuyable(line.id, mine);
     if (!buyable.ok) throw new ApiError(400, "invalid", buyable.reason);
     const parsed = parseLineId(line.id);
     if (!parsed) throw new ApiError(400, "invalid", "An item in your cart is not valid.");
     const { detail } = buyable;
     // Counted stock (the order's transaction takes it for real; this gives the shopper the number).
-    if (detail.stock !== null && detail.stock < line.qty) {
+    if (detail.stock !== null && detail.stock + mine < line.qty) {
       throw new ApiError(409, "sold_out", detail.stock === 0 ? `${detail.title} just sold out.` : `Only ${detail.stock} of ${detail.title} left.`);
     }
 
@@ -137,7 +142,7 @@ export async function priceCart(lines: PlaceOrderInput["lines"]) {
       if (!sellerOnSaleNow(coversOnly, { department: p.department, group: p.group_slug, title: p.title })) {
         throw new ApiError(409, "unavailable_item", `${p.title} is coming soon and can't be ordered yet.`);
       }
-      if (p.stock < w.qty) {
+      if (p.stock + (held?.get(VENDOR_LINE_PREFIX + w.slug) ?? 0) < w.qty) {
         throw new ApiError(409, "sold_out", p.stock === 0 ? `${p.title} just sold out.` : `Only ${p.stock} of ${p.title} left.`);
       }
       commissions.set(p.vendor_id, p.commission_rate === null ? DEFAULT_COMMISSION_RATE : Number(p.commission_rate));
@@ -165,7 +170,7 @@ export async function priceCart(lines: PlaceOrderInput["lines"]) {
  * per line instead of refusing the first bad one, so the cart can mark each item before payment.
  * Read only: nothing is reserved, and the order checks everything again.
  */
-export async function checkCartLines(lines: { id: string; qty: number }[]): Promise<CartLineCheck[]> {
+export async function checkCartLines(lines: { id: string; qty: number }[], held?: Held["qty"]): Promise<CartLineCheck[]> {
   const vendorSlugs = lines.filter((l) => isVendorLineSlug(l.id)).map((l) => l.id.slice(VENDOR_LINE_PREFIX.length));
   const vendorRows = vendorSlugs.length
     ? await sql<Pick<VendorProductLookup, "slug" | "title" | "price" | "stock" | "department" | "group_slug">>(
@@ -186,14 +191,15 @@ export async function checkCartLines(lines: { id: string; qty: number }[]): Prom
         const p = vendorRows.find((r) => r.slug === id.slice(VENDOR_LINE_PREFIX.length));
         if (!p) return { id, state: "gone" };
         if (!sellerOnSaleNow(coversOnly, { department: p.department, group: p.group_slug, title: p.title })) return { id, state: "coming_soon" };
-        return { ...byStock(id, p.stock, qty), price: p.price, install: null };
+        return { ...byStock(id, p.stock + (held?.get(id) ?? 0), qty), price: p.price, install: null };
       }
-      const buyable = await checkBuyable(id);
+      const mine = held?.get(lineSlug(id)) ?? 0;
+      const buyable = await checkBuyable(id, mine);
       if (!buyable.ok) return { id, state: buyable.code };
       const { detail } = buyable;
       const choices = parseLineId(id)?.choices ?? {};
       const price = detail.options.reduce((n, o) => n + (o.values.find((v) => v.id === choices[o.id])?.priceDelta ?? 0), detail.price as number);
-      return { ...byStock(id, detail.stock, qty), price, install: detail.installation?.price ?? null };
+      return { ...byStock(id, detail.stock === null ? null : detail.stock + mine, qty), price, install: detail.installation?.price ?? null };
     }),
   );
 }

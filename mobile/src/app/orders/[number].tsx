@@ -12,7 +12,7 @@ import { day, ORDER_STATUS, progress } from "@/features/orders/words";
 import { Problem } from "@/features/shop/Problem";
 import { rupees } from "@/lib/money";
 import { useMe } from "@/stores/session";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, TOUCH_MIN, useBigText, useColors } from "@/theme";
 import { Button, Card, EmptyState, Pressable, Skeleton, Text, useToast, type SheetRef } from "@/ui";
 import { Bike, Check, FileText, MessageCircle, Package, RotateCcw, Star } from "@/ui/icons";
 
@@ -63,7 +63,7 @@ export default function OrderScreen() {
 
       {waiting.length > 0 && (
         <Card>
-          <Text variant="heading">How was it?</Text>
+          <Text variant="heading" accessibilityRole="header">How was it?</Text>
           {waiting.map((r) => (
             <Pressable
               key={r.productSlug ?? "order"}
@@ -72,10 +72,10 @@ export default function OrderScreen() {
                 sheet.current?.present();
               }}
               accessibilityLabel={`Review ${r.title}`}
-              style={styles.row}
+              style={[styles.row, styles.tap]}
             >
               <Star size={19} color={c.gold} />
-              <Text style={styles.grow} numberOfLines={1}>
+              <Text style={styles.grow} numberOfLines={2}>
                 {r.title}
               </Text>
               <Text variant="smallStrong" color="accent">
@@ -95,7 +95,7 @@ export default function OrderScreen() {
       </Card>
 
       <Card style={styles.tight}>
-        <Text variant="strong">Delivery address</Text>
+        <Text variant="strong" accessibilityRole="header">Delivery address</Text>
         <Text color="muted">
           {o.name}, {o.address}, {o.city}, {o.state} {o.pincode}
         </Text>
@@ -122,6 +122,8 @@ function Parcel({ part: p, order: o, live }: { part: OrderPart; order: Order; li
   const g = progress(p, o);
   const tracking = useTracking(o.number, live);
   const job = tracking.data?.jobs.find((j) => j.key === p.key);
+  // Four words side by side don't fit in very large text: a line each then.
+  const big = useBigText();
   const code = p.rider?.status === "picked_up" ? p.rider.code : null;
   return (
     <Card>
@@ -133,12 +135,19 @@ function Parcel({ part: p, order: o, live }: { part: OrderPart; order: Order; li
           {g.ended}
         </Text>
       ) : (
-        <View accessible accessibilityLabel={`${g.steps[g.done - 1]}, step ${g.done} of ${g.steps.length}`} style={styles.steps}>
-          {g.steps.map((s, i) => (
+        <View accessible accessibilityLabel={`${g.steps[g.done - 1]}, step ${g.done} of ${g.steps.length}`} style={big ? styles.list : styles.steps}>
+          {g.steps.map((s, i) => big ? (
+            <View key={s} style={styles.row}>
+              <Dot on={i < g.done} />
+              <Text color={i < g.done ? "text" : "dim"} style={styles.grow}>
+                {s}
+              </Text>
+            </View>
+          ) : (
             <View key={s} style={styles.step}>
               <View style={styles.bar}>
                 <View style={[styles.line, { backgroundColor: i === 0 ? "transparent" : i < g.done ? c.good : c.raised }]} />
-                <View style={[styles.dot, { backgroundColor: i < g.done ? c.good : c.raised }]}>{i < g.done && <Check size={11} color={c.goodBg} strokeWidth={4} />}</View>
+                <Dot on={i < g.done} />
                 <View style={[styles.line, { backgroundColor: i === g.steps.length - 1 ? "transparent" : i < g.done - 1 ? c.good : c.raised }]} />
               </View>
               <Text variant="tiny" center color={i < g.done ? "text" : "dim"}>
@@ -199,10 +208,17 @@ function Parcel({ part: p, order: o, live }: { part: OrderPart; order: Order; li
   );
 }
 
+function Dot({ on }: { on: boolean }) {
+  const c = useColors();
+  return <View style={[styles.dot, { backgroundColor: on ? c.good : c.raised }]}>{on && <Check size={11} color={c.goodBg} strokeWidth={4} />}</View>;
+}
+
 const DOT = 18;
 const styles = StyleSheet.create({
   body: { padding: space.lg, gap: space.lg },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 32 },
+  tap: { minHeight: TOUCH_MIN },
+  list: { gap: space.xs },
   grow: { flex: 1 },
   tight: { gap: space.xs },
   steps: { flexDirection: "row", marginHorizontal: -space.sm },

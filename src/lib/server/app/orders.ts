@@ -6,15 +6,17 @@ import type { AccountOrderItem, CustomerSelf } from "@/lib/account/types";
 import { sql, sqlOne } from "@/lib/db/client";
 import { UNPAID_HOLD_MINUTES } from "@/lib/payments/types";
 import { codEnabled } from "@/lib/server/cod";
+import { appCustomer } from "./http";
 import { customerInvoiceFor } from "@/lib/server/customer-invoice";
 import { customerOrderDetail } from "@/lib/server/customers";
 import { housekeeping } from "@/lib/server/housekeeping";
 import { ApiError, rateLimit } from "@/lib/server/http";
-import { placeOrder } from "@/lib/server/orders";
-import { customerOrderPayment, onlinePaymentsEnabled, releaseUnpaidOrdersSoon, startOnlinePayment } from "@/lib/server/payments";
+import { placeOrder, type Held } from "@/lib/server/orders";
+import { customerOrderPayment, giveUpUnpaidOrder, onlinePaymentsEnabled, releaseUnpaidOrdersSoon, startOnlinePayment } from "@/lib/server/payments";
 import { razorpayKeys } from "@/lib/server/payments-razorpay";
 import { reviewTargets } from "@/lib/server/reviews";
 import { sha256 } from "@/lib/server/security";
+import { VENDOR_LINE_PREFIX } from "@/lib/vendor/types";
 import { z } from "@/lib/zod";
 
 /** The app always says which total it showed, so nobody pays an amount they didn't see. */
@@ -73,6 +75,44 @@ export async function orderForKey(customerId: string, key: string): Promise<{ nu
     [customerId, key],
   );
   return o ? { number: o.number, total: o.total, status: o.status, paid: o.payment_status === "paid" } : null;
+}
+
+const UNPAID_ONLINE = "o.payment_method = 'online' AND o.payment_status IN ('pending','failed') AND o.status = 'placed'";
+
+/**
+ * The shopper changed how they pay (or their cart) before paying: the order of that earlier press is
+ * cancelled and its stock is free again, unless Razorpay says it was paid. A cash order or a paid one
+ * stays as it is. Answers with what the order is now; asking again gives the same answer.
+ */
+export async function giveUpKey(customerId: string, key: string): ReturnType<typeof orderForKey> {
+  const o = await sqlOne<{ id: string; number: string; age_seconds: number }>(
+    `SELECT o.id, o.number, extract(epoch FROM now() - o.created_at)::int AS age_seconds FROM orders o WHERE o.customer_id = $1 AND o.request_key = $2 AND ${UNPAID_ONLINE}`,
+    [customerId, key],
+  );
+  if (o) await giveUpUnpaidOrder({ id: o.id, number: o.number, ageSeconds: o.age_seconds });
+  return orderForKey(customerId, key);
+}
+
+/**
+ * What this customer's own unpaid order is holding, so their cart doesn't call the last piece sold out
+ * because they are the one holding it. The next press takes that order up again or gives it up.
+ */
+export async function heldByKey(customerId: string, key: string): Promise<Held | null> {
+  const rows = await sql<{ order_id: string; item: string; qty: number }>(
+    `SELECT o.id AS order_id, CASE WHEN i.product_kind = 'vendor' THEN $3 || p.slug ELSE split_part(i.product_ref, '?', 1) END AS item, sum(i.qty)::int AS qty
+       FROM orders o JOIN order_items i ON i.order_id = o.id LEFT JOIN vendor_products p ON p.id = i.product_ref AND i.product_kind = 'vendor'
+      WHERE o.customer_id = $1 AND o.request_key = $2 AND ${UNPAID_ONLINE}
+      GROUP BY 1, 2`,
+    [customerId, key, VENDOR_LINE_PREFIX],
+  );
+  return rows[0] ? { orderId: rows[0].order_id, qty: new Map(rows.map((r) => [r.item, r.qty])) } : null;
+}
+
+/** heldByKey for the request's customer and key; null (and no lookups) without a key. */
+export async function heldFor(req: Request): Promise<Held | null> {
+  if (!req.headers.has("idempotency-key")) return null;
+  const me = await appCustomer(req);
+  return me ? heldByKey(me.id, requestKey(req)) : null;
 }
 
 /**

@@ -106,7 +106,7 @@ export function CatalogCard({
               {item.seller ? (
                 <>
                   <Icon name="check" size={11} className="text-accent" />
-                  {item.buyable ? "In stock" : "Out of stock"}
+                  {item.buyable ? "In stock" : item.availability === "coming-soon" ? "Launching soon" : "Out of stock"}
                 </>
               ) : item.installation ? (
                 <>

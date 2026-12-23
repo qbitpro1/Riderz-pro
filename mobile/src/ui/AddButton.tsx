@@ -3,7 +3,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { haptic } from "@/lib/haptics";
-import { motion, radius, TOUCH, useColors } from "@/theme";
+import { motion, radius, TOUCH, TOUCH_MIN, useColors } from "@/theme";
 import { Pressable } from "./Pressable";
 import { Text } from "./Text";
 
@@ -37,7 +37,8 @@ export function AddButton({ name, qty, onChange, max = 99, full = false, strong 
       {qty === 0 ? (
         <Animated.View key="add" entering={appear} style={styles.fill}>
           <Pressable onPress={() => change(1)} accessibilityLabel={`Add ${name} to cart`} style={[styles.fill, styles.middle, styles.outline, { borderColor: c.accent, backgroundColor: strong ? c.accent : c.bg }]}>
-            <Text variant="button" color={strong ? "onAccent" : "accent"}>
+            {/* The box can't grow, so in a narrow one very large words shrink to fit. */}
+            <Text variant="button" color={strong ? "onAccent" : "accent"} numberOfLines={1} adjustsFontSizeToFit>
               {strong ? "Add to cart" : "Add"}
             </Text>
           </Pressable>
@@ -61,12 +62,13 @@ export function AddButton({ name, qty, onChange, max = 99, full = false, strong 
 
 const styles = StyleSheet.create({
   // Fixed size: swapping Add for the counter never moves anything around it.
-  box: { width: 104, height: TOUCH - 8 },
+  box: { width: 116, height: TOUCH_MIN },
   full: { width: "100%" },
   strong: { height: TOUCH },
   fill: { ...StyleSheet.absoluteFill, borderRadius: radius.md },
   middle: { alignItems: "center", justifyContent: "center" },
   outline: { borderWidth: 1.5 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  side: { width: 40, height: "100%", alignItems: "center", justifyContent: "center" },
+  // As wide as there is room for, on the narrowest cards too.
+  side: { flex: 1, maxWidth: TOUCH, height: "100%", alignItems: "center", justifyContent: "center" },
 });

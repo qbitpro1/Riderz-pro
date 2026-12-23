@@ -6,7 +6,7 @@ import { useConfig } from "@/api/queries";
 import { day } from "@/features/orders/words";
 import { Problem } from "@/features/shop/Problem";
 import { useMe } from "@/stores/session";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, TOUCH_MIN, useColors } from "@/theme";
 import { Button, Card, Pressable, Screen, Skeleton, Text } from "@/ui";
 import { ChevronDown, MessageCircle, Phone } from "@/ui/icons";
 
@@ -120,5 +120,5 @@ const styles = StyleSheet.create({
   question: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52, paddingVertical: space.sm },
   turned: { transform: [{ rotate: "180deg" }] },
   answer: { paddingBottom: space.lg },
-  link: { minHeight: 36, justifyContent: "center" },
+  link: { minHeight: TOUCH_MIN, justifyContent: "center" },
 });

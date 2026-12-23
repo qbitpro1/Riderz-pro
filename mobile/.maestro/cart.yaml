@@ -1,0 +1,17 @@
+# Add to the cart, change how many, take it out again and undo that.
+appId: ${APP_ID}
+name: cart
+---
+- runFlow: parts/open.yaml
+- runFlow: parts/add-one.yaml
+- tapOn: "View cart: .*"
+- extendedWaitUntil:
+    visible: "Checkout · ₹.*"
+    timeout: 20000
+- tapOn: "Remove .* from cart"
+- assertVisible: "Your cart is empty"
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Checkout · ₹.*"
+    timeout: 20000
+- assertVisible: "1 in cart"

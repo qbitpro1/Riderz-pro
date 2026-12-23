@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { MyCar } from "@/stores/shopper";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, TOUCH_MIN, useColors } from "@/theme";
 import { Pressable, Text } from "@/ui";
 import { Car, Check, X } from "@/ui/icons";
 
@@ -39,13 +39,15 @@ export function FitCheck({ fitment: f, car }: { fitment: ProductDetail["fitment"
       {!yes && f.cars.length > 0 && (
         <Text variant="small" color="muted">
           Made for {cars.join(", ")}
-          {!all && f.cars.length > SHOWN && (
-            <Text variant="smallStrong" onPress={() => setAll(true)} accessibilityRole="button">
-              {" "}
-              and {f.cars.length - SHOWN} more
-            </Text>
-          )}
+          {!all && f.cars.length > SHOWN && ` and ${f.cars.length - SHOWN} more`}
         </Text>
+      )}
+      {!yes && !all && f.cars.length > SHOWN && (
+        <Pressable onPress={() => setAll(true)} style={styles.more}>
+          <Text variant="smallStrong" color="accent">
+            Show all {f.cars.length} cars
+          </Text>
+        </Pressable>
       )}
     </View>
   );
@@ -55,4 +57,5 @@ const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
   grow: { flex: 1 },
+  more: { minHeight: TOUCH_MIN, justifyContent: "center", alignSelf: "flex-start" },
 });

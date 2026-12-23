@@ -107,10 +107,11 @@ export function useWarmProduct(car: string | null): (p: Pick<ProductCard, "slug"
 }
 
 /** The cart as the server prices it now. */
-export const useCartPrices = (lines: CartRequestLine[]) =>
+/** `held`: the key of the shopper's own unpaid order, if there is one (features/checkout/held.ts). */
+export const useCartPrices = (lines: CartRequestLine[], held?: string) =>
   useQuery({
-    queryKey: ["cart", lines],
-    queryFn: ({ signal }) => api<{ cart: Cart }>("/cart", { method: "POST", body: { lines }, signal }),
+    queryKey: ["cart", lines, held ?? null],
+    queryFn: ({ signal }) => api<{ cart: Cart }>("/cart", { method: "POST", body: { lines }, signal, once: held }),
     select: (d) => d.cart,
     enabled: lines.length > 0,
     placeholderData: keepPreviousData,
