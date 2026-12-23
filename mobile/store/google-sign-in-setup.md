@@ -1,0 +1,113 @@
+# Switching on "Continue with Google"
+
+For the owner. No programming needed; allow about 45 minutes. Until this is done the button stays hidden, on the
+website and in the app, and everyone signs in as today.
+
+**Two rules**
+
+- The **client secret** (starts `GOCSPX-`) goes only into the server's settings file. Never send it in chat,
+  email or a screenshot, and never put it in the project's files, which are public.
+- A **client ID** (ends `.apps.googleusercontent.com`) is not secret, but it isn't put in the project either.
+
+Google renames its menus now and then. If a name below has moved, use the search box at the top of the page.
+
+## 1. The Google project
+
+1. Open https://console.cloud.google.com and sign in with the company's Google account, not a personal one.
+2. If a Firebase project for app notifications already exists, choose it from the project list at the top. If
+   not, press the project list, **New project**, name it `Riderzpro`, **Create**, and use this same project for
+   Firebase later. Google allows each app in one project only.
+
+## 2. What shoppers see (the consent screen)
+
+1. Menu → **APIs & Services** → **OAuth consent screen** (also called **Google Auth Platform**) → **Get started**.
+2. App name `Riderzpro`, and the company's support email.
+3. Audience: **External**.
+4. Contact: an email somebody reads. Accept Google's terms, **Create**.
+5. **Branding**: home page `https://riderzpro.com`, privacy policy `https://riderzpro.com/legal/privacy`, terms
+   `https://riderzpro.com/legal/terms`, authorised domain `riderzpro.com`. A logo is optional, and adding one
+   makes Google review the page first.
+6. **Data access**: nothing to add. We only ask for name and email, which need no special approval.
+7. **Audience** → **Publish app**. While it says "Testing", only people you list can sign in.
+
+## 3. The website's client
+
+1. **Clients** → **Create client** → type **Web application**, name `Riderzpro website`.
+2. **Authorised redirect URIs** → **Add URI**, exactly this, with no slash at the end:
+
+   ```
+   https://riderzpro.com/api/auth/google/callback
+   ```
+
+3. Leave "Authorised JavaScript origins" empty. **Create**.
+4. Keep the window open: it shows the client ID and the client secret. Google shows the secret only now. If you
+   lose it, open the client later and add a new secret.
+
+## 4. On the server
+
+Whoever looks after the server opens the settings file (`/home/ubuntu/riderzpro/.env`) and fills in:
+
+```
+GOOGLE_CLIENT_ID=      the web client's ID
+GOOGLE_CLIENT_SECRET=  the web client's secret
+```
+
+`NEXT_PUBLIC_SITE_URL` must be `https://riderzpro.com` (https, no slash at the end). If it had to be changed, the
+site must be built again; otherwise a restart is enough: `pm2 restart riderzpro`.
+
+**Check:** https://riderzpro.com/account/sign-in shows "Continue with Google". Sign in with it once.
+
+The website is now done. The app also needs step 5, and a build that contains Google sign-in.
+
+## 5. The Android app's clients
+
+Google also wants to know each app that may ask. An app is known by its **package name** and the **SHA-1** of the
+key that signed it: 20 pairs of letters and numbers, like `A1:B2:...`. Not the SHA-256, which is longer.
+
+Make one client for each row you use: **Clients** → **Create client** → type **Android**.
+
+| Name | Package name | Where its SHA-1 is |
+|---|---|---|
+| Riderzpro Android (Play) | `com.riderzpro.app` | Play Console → the app → **App integrity** (under Test and release) → **App signing** → **App signing key certificate** → SHA-1 |
+| Riderzpro Android (EAS) | `com.riderzpro.app` | EAS, as below |
+| Riderzpro Test | `com.riderzpro.app.preview` | EAS, as below |
+| Riderzpro Dev | `com.riderzpro.app.dev` | EAS, as below |
+
+The first row matters most: Google Play signs the store app again with its own key, so without it Google sign-in
+works in tests and fails for everyone who installs from the store. It exists after the first upload to Play.
+
+**SHA-1 in EAS:** https://expo.dev → project `riderzpro` → **Credentials** → **Android** → choose the package name →
+**Keystore** → **SHA-1 fingerprint**. Each package name has its own, made with its first build. Or in a
+terminal: `cd mobile`, then `npx eas-cli credentials --platform android`, and choose development, preview or
+production.
+
+**These IDs are not pasted anywhere.** Google only needs them to exist, in the same project as the web client.
+The app gets the web client's ID from our server.
+
+## 6. A new app build
+
+Google sign-in uses a part of Android that older builds don't contain. They keep working, without the button. Make
+a new build of each version you use; a small update over the air is not enough.
+
+**Check on a phone with a Google account:** sign in; press back on Google's screen (nothing should happen); try
+with the internet off (it should say so).
+
+## If something is wrong
+
+| What you see | Usual reason |
+|---|---|
+| No button on the website | One of the two settings is empty, or the site wasn't restarted |
+| No button in the app | The same, or an older app build. The app may take a minute and a reopen to notice. On iPhones it is hidden on purpose |
+| Google says `redirect_uri_mismatch` | The address in step 3 differs by a letter, a slash, `http` or `www`; or `NEXT_PUBLIC_SITE_URL` is wrong |
+| Google says access is blocked, or only testers may sign in | Step 2.7: publish the app |
+| In the app you choose an account and nothing happens, or it "didn't work" | The SHA-1 or package name in step 5 is missing or wrong, or in another Google project. New clients can take from minutes to a few hours to work |
+| Works in tests, not from the Play Store | The first row of step 5 is missing |
+
+**To switch it off,** empty both settings and restart. Accounts stay; people sign in with a code sent to the same email,
+or a password if they set one.
+
+## iPhones
+
+Apple says an app that offers Google sign-in must also offer an equally private choice, such as Sign in with Apple
+(App Review guideline 4.8). The iPhone app has neither for now, so it needs nothing from this page. Offering both
+later is a separate piece of work.

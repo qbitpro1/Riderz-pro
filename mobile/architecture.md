@@ -41,6 +41,7 @@ purpose, not by accident.
 | Server data | TanStack Query 5 | Caching, retries, refresh |
 | Cart and settings | Zustand 5, saved with Expo FileSystem | Read at once at start; part of every Expo app, so no extra native library. `lib/storage.ts` is the only file that knows |
 | Sign-in token | Expo SecureStore | Kept in the phone's protected storage, never in the saved files |
+| Google sign-in | react-native-nitro-google-signin 2, Android only | Android's current sign-in screen (Credential Manager), and the only free library here that carries our one-use code. Left out of iOS builds (`expo.autolinking` in `package.json`) |
 | Photos | Expo Image | Disk cache, fade-in, blurred preview |
 | Payment | react-native-razorpay 3 | Needs a custom build, not Expo Go. Proved in phase 1 |
 | Notifications | Expo Notifications | Uses Google's and Apple's push services |
@@ -107,6 +108,7 @@ return the shape in `shared/app-contract`.
 | `GET /vehicles` | Makes and models for "my car" | `vehicles.ts` |
 | `POST /auth/code/send`, `/auth/code/verify` | A code, then a token | `otp.ts`, `customers.ts` |
 | `POST /auth/password/sign-in`, `/sign-up` | A token | `customers.ts` |
+| `POST /auth/google/start`, `/auth/google` | A one-use code for Google, then a token | `google-token.ts`, `customers.ts` |
 | `POST /auth/sign-out` | Ends this phone's session and its notifications | `customers.ts` |
 | `/me/...` | Profile, addresses, car, cart, wishlist, password, delete | the website's account functions |
 | `POST /cart` | The whole cart from product ids and quantities: names, photos, today's prices, what can't be ordered, totals | `orders.ts` |
@@ -137,6 +139,14 @@ sequenceDiagram
 
 - Tokens use the existing `customer_sessions` table, with a column that marks app sessions, so "sign out on
   all devices" already covers phones.
+- **Continue with Google** (Android). The app asks `/auth/google/start` for a one-use code, opens Android's own
+  account screen with it, and sends the ID token to `/auth/google`. The server trusts nothing about it until
+  Google's signature, the issuer, our client ID, the expiry, `email_verified` and the code are checked
+  (`google-token.ts`); each code works once and for 10 minutes. The website gets its token straight from Google
+  instead. Then both join the account with that email, or open one. If that email was only typed at a password
+  sign-up and never proved, the old password and sessions are dropped first.
+- The button shows when `/config` has `signIn.google` (the website's client ID; the build holds no IDs) **and**
+  this build has the native part. An older build simply has no button.
 - The cross-site check exists because browsers attach cookies by themselves. App routes accept **only** the
   `Authorization` header and never read the cookie, so they don't need it. The website's routes keep it.
 - App routes require an `X-Riderzpro-App` header (platform and version). It helps with support and minimum

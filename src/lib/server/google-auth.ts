@@ -8,15 +8,25 @@ import { createHash, randomBytes } from "node:crypto";
  *
  * The ID token is read straight from Google's token endpoint over TLS with our client secret, so,
  * as OpenID Connect allows for that case, its signature is not checked again; its issuer, audience,
- * expiry and email_verified are.
+ * expiry and email_verified are. The buyer app's tokens come from a phone instead, so theirs is:
+ * see google-token.ts.
  */
 
 export const GOOGLE_COOKIE = "rzp_google_oauth";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const ISSUERS = new Set(["accounts.google.com", "https://accounts.google.com"]);
 
 export const googleEnabled = () => Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+
+/** The app asks Google for a token meant for this client. An ID that every sign-in page shows, not a secret. */
+export const googleClientId = (): string | null => (googleEnabled() ? process.env.GOOGLE_CLIENT_ID!.trim() : null);
+
+/** Where Google answers. Tests point GOOGLE_API_BASE at a stand-in; production ignores it. */
+export function googleUrl(what: "token" | "keys"): string {
+  const override = process.env.GOOGLE_API_BASE?.trim();
+  if (override && process.env.NODE_ENV !== "production") return `${override.replace(/\/+$/, "")}/${what}`;
+  return what === "token" ? "https://oauth2.googleapis.com/token" : "https://www.googleapis.com/oauth2/v3/certs";
+}
 
 const b64url = (buf: Buffer) => buf.toString("base64url");
 
@@ -57,16 +67,18 @@ export type GoogleProfile = { email: string; name: string | null; sub: string };
 
 export class GoogleSignInError extends Error {}
 
-/** Parses an ID token's payload and checks the claims we rely on. Exported for tests. */
+/**
+ * Reads an ID token's payload and checks the claims we rely on, but NOT its signature: only for a token
+ * that came straight from Google, or whose signature was checked first (google-token.ts).
+ */
 export function profileFromIdToken(idToken: string, clientId: string, now = Date.now()): GoogleProfile {
   const part = idToken.split(".")[1];
   if (!part) throw new GoogleSignInError("Google sent an unreadable answer.");
-  let claims: Record<string, unknown>;
+  let claims: Record<string, unknown> | null = null;
   try {
     claims = JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
-  } catch {
-    throw new GoogleSignInError("Google sent an unreadable answer.");
-  }
+  } catch {}
+  if (!claims || typeof claims !== "object") throw new GoogleSignInError("Google sent an unreadable answer.");
   if (!ISSUERS.has(String(claims.iss))) throw new GoogleSignInError("That sign-in did not come from Google.");
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!aud.includes(clientId)) throw new GoogleSignInError("That sign-in was meant for another site.");
@@ -82,7 +94,7 @@ export function profileFromIdToken(idToken: string, clientId: string, now = Date
 /** Swaps the code Google sent back for the signed-in person's verified email and name. */
 export async function finishGoogle(req: Request, code: string, verifier: string): Promise<GoogleProfile> {
   const clientId = process.env.GOOGLE_CLIENT_ID!.trim();
-  const res = await fetch(TOKEN_URL, {
+  const res = await fetch(googleUrl("token"), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({

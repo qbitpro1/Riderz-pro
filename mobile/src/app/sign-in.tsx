@@ -5,6 +5,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "re
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, ApiFailure } from "@/api/client";
 import { useConfig } from "@/api/queries";
+import { continueWithGoogle, googleOffered } from "@/features/account/google";
+import { GoogleButton } from "@/features/account/GoogleButton";
 import { identify, passwordProblem, type Identifier } from "@/features/account/identify";
 import { haptic } from "@/lib/haptics";
 import { useSession } from "@/stores/session";
@@ -35,6 +37,8 @@ export default function SignIn() {
   const [hint, setHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The last thing tried was Google, so its button shows the spinner and its problem. */
+  const [viaGoogle, setViaGoogle] = useState(false);
   const [wait, setWait] = useState(0);
 
   useEffect(() => {
@@ -81,12 +85,22 @@ export default function SignIn() {
   };
   const start = () => {
     const who = identify(text);
+    setViaGoogle(false);
     if (!who) return setError("Enter a 10-digit mobile number or an email");
     setId(who);
     void run(async () => {
       // Without a way to send a code to it, a password is the way in.
       if (signIn?.codes[who.channel]) await sendCode(who);
       else setStep("password");
+    });
+  };
+  const googleId = googleOffered(signIn);
+  const withGoogle = () => {
+    if (!googleId || busy) return;
+    setViaGoogle(true);
+    void run(async () => {
+      const s = await continueWithGoogle(googleId);
+      if (s) enter(s); // otherwise they closed Google's screen: nothing to say
     });
   };
   const checkCode = (digits: string) =>
@@ -127,8 +141,9 @@ export default function SignIn() {
         {step === "who" && (
           <>
             <Text color="muted">Your cart is kept. An account lets you order, track it and see your invoices.</Text>
-            <Input label="Mobile number or email" value={text} onChangeText={setText} error={error} autoFocus autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" keyboardType="email-address" returnKeyType="go" onSubmitEditing={start} />
-            <Button title="Continue" onPress={start} busy={busy} full />
+            <Input label="Mobile number or email" value={text} onChangeText={setText} error={viaGoogle ? null : error} autoFocus autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" keyboardType="email-address" returnKeyType="go" onSubmitEditing={start} />
+            <Button title="Continue" onPress={start} busy={busy && !viaGoogle} disabled={busy} full />
+            {googleId && <GoogleButton onPress={withGoogle} busy={busy && viaGoogle} disabled={busy} error={viaGoogle ? error : null} />}
           </>
         )}
 

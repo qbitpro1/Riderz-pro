@@ -36,6 +36,9 @@ const RAZORPAY_KEEP = [
   "-keepclasseswithmembers class * { public void onPayment*(...); }",
 ].join("\n");
 
+/** Android's sign-in screen finds Google's part by name; shrinking would drop it, in the store version only. */
+const GOOGLE_KEEP = ["-if class androidx.credentials.CredentialManager", "-keep class androidx.credentials.playservices.** { *; }"].join("\n");
+
 const config: ExpoConfig = {
   name,
   slug: "riderzpro",
@@ -86,7 +89,7 @@ const config: ExpoConfig = {
     ["expo-dev-client", { addGeneratedScheme: variant === "development" }],
     "expo-font",
     // Leaves out code nobody uses: a smaller download and a faster start.
-    ["expo-build-properties", { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, extraProguardRules: RAZORPAY_KEEP } }],
+    ["expo-build-properties", { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, extraProguardRules: `${RAZORPAY_KEEP}\n${GOOGLE_KEEP}` } }],
     "expo-image",
     "expo-secure-store",
     ["expo-location", { locationWhenInUsePermission: "Riderzpro uses your location only to fill in your delivery address, when you ask it to." }],

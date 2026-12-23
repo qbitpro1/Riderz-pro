@@ -34,7 +34,7 @@ export function checkConfig(): ConfigReport {
   else if (env("ADMIN_PASSWORD").length < 16) warnings.push("ADMIN_PASSWORD is shorter than 16 characters.");
   if (!env("NEXT_PUBLIC_SITE_URL")) warnings.push("NEXT_PUBLIC_SITE_URL not set: links in emails and SMS use https://riderzpro.com.");
   if (env("OTP_SEND_IN_DEV")) warnings.push("OTP_SEND_IN_DEV is set; it is for local testing only (ignored in production).");
-  if (env("RAZORPAY_API_BASE") || env("ANTHROPIC_API_BASE")) warnings.push("RAZORPAY_API_BASE / ANTHROPIC_API_BASE are test settings (ignored in production); remove them.");
+  if (env("RAZORPAY_API_BASE") || env("ANTHROPIC_API_BASE") || env("GOOGLE_API_BASE")) warnings.push("RAZORPAY_API_BASE / ANTHROPIC_API_BASE / GOOGLE_API_BASE are test settings (ignored in production); remove them.");
 
   const features = {
     payments: Boolean(env("RAZORPAY_KEY_ID") && env("RAZORPAY_KEY_SECRET")),
@@ -49,6 +49,8 @@ export function checkConfig(): ConfigReport {
   };
   const cod = env("CASH_ON_DELIVERY").toLowerCase() !== "off";
   if (!features.payments) warnings.push(`Razorpay is off (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET not set): ${cod ? "checkout takes cash on delivery only" : "checkout can't take any order (CASH_ON_DELIVERY is off too)"}.`);
+  if (Boolean(env("GOOGLE_CLIENT_ID")) !== Boolean(env("GOOGLE_CLIENT_SECRET"))) warnings.push("Only one of GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET is set: \"Continue with Google\" stays hidden until both are.");
+  else if (features.googleSignIn && !env("NEXT_PUBLIC_SITE_URL")) warnings.push("Google sign-in is on but NEXT_PUBLIC_SITE_URL isn't set: Google will refuse the website's return address. Set it and rebuild.");
   // Session cookies are Secure in production, and browsers drop those on a plain-http address.
   if (env("NEXT_PUBLIC_SITE_URL").startsWith("http://")) warnings.push("NEXT_PUBLIC_SITE_URL is http: nobody can stay signed in (customers, sellers, riders or admin) until the site is on https.");
   if (features.payments && !features.paymentWebhook) warnings.push("Razorpay keys set but RAZORPAY_WEBHOOK_SECRET isn't: payments from a closed tab are only found by the unpaid-order check.");

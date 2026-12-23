@@ -19,10 +19,11 @@
  * and the document → admin lifts the freeze; help tickets (customer and seller), coupon, admin cancel
  * with stock back and the payment refunded, notifications, bank change, seller payout, rider delivery
  * with the customer's code and rider payout, GST invoice, catalogue stock, reviews, builds, requests;
+ * Google sign-in on the website and in the app, against a stand-in for Google;
  * the buyer app's API: products, token sign-in, account, cart, orders sent twice, payment, home screen.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -40,9 +41,20 @@ const KEY_ID = "rzp_test_E2EFAKE00000001";
 const KEY_SECRET = "e2e_fake_key_secret_not_real";
 const alnum = (n) => randomBytes(n).toString("base64").replace(/[^A-Za-z0-9]/g, "").slice(0, n).padEnd(n, "X");
 
+const GOOGLE_ID = "e2e-web.apps.googleusercontent.com";
+const googleKeys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+
+/** An ID token as Google would sign it. `key` signs it as somebody else. */
+function googleToken(claims, key = googleKeys.privateKey) {
+  const part = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const text = `${part({ alg: "RS256", kid: "e2e", typ: "JWT" })}.${part({ iss: "https://accounts.google.com", aud: GOOGLE_ID, iat: now, exp: now + 3600, email_verified: true, sub: "1", ...claims })}`;
+  return `${text}.${sign("RSA-SHA256", Buffer.from(text), key).toString("base64url")}`;
+}
+
 /* ------------------------------------------------- mock Razorpay + own dev server */
 
-const mock = { orders: [], payments: {}, orderPayments: {}, refunds: [], pushes: [] };
+const mock = { orders: [], payments: {}, orderPayments: {}, refunds: [], pushes: [], googleCodes: {} };
 const mockServer = http.createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -55,6 +67,16 @@ const mockServer = http.createServer(async (req, res) => {
     const list = JSON.parse(body);
     mock.pushes.push(...list);
     return send(200, { data: list.map((m) => (m.to.includes("GONEPHONE") ? { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } } : { status: "ok", id: alnum(20) })) });
+  }
+  // And Google: its public keys, and the website's swap of a code for a token.
+  if (req.url === "/google/keys") return send(200, { keys: [{ ...googleKeys.publicKey.export({ format: "jwk" }), kid: "e2e", alg: "RS256", use: "sig" }] });
+  if (req.url === "/google/token") {
+    const f = new URLSearchParams(body);
+    const given = mock.googleCodes[f.get("code")];
+    const proof = createHash("sha256").update(f.get("code_verifier") ?? "").digest("base64url");
+    if (!given || given.challenge !== proof || given.redirect !== f.get("redirect_uri") || f.get("client_secret") !== "e2e-not-a-real-secret") return send(400, { error: "invalid_grant" });
+    delete mock.googleCodes[f.get("code")];
+    return send(200, { id_token: googleToken(given.claims) });
   }
   if (req.headers.authorization !== "Basic " + Buffer.from(`${KEY_ID}:${KEY_SECRET}`).toString("base64")) {
     return send(401, { error: { code: "BAD_REQUEST_ERROR", description: "Authentication failed" } });
@@ -98,6 +120,10 @@ const env = {
   RAZORPAY_WEBHOOK_SECRET: "",
   RAZORPAY_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
   EXPO_PUSH_BASE: `http://127.0.0.1:${MOCK_PORT}/push`,
+  GOOGLE_CLIENT_ID: GOOGLE_ID,
+  GOOGLE_CLIENT_SECRET: "e2e-not-a-real-secret",
+  GOOGLE_API_BASE: `http://127.0.0.1:${MOCK_PORT}/google`,
+  NEXT_PUBLIC_SITE_URL: "",
 };
 const server = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "dev", "-p", String(PORT)], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
 const logFile = createWriteStream(LOG, { flags: "a" });
@@ -994,10 +1020,29 @@ await step("customer: password account without a code; wrong password refused; p
   assert.equal((await owner.call("PUT", "/api/account/password", { current: "nope", next: "owner-pass-2" })).status, 400, "changing it needs the current one");
 });
 
-await step("google sign-in: redirects stay on the site's own address", async () => {
-  const res = await fetch(`${BASE}/api/auth/google?next=/cart`, { redirect: "manual" });
-  assert.equal(res.status, 303);
-  assert.equal(res.headers.get("location"), "/account/sign-in?error=google_off");
+await step("google sign-in: the website's button, there and back; redirects stay on the site's own address", async () => {
+  const who = client("google-web");
+  assert.ok((await who.call("GET", "/account/sign-in")).text.includes("Continue with Google"), "the button shows once the keys are set");
+  const go = async (path) => {
+    const r = await fetch(BASE + path, { redirect: "manual", headers: { cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join("; "), "x-forwarded-for": `10.87.${Number(RUN) % 250}.1` } });
+    for (const c of r.headers.getSetCookie()) {
+      const [, k, v] = /^([^=]+)=([^;]*)/.exec(c);
+      who.jar.set(k, v);
+    }
+    assert.equal(r.status, 303);
+    return r.headers.get("location");
+  };
+  const google = new URL(await go("/api/auth/google?next=/cart"));
+  assert.equal(google.origin, "https://accounts.google.com");
+  const q = google.searchParams;
+  assert.equal(q.get("redirect_uri"), `${BASE}/api/auth/google/callback`);
+  assert.equal(await go("/api/auth/google/callback?code=x&state=made-up"), "/account/sign-in?error=google_expired", "an answer nobody asked for");
+  const again = new URL(await go("/api/auth/google?next=/cart")).searchParams;
+  mock.googleCodes.good = { challenge: again.get("code_challenge"), redirect: again.get("redirect_uri"), claims: { email: `Web.${RUN}@Example.test`, name: "Web Google" } };
+  assert.equal(await go(`/api/auth/google/callback?code=good&state=${again.get("state")}`), "/cart");
+  const me = (await who.expect(200, "GET", "/api/account/me")).customer;
+  assert.deepEqual([me.email, me.emailVerified, me.name], [`web.${RUN}@example.test`, true, "Web Google"]);
+  ctx.googleWeb = me;
 });
 
 await step("seller photos: a big phone photo is accepted and stored small", async () => {
@@ -1415,6 +1460,56 @@ await step("app: signing in gives a token and no cookie; tokens and website cook
   assert.equal((await (await web("/api/account/me", bearer)).json()).customer, null, "an app token on the website's routes");
   // The admin area is open in development, so an app token there is checked by hand (ADMIN_USER set).
   assert.ok([401, 403].includes((await web("/api/vendor/orders", bearer)).status), "the seller portal refuses it");
+});
+
+await step("app: Continue with Google opens or joins the account, once per token, and refuses every token that isn't Google's for us", async () => {
+  const g = phone("app-google");
+  assert.equal((await g.expect(200, "GET", "/config")).config.signIn.google, GOOGLE_ID);
+  const start = async () => (await g.expect(200, "POST", "/auth/google/start")).nonce;
+  const send = (idToken, nonce) => g.raw("POST", "/auth/google", { idToken, nonce });
+  const email = `app.${RUN}@example.test`;
+
+  // Somebody opened an account with this email and never proved it: Google's proof takes it over.
+  const squatter = client("google-squatter");
+  await squatter.expect(201, "POST", "/api/account/password/sign-up", { name: "Not Them", identifier: email, password: "first-pass-1" });
+  const theirs = (await squatter.expect(200, "GET", "/api/account/me")).customer.id;
+
+  const nonce = await start();
+  const stranger = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const bad = {
+    "a signature that isn't Google's": googleToken({ email, nonce }, stranger),
+    "another app's token": googleToken({ email, nonce, aud: "other.apps.googleusercontent.com" }),
+    "another issuer": googleToken({ email, nonce, iss: "https://evil.example" }),
+    "an old token": googleToken({ email, nonce, exp: Math.floor(Date.now() / 1000) - 3600 }),
+    "an unverified email": googleToken({ email, nonce, email_verified: false }),
+    "a token for another sign-in": googleToken({ email, nonce: "other" }),
+    "garbage": "a.b.c",
+  };
+  for (const [what, idToken] of Object.entries(bad)) {
+    const r = await send(idToken, nonce);
+    assert.equal(r.status, 400, what);
+    assert.equal(r.json.error, "google_refused", what);
+  }
+  assert.equal((await send(googleToken({ email, nonce: "made-up" }), "made-up")).status, 400, "a nonce we never made");
+  assert.equal((await squatter.expect(200, "GET", "/api/account/me")).customer.id, theirs, "none of those touched the account");
+
+  const good = googleToken({ email: email.toUpperCase(), name: "App Google", nonce });
+  const r = await send(good, nonce);
+  assert.equal(r.status, 200, r.text.slice(0, 200));
+  assert.equal(r.headers.getSetCookie().length, 0, "no cookie");
+  assert.deepEqual([r.json.created, r.json.customer.id, r.json.customer.emailVerified, r.json.customer.hasPassword], [false, theirs, true, false]);
+  assert.equal((await squatter.expect(200, "GET", "/api/account/me")).customer, null, "the first session is signed out");
+  assert.equal((await client("google-sq2").call("POST", "/api/account/password/sign-in", { identifier: email, password: "first-pass-1" })).status, 401, "the old password is gone");
+  assert.equal((await send(good, nonce)).status, 400, "the same token a second time");
+
+  // The account made on the website, and a new one.
+  const same = await start();
+  assert.equal((await send(googleToken({ email: ctx.googleWeb.email, nonce: same }), same)).json.customer.id, ctx.googleWeb.id);
+  const fresh = await start();
+  const first = await send(googleToken({ email: `new.${RUN}@example.test`, nonce: fresh }), fresh);
+  assert.deepEqual([first.json.created, first.json.customer.name], [true, null]);
+  g.token = first.json.token;
+  assert.equal((await g.expect(200, "GET", "/me")).customer.email, `new.${RUN}@example.test`);
 });
 
 await step("app: name, car, addresses, contact, password, messages; the saved list is shared with the website", async () => {

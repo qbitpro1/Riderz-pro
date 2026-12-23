@@ -67,7 +67,7 @@ export type AppConfig = {
   payments: { online: boolean; cod: boolean; codMax: number };
   delivery: { fee: number; freeOver: number; dispatchHours: number };
   limits: { qtyPerLine: number; cartLines: number; addresses: number };
-  signIn: { codes: { mobile: boolean; email: boolean }; /** Channels where an account can be opened with a password. */ passwordSignUp: { mobile: boolean; email: boolean } };
+  signIn: { codes: { mobile: boolean; email: boolean }; /** Channels where an account can be opened with a password. */ passwordSignUp: { mobile: boolean; email: boolean }; /** The client ID "Continue with Google" asks with; null or missing: it is off. */ google?: string | null };
   imageWidths: number[];
   searchSuggestions: string[];
   states: string[];

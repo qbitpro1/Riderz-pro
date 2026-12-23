@@ -40,6 +40,9 @@ export const codeSchema = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit 
 export const sendCodeSchema = z.object({ identifier: identifierSchema });
 export const verifyCodeSchema = z.object({ identifier: identifierSchema, code: codeSchema });
 
+/** What the buyer app got from Google, and the one-use code it asked with. */
+export const googleTokenSchema = z.object({ idToken: z.string().min(1).max(8192), nonce: z.string().min(1).max(300) });
+
 /** Customer passwords: 8 or more characters with a letter and a number. */
 export const customerPasswordSchema = z
   .string()
