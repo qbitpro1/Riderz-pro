@@ -14,13 +14,13 @@ export const dynamic = "force-dynamic";
  * else is visible only to the vendor who uploaded it. Documents are never public — admins read them through
  * /api/admin/files/[id].
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const f = await loadFile((await params).id);
     if (!f) return new Response("Not found", { status: 404 });
-    if (!isDocument(f.kind) && f.vendor_status !== null && isShopOpen(f.vendor_status as VendorStatus)) return fileResponse(f, "public");
+    if (!isDocument(f.kind) && f.vendor_status !== null && isShopOpen(f.vendor_status as VendorStatus)) return await fileResponse(req, f, "public");
     // Riderzpro's own catalogue photos, uploaded by the team: public.
-    if (f.kind === "catalog_photo") return fileResponse(f, "public");
+    if (f.kind === "catalog_photo") return await fileResponse(req, f, "public");
     // The team's car and build photos: public once the car (live or sold) or the build is live.
     if (f.kind === "car_photo" || f.kind === "build_photo") {
       const live = await sqlOne(
@@ -29,10 +29,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           : "SELECT 1 AS ok FROM builds WHERE $1 = ANY(photos) AND status = 'live' LIMIT 1",
         [f.id],
       );
-      return live ? fileResponse(f, "public") : new Response("Not found", { status: 404 });
+      return live ? await fileResponse(req, f, "public") : new Response("Not found", { status: 404 });
     }
     const me = await currentVendor();
-    if (me && me.id === f.vendor_id) return fileResponse(f, "private");
+    if (me && me.id === f.vendor_id) return await fileResponse(req, f, "private");
     return new Response("Not found", { status: 404 });
   } catch (err) {
     return fail(err);

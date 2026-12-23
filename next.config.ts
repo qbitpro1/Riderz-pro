@@ -39,7 +39,7 @@ const CSP_DIRECTIVES: Record<string, string> = {
   "style-src": "'self' 'unsafe-inline' https://www.gstatic.com",
   // next/image serves remotePatterns hosts through /_next/image; the hosts are listed for any direct
   // <img>. Leaflet tiles are plain <img>. data:/blob: for inline SVG icons and local previews.
-  "img-src": `'self' data: blob: https://images.unsplash.com https://recoilaudio.com https://cdn.shopify.com ${tileSource()} https://*.razorpay.com ${TRANSLATE_ASSETS}`,
+  "img-src": `'self' data: blob: https://recoilaudio.com https://cdn.shopify.com ${tileSource()} https://*.razorpay.com ${TRANSLATE_ASSETS}`,
   // next/font self-hosts the Google fonts.
   "font-src": "'self' data:",
   // Razorpay's API and its checkout telemetry (lumberjack.razorpay.com). Every other call goes through /api.
@@ -76,20 +76,26 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pg", "@electric-sql/pglite"],
   devIndicators: false,
   images: {
-    // Automotive photography is served from Unsplash's CDN and optimised by Next
-    // into AVIF/WebP at the exact sizes the layout needs.
-    formats: ["image/avif", "image/webp"],
-    qualities: [60, 68, 72, 75],
+    // Every photo is converted once and kept, by the same two processors that make the pages. So:
+    // WebP only (AVIF was up to a third smaller and took 3 to 10 times the work), one quality, and few
+    // widths, which the website and the app share. Installed apps ask for APP_IMAGE_WIDTHS
+    // (src/lib/server/app/image.ts) at quality 75 for ever: add to these lists, never take those out.
+    // Sizes the site used before 23 December 2026 are answered by src/proxy.ts.
+    formats: ["image/webp"],
+    qualities: [75],
+    deviceSizes: [420, 640, 828, 1200, 1600],
+    imageSizes: [128, 256],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+    // Without a limit Next.js fills half of the free disk. All sizes of 1,500 photos come to about 500 MB.
+    maximumDiskCacheSize: 700_000_000,
+    // Only our own photos, and no "?..." on them: each new address would be converted and stored again.
+    localPatterns: ["/api/files/**", "/media/**", "/autoform/**", "/blaupunkt/**", "/brand/**", "/demo/**"].map((pathname) => ({ pathname, search: "" })),
     remotePatterns: [
-      { protocol: "https", hostname: "images.unsplash.com" },
       // Authentic RECOIL product photography, served from the manufacturer's
       // own media library and its official storefront CDN.
       { protocol: "https", hostname: "recoilaudio.com" },
       { protocol: "https", hostname: "cdn.shopify.com" },
     ],
-    deviceSizes: [360, 420, 640, 750, 828, 1080, 1200, 1600, 1920],
-    imageSizes: [64, 96, 128, 200, 256, 320, 420],
-    minimumCacheTTL: 60 * 60 * 24 * 30,
   },
   experimental: {
     optimizePackageImports: [],

@@ -389,7 +389,7 @@ export default function PpfPage() {
                 <li key={s.slug} id={s.slug} className="flex scroll-mt-24">
                   <PlaceCard
                     className="max-w-none"
-                    images={(SERVICE_GALLERY[s.slug] ?? [s.image]).map((key) => ({ src: photoUrl(key, 800), alt: photoAlt(key) }))}
+                    images={(SERVICE_GALLERY[s.slug] ?? [s.image]).map((key) => ({ src: photoUrl(key, 828), alt: photoAlt(key) }))}
                     tags={[SERVICE_CATEGORY[s.category]]}
                     title={s.name}
                     meta={[s.duration, ...(s.warranty !== "—" ? [s.warranty] : [])]}

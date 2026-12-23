@@ -88,7 +88,7 @@ function bodyHtml(d: ProductDetail): string {
 function imageUrl(img: ProductImage): { src: string; alt: string } | null {
   if (img.kind === "media") {
     const m = MEDIA[img.key];
-    return m ? { src: m.src, alt: img.alt } : null;
+    return m ? { src: `${SITE.url}${m.src}`, alt: img.alt } : null;
   }
   if (/^https?:\/\//i.test(img.src)) return { src: img.src, alt: img.alt };
   if (img.src.startsWith("/")) return { src: `${SITE.url}${img.src}`, alt: img.alt };

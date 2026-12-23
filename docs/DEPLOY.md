@@ -355,7 +355,7 @@ use shows no unexpected reports, switch it to enforcing.
 
 What it allows: the site itself; Razorpay Checkout (`checkout.razorpay.com` script, `api.razorpay.com`
 and `*.razorpay.com` for its frame, API calls, images and form posts); the map tile server from
-`NEXT_PUBLIC_MAP_TILES_URL` (default `tile.openstreetmap.org`); product photos from Unsplash, RECOIL
+`NEXT_PUBLIC_MAP_TILES_URL` (default `tile.openstreetmap.org`); product photos from RECOIL
 and Shopify's CDN; the Google Maps embed on `/locations`; Google's website translator (only loaded
 when a shopper picks a language other than English: `translate.google.com`,
 `translate.googleapis.com`, `translate-pa.googleapis.com`, `www.gstatic.com`). It also sets

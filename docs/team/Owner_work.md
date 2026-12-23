@@ -17,8 +17,8 @@ Updated 18 Oct 2026.
      (default 800 per shop).
    - Optional: `WEB_ASSISTANT_ENGINE=claude` makes Ask AI use Claude too (it falls back to the free
      engine if Claude fails).
-2. **Hero photos.** The site's stock photos load from Unsplash. For launch, replace the home page and
-   department hero images with our own photos (they then load from our own server).
+2. **Hero photos.** The home page and departments use stock photos (Unsplash, copies in `public/media`).
+   Replace them with our own photos when we have them.
 
 ## Decisions
 

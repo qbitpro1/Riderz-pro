@@ -152,12 +152,13 @@ export async function saveFile(vendorId: string | null, kind: FileKind, file: Fi
   return { id, mime, size: bytes.length };
 }
 
-export type StoredFile = { id: string; vendor_id: string | null; kind: FileKind; mime: string; data: Buffer; vendor_status: string | null };
+/** What decides who may read a file; its bytes are read by fileResponse, once that is settled. */
+export type StoredFile = { id: string; vendor_id: string | null; kind: FileKind; mime: string; vendor_status: string | null };
 
 export async function loadFile(id: string): Promise<StoredFile | null> {
   if (!/^fil_[A-Za-z0-9_-]{10,40}$/.test(id)) return null;
   return sqlOne<StoredFile>(
-    `SELECT f.id, f.vendor_id, f.kind, f.mime, f.data, v.status AS vendor_status
+    `SELECT f.id, f.vendor_id, f.kind, f.mime, v.status AS vendor_status
      FROM files f LEFT JOIN vendors v ON v.id = f.vendor_id WHERE f.id = $1`,
     [id],
   );
@@ -173,16 +174,24 @@ export async function assertOwnFiles(vendorId: string, ids: string[], kinds: Fil
   if (rows.length !== new Set(ids).size) throw new ApiError(400, "bad_file", "One of the files could not be found. Upload it again.");
 }
 
-export function fileResponse(f: StoredFile, cache: "public" | "private"): Response {
-  const body = new Uint8Array(f.data);
-  return new Response(body, {
+/**
+ * The file itself. An id's bytes never change, so a browser (and the image resizer) may keep a public
+ * photo for a month, and one that asks again with the ETag gets a short 304 without the photo being read.
+ */
+export async function fileResponse(req: Request, f: StoredFile, cache: "public" | "private"): Promise<Response> {
+  const etag = `"${f.id}"`;
+  const caching: Record<string, string> = cache === "public" ? { "Cache-Control": "public, max-age=2592000, immutable", ETag: etag } : { "Cache-Control": "private, no-store" };
+  if (cache === "public" && (req.headers.get("if-none-match") ?? "").includes(etag)) return new Response(null, { status: 304, headers: caching });
+  const data = (await sqlOne<{ data: Buffer }>("SELECT data FROM files WHERE id = $1", [f.id]))?.data;
+  if (!data) return new Response("Not found", { status: 404 });
+  return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": f.mime,
-      "Content-Length": String(body.length),
+      "Content-Length": String(data.length),
       "X-Content-Type-Options": "nosniff",
       // Documents open inline but can never run script.
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-      "Cache-Control": cache === "public" ? "public, max-age=86400, immutable" : "private, no-store",
+      ...caching,
     },
   });
 }

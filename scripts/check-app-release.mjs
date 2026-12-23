@@ -53,7 +53,7 @@ if (c) {
   const n = first?.total ?? 0;
   say(n >= 20 ? "ok" : n >= 1 ? "look" : "NO", "Products that can be ordered", `${n}${n < 20 ? ". An app with this few may be refused by Apple and won't keep buyers" : ""}`);
   const photos = first?.products ?? [];
-  const stock = photos.filter((p) => p.image?.url.includes("unsplash")).length;
+  const stock = photos.filter((p) => p.image?.url.includes("%2Fmedia%2F")).length;
   say(stock ? "look" : "ok", "Our own photos", stock ? `${stock} of the first ${photos.length} still use stock photos` : "");
 }
 for (const [path, what] of [["/legal/privacy", "Privacy policy"], ["/legal/delete-account", "Account deletion page (Google asks for it)"], ["/contact", "Support page"]]) {

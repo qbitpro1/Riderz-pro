@@ -7,7 +7,6 @@ type Props = {
   sizes: string;
   className?: string;
   priority?: boolean;
-  quality?: number;
   /** Overrides the catalogue alt text when the surrounding copy needs specifics. Pass `""` for a decorative photo. */
   alt?: string;
   position?: string;
@@ -21,7 +20,6 @@ export function Photo({
   sizes,
   className = "",
   priority = false,
-  quality = 68,
   alt,
   position = "center",
 }: Props) {
@@ -32,7 +30,6 @@ export function Photo({
       alt={alt ?? asset.alt}
       fill
       sizes={sizes}
-      quality={quality}
       priority={priority}
       loading={priority ? undefined : "lazy"}
       className={`object-cover ${className}`}

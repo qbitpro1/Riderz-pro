@@ -1,18 +1,20 @@
 /**
- * Curated automotive photography library.
+ * Curated automotive photography library: the stock photos of the home page, departments and services.
  *
- * Every asset is served from the Unsplash CDN and re-encoded by the Next.js
- * image pipeline into AVIF/WebP at the exact width each breakpoint needs, so
- * the mobile experience never downloads a desktop-sized frame.
+ * Our own copies, in public/media/<key>.webp (at most 1600 px, WebP), so no page depends on another
+ * site. next/image makes the smaller sizes. Browsers keep them for a month: to change a photo, add it
+ * under a new key instead of overwriting the file.
+ *
+ * Source and licence: every photo is from Unsplash and used under the Unsplash License
+ * (https://unsplash.com/license: free for commercial use, no permission or credit needed; not to be
+ * sold on unaltered). The id beside each one is its Unsplash file, https://images.unsplash.com/<id>.
  */
 
 export type Photo = { src: string; alt: string };
 
-const CDN = "https://images.unsplash.com/";
+const photo = (id: string, alt: string) => ({ id, alt });
 
-const photo = (id: string, alt: string): Photo => ({ src: `${CDN}${id}`, alt });
-
-export const MEDIA = {
+const PHOTOS = {
   // --- Cinematic / night -----------------------------------------------
   heroWorkshopNight: photo(
     "photo-1626668893632-6f3a4466d22f",
@@ -201,16 +203,20 @@ export const MEDIA = {
     "photo-1511919884226-fd3cad34687c",
     "Yellow sports car parked in a city park",
   ),
-} satisfies Record<string, Photo>;
+} satisfies Record<string, { id: string; alt: string }>;
 
-export type MediaKey = keyof typeof MEDIA;
+export type MediaKey = keyof typeof PHOTOS;
 
-/**
- * Builds a CDN URL with explicit crop + quality so the optimiser never has to
- * pull a 4000px original just to emit a 400px card image.
- */
-export function photoUrl(key: MediaKey, width = 1600, quality = 68): string {
-  return `${MEDIA[key].src}?auto=format&fit=crop&w=${width}&q=${quality}`;
+export const MEDIA = Object.fromEntries(
+  Object.entries(PHOTOS).map(([key, { alt }]) => [key, { src: `/media/${key}.webp`, alt }]),
+) as Record<MediaKey, Photo>;
+
+/** Where a photo that a page or app from before the move still asks for on Unsplash is now (old-image.ts). */
+export const MEDIA_BY_OLD_ID = new Map(Object.entries(PHOTOS).map(([key, { id }]) => [id, `/media/${key}.webp`]));
+
+/** For a plain <img>: the photo at one of the widths in next.config.ts. */
+export function photoUrl(key: MediaKey, width: 420 | 640 | 828 | 1200): string {
+  return `/_next/image?url=${encodeURIComponent(MEDIA[key].src)}&w=${width}&q=75`;
 }
 
 export function photoAlt(key: MediaKey): string {
