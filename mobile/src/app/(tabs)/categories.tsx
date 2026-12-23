@@ -31,7 +31,7 @@ export default function Categories() {
         <Problem error={error} onRetry={refetch} />
       ) : (
         <View style={[styles.sides, { borderTopColor: c.line }]}>
-          <ScrollView style={[styles.rail, { borderRightColor: c.line }]} showsVerticalScrollIndicator={false} contentContainerStyle={styles.railBody}>
+          <ScrollView accessibilityRole="tablist" style={[styles.rail, { borderRightColor: c.line }]} showsVerticalScrollIndicator={false} contentContainerStyle={styles.railBody}>
             {data
               ? data.map((k) => <RailItem key={k.slug} category={k} on={k.slug === current?.slug} onPress={() => setChosen({ slug: k.slug, from: open })} />)
               : Array.from({ length: 6 }, (_, i) => (
@@ -56,7 +56,8 @@ function RailItem({ category: k, on, onPress }: { category: Category; on: boolea
       <View style={[styles.photo, { borderColor: on ? c.accent : c.line }]}>
         <Photo image={k.image} width={52} contentFit="cover" style={styles.fill} />
       </View>
-      <Text variant="tiny" center color={on ? "text" : "muted"} numberOfLines={2}>
+      {/* The rail is as narrow as it can be: larger letters would break "Accessories" in two. */}
+      <Text variant="tiny" center color={on ? "text" : "muted"} numberOfLines={3} maxFontSizeMultiplier={1.25}>
         {k.name}
       </Text>
     </Pressable>

@@ -8,7 +8,7 @@ import { ProductGrid } from "@/features/shop/ProductGrid";
 import { ProductRow } from "@/features/shop/ProductRow";
 import { count } from "@/lib/report";
 import { useShopper } from "@/stores/shopper";
-import { font, radius, space, TOUCH, useColors } from "@/theme";
+import { font, radius, space, TOUCH, TOUCH_MIN, useColors } from "@/theme";
 import { Chip, EmptyState, IconButton, Pressable, Text } from "@/ui";
 import { Clock, Search as SearchIcon, X } from "@/ui/icons";
 
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   group: { gap: space.md },
   head: { flexDirection: "row", alignItems: "center" },
   grow: { flex: 1 },
-  past: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: space.md },
+  past: { minHeight: TOUCH_MIN, flexDirection: "row", alignItems: "center", gap: space.md },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   wide: { marginHorizontal: -space.lg },
   instead: { paddingHorizontal: space.lg },

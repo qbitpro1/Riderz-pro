@@ -11,6 +11,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
+import { useReducedMotion } from "react-native-reanimated";
 import { AppState, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { persistOptions } from "@/api/persist";
@@ -30,6 +31,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const c = useColors();
+  const still = useReducedMotion();
   const [loaded, fontError] = useFonts({ Archivo_700Bold, Archivo_800ExtraBold, Inter_400Regular, Inter_600SemiBold });
   // A font that fails to load must not keep the shopper on the splash screen.
   const ready = loaded || fontError !== null;
@@ -66,6 +68,8 @@ export default function RootLayout() {
           <UpdateGate>
           <Stack
             screenOptions={{
+              // Pages fade instead of sliding when the phone asks for less movement.
+              animation: still ? "fade" : "default",
               headerShadowVisible: false,
               headerStyle: { backgroundColor: c.bg },
               headerTintColor: c.text,

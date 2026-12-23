@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { StyleSheet } from "react-native";
 import { useShopper } from "@/stores/shopper";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, TOUCH_MIN, useColors } from "@/theme";
 import { Pressable, Text } from "@/ui";
 import { Car, ChevronDown } from "@/ui/icons";
 
@@ -13,7 +13,6 @@ export function CarPill() {
   return (
     <Pressable
       onPress={() => router.push("/car")}
-      hitSlop={6}
       accessibilityLabel={car ? `My car: ${car.label}. Change` : "Choose your car"}
       style={[styles.pill, { backgroundColor: car ? c.goodBg : c.surface, borderColor: car ? c.goodBg : c.line }]}
     >
@@ -27,6 +26,6 @@ export function CarPill() {
 }
 
 const styles = StyleSheet.create({
-  pill: { minHeight: 42, flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.xs + 2, paddingHorizontal: space.md, borderRadius: radius.round, borderWidth: 1 },
+  pill: { minHeight: TOUCH_MIN, flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.xs + 2, paddingHorizontal: space.md, borderRadius: radius.round, borderWidth: 1 },
   name: { flexShrink: 1 },
 });

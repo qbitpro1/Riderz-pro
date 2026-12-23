@@ -1,7 +1,7 @@
 import type { ProductCard as Product } from "@contract";
 import { FlashList } from "@shopify/flash-list";
 import { StyleSheet, View } from "react-native";
-import { space } from "@/theme";
+import { space, TOUCH_MIN } from "@/theme";
 import { Pressable, Skeleton, Text } from "@/ui";
 import { useCardActions } from "./actions";
 import { ShopCard } from "./ShopCard";
@@ -59,7 +59,7 @@ export function CardSkeleton() {
       <Skeleton width="45%" height={12} />
       <Skeleton width="90%" height={14} />
       <Skeleton width="60%" height={18} />
-      <Skeleton height={40} round={10} />
+      <Skeleton height={TOUCH_MIN} round={10} />
     </View>
   );
 }

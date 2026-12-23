@@ -7,13 +7,15 @@ import { useVehicles } from "@/api/queries";
 import { Problem } from "@/features/shop/Problem";
 import { haptic } from "@/lib/haptics";
 import { useShopper } from "@/stores/shopper";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, useBigText, useColors } from "@/theme";
 import { Button, Input, Pressable, Skeleton, Text, useToast , IconButton } from "@/ui";
 import { ArrowLeft, Check, ChevronRight, X } from "@/ui/icons";
 
 /** "What do you drive?": make, model, year. Typing jumps straight to a model. Closing it changes nothing. */
 export default function CarPicker() {
   const c = useColors();
+  // Two in a row instead of three, so "Volkswagen" stays one word.
+  const tile = [styles.tile, useBigText() && styles.wide];
   const router = useRouter();
   const toast = useToast();
   const { bottom } = useSafeAreaInsets();
@@ -66,8 +68,8 @@ export default function CarPicker() {
           <>
             <View style={styles.tiles}>
               {makes.map(([slug, name]) => (
-                <View key={slug} style={styles.tile}>
-                  <Pressable onPress={() => setMake(slug)} accessibilityLabel={name} style={[styles.make, { backgroundColor: c.surface, borderColor: car?.brandSlug === slug ? c.good : c.line }]}>
+                <View key={slug} style={tile}>
+                  <Pressable onPress={() => setMake(slug)} accessibilityLabel={name} accessibilityState={{ selected: car?.brandSlug === slug }} style={[styles.make, { backgroundColor: c.surface, borderColor: car?.brandSlug === slug ? c.good : c.line }]}>
                     <Text variant="smallStrong" center numberOfLines={2}>
                       {name}
                     </Text>
@@ -90,7 +92,7 @@ export default function CarPicker() {
         ) : step === "model" ? (
           models.length ? (
             models.map((v) => (
-              <Pressable key={`${v.makeSlug}/${v.slug}`} onPress={() => setModel(v)} accessibilityLabel={`${v.make} ${v.name}`} style={[styles.model, { borderBottomColor: c.line }]}>
+              <Pressable key={`${v.makeSlug}/${v.slug}`} onPress={() => setModel(v)} accessibilityLabel={`${v.make} ${v.name}`} accessibilityState={{ selected: car?.modelSlug === v.slug }} style={[styles.model, { borderBottomColor: c.line }]}>
                 <Text variant="strong" style={styles.grow}>
                   {words.length ? `${v.make} ${v.name}` : v.name}
                 </Text>
@@ -103,7 +105,7 @@ export default function CarPicker() {
         ) : (
           <View style={styles.tiles}>
             {model!.years.map((y) => (
-              <View key={y} style={styles.tile}>
+              <View key={y} style={tile}>
                 <Pressable onPress={() => choose(model!, y)} accessibilityLabel={String(y)} style={[styles.year, { backgroundColor: c.surface, borderColor: c.line }]}>
                   <Text variant="strong">{y}</Text>
                 </Pressable>
@@ -123,7 +125,8 @@ const styles = StyleSheet.create({
   body: { padding: space.lg, gap: space.lg },
   tiles: { flexDirection: "row", flexWrap: "wrap", margin: -space.xs },
   tile: { width: "33.333%", padding: space.xs },
-  make: { height: 64, borderRadius: radius.md, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: space.xs },
-  year: { height: 52, borderRadius: radius.md, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  wide: { width: "50%" },
+  make: { minHeight: 64, paddingVertical: space.xs, borderRadius: radius.md, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: space.xs },
+  year: { minHeight: 52, borderRadius: radius.md, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   model: { minHeight: 52, flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: -space.lg },
 });

@@ -10,7 +10,7 @@ export function EmptyState({ icon: Icon, title, body, action, onAction }: { icon
   return (
     <View style={styles.box}>
       <Icon size={36} color={c.dim} />
-      <Text variant="heading" center>
+      <Text variant="heading" center accessibilityRole="header" accessibilityLiveRegion="polite">
         {title}
       </Text>
       {body && (

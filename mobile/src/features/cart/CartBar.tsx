@@ -40,11 +40,11 @@ export function CartBar({ bottom = 0 }: { bottom?: number }) {
           <ShoppingBag size={20} color={c.onAccent} />
         </Animated.View>
         <View style={styles.words}>
-          <Text variant="strong" style={{ color: c.onAccent }} numberOfLines={1}>
+          <Text variant="strong" style={{ color: c.onAccent }} numberOfLines={2}>
             {count} {count === 1 ? "item" : "items"} · {rupees(items)}
           </Text>
           {hint !== "" && (
-            <Text variant="tiny" style={{ color: c.onAccent }} numberOfLines={1}>
+            <Text variant="tiny" style={{ color: c.onAccent }} numberOfLines={2}>
               {hint}
             </Text>
           )}
@@ -60,6 +60,6 @@ export function CartBar({ bottom = 0 }: { bottom?: number }) {
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: space.md, paddingTop: space.sm },
-  bar: { minHeight: 56, borderRadius: radius.lg, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", gap: space.md },
+  bar: { minHeight: 56, paddingVertical: space.sm, borderRadius: radius.lg, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", gap: space.md },
   words: { flex: 1 },
 });

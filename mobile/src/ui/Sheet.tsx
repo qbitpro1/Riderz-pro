@@ -1,12 +1,10 @@
-import { BottomSheetBackdrop, BottomSheetFooter, BottomSheetModal, BottomSheetScrollView, BottomSheetView, type BottomSheetBackdropProps, type BottomSheetFooterProps } from "@gorhom/bottom-sheet";
-import { useCallback, type ReactNode, type Ref } from "react";
+import { BottomSheetBackdrop, BottomSheetFooter, BottomSheetHandle, BottomSheetModal, BottomSheetScrollView, BottomSheetView, type BottomSheetBackdropProps, type BottomSheetBackgroundProps, type BottomSheetFooterProps, type BottomSheetHandleProps } from "@gorhom/bottom-sheet";
+import { useCallback, useState, type ReactNode, type Ref } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { radius, space, useColors } from "@/theme";
 import { Text } from "./Text";
-
-const FOOTER = 48 + space.md * 2 + space.lg;
 
 export type SheetRef = BottomSheetModal;
 
@@ -16,19 +14,27 @@ export function Sheet({ ref, title, children, long = false, footer }: { ref: Ref
   const still = useReducedMotion();
   const { bottom } = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  // Measured, because its buttons grow with the phone's text size.
+  const [footHeight, setFootHeight] = useState(0);
   const Body = long ? BottomSheetScrollView : BottomSheetView;
-  const inside = [styles.body, { paddingBottom: bottom + (footer ? FOOTER : space.xl) }];
+  const inside = [styles.body, { paddingBottom: footer ? footHeight + space.lg : bottom + space.xl }];
   const foot = useCallback(
     (props: BottomSheetFooterProps) => (
       <BottomSheetFooter {...props}>
-        <View style={[styles.foot, { paddingBottom: bottom + space.md, backgroundColor: c.surface, borderTopColor: c.line }]}>{footer}</View>
+        <View onLayout={(e) => setFootHeight(Math.ceil(e.nativeEvent.layout.height))} style={[styles.foot, { paddingBottom: bottom + space.md, backgroundColor: c.surface, borderTopColor: c.line }]}>{footer}</View>
       </BottomSheetFooter>
     ),
     [footer, bottom, c.surface, c.line],
   );
   const backdrop = useCallback(
-    (props: BottomSheetBackdropProps) => <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={1} style={[props.style, { backgroundColor: c.scrim }]} />,
+    (props: BottomSheetBackdropProps) => <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={1} accessibilityLabel="Close" accessibilityHint="" style={[props.style, { backgroundColor: c.scrim }]} />,
     [c.scrim],
+  );
+  // The library's own two are announced as "adjustable", which they are not.
+  const background = useCallback(({ style, pointerEvents }: BottomSheetBackgroundProps) => <View pointerEvents={pointerEvents} style={[style, { backgroundColor: c.surface, borderRadius: radius.lg + 4 }]} />, [c.surface]);
+  const handle = useCallback(
+    (props: BottomSheetHandleProps) => <BottomSheetHandle {...props} indicatorStyle={{ backgroundColor: c.dim, width: 36 }} accessible={false} accessibilityRole={null} accessibilityLabel={null} accessibilityHint={null} />,
+    [c.dim],
   );
   return (
     <BottomSheetModal
@@ -38,8 +44,12 @@ export function Sheet({ ref, title, children, long = false, footer }: { ref: Ref
       animateOnMount={!still}
       backdropComponent={backdrop}
       footerComponent={footer ? foot : undefined}
-      backgroundStyle={{ backgroundColor: c.surface, borderRadius: radius.lg + 4 }}
-      handleIndicatorStyle={{ backgroundColor: c.dim, width: 36 }}
+      backgroundComponent={background}
+      handleComponent={handle}
+      // By default the whole sheet is one element, and VoiceOver can't reach anything inside it.
+      accessible={false}
+      accessibilityRole={null}
+      accessibilityLabel={null}
     >
       <Body {...(long ? { contentContainerStyle: inside } : { style: inside })}>
         <Text variant="title" accessibilityRole="header">

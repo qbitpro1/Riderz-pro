@@ -2,7 +2,7 @@ import type { ProductCard as Product } from "@contract";
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { AddButton, Photo, Pressable, Price, Text } from "@/ui";
-import { radius, space, useColors } from "@/theme";
+import { radius, space, TOUCH_MIN, useColors } from "@/theme";
 
 type Props = {
   product: Product;
@@ -25,7 +25,7 @@ export const ProductCard = memo(function ProductCard({ product: p, qty, width, o
   const c = useColors();
   return (
     <View style={styles.card}>
-      <Pressable onPress={() => onOpen(p)} onPressIn={() => onTouch?.(p)} accessibilityLabel={`${p.title}, ${p.brand}`} accessibilityHint="Opens the product">
+      <Pressable onPress={() => onOpen(p)} onPressIn={() => onTouch?.(p)} accessibilityLabel={[p.title, p.seller ? `sold by ${p.seller.name}` : p.brand, p.fits ? fitsText : null].filter(Boolean).join(", ")} accessibilityHint="Opens the product">
         <View style={[styles.photo, { borderColor: c.line }]}>
           {p.image !== null && <Photo image={p.image} width={width} recyclingKey={p.lineId} style={styles.image} />}
           {p.fits && (
@@ -37,7 +37,8 @@ export const ProductCard = memo(function ProductCard({ product: p, qty, width, o
           )}
         </View>
       </Pressable>
-      <View style={styles.text}>
+      {/* Said already by the photo above. */}
+      <View style={styles.text} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Text variant="tiny" color="dim" numberOfLines={1}>
           {p.seller ? p.seller.name : p.brand}
         </Text>
@@ -54,7 +55,7 @@ export const ProductCard = memo(function ProductCard({ product: p, qty, width, o
         </View>
       ) : p.hasOptions ? (
         <Pressable onPress={() => onOpen(p)} accessibilityLabel={`Choose options for ${p.title}`} style={[styles.options, { borderColor: c.line, backgroundColor: c.surface }]}>
-          <Text variant="smallStrong">Choose options</Text>
+          <Text variant="smallStrong" center>Choose options</Text>
         </Pressable>
       ) : (
         <AddButton full name={p.title} qty={qty} onChange={(n) => onQty(p, n)} />
@@ -74,5 +75,5 @@ const styles = StyleSheet.create({
   title: { minHeight: 36 },
   price: { minHeight: 22 },
   note: { minHeight: 22, justifyContent: "center" },
-  options: { height: 40, borderRadius: radius.md, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  options: { minHeight: TOUCH_MIN, borderRadius: radius.md, borderWidth: 1, alignItems: "center", justifyContent: "center" },
 });

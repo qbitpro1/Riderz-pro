@@ -14,7 +14,7 @@ function ratio(a: string, b: string): number {
 }
 
 const pairs: [keyof Colors, keyof Colors][] = [
-  ...(["text", "muted", "dim", "accent", "gold", "danger"] as const).flatMap((t) => [[t, "bg"], [t, "surface"]] as [keyof Colors, keyof Colors][]),
+  ...(["text", "muted", "dim", "accent", "gold", "danger", "good"] as const).flatMap((t) => [[t, "bg"], [t, "surface"]] as [keyof Colors, keyof Colors][]),
   ["onPrimary", "primary"],
   ["onAccent", "accent"],
   ["good", "goodBg"],
@@ -23,5 +23,9 @@ const pairs: [keyof Colors, keyof Colors][] = [
 describe.each([["dark", dark], ["light", light]] as const)("%s colours can be read", (_name, c) => {
   it.each(pairs)("%s on %s", (fg, bg) => {
     expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(4.5);
+  });
+  // Icons and the edges that show what is picked or can be pressed: 3 is enough for a shape.
+  it.each([["accent", "bg"], ["dim", "surface"], ["good", "surface"], ["danger", "surface"], ["goodBg", "good"]] as [keyof Colors, keyof Colors][])("%s as a shape on %s", (fg, bg) => {
+    expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(3);
   });
 });

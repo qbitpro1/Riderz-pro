@@ -20,6 +20,17 @@ export default function Photos() {
   const [zoomed, setZoomed] = useState(false);
   return (
     <View style={styles.page}>
+      <View style={[styles.top, { top: top + space.sm }]} pointerEvents="box-none">
+        <Pressable onPress={() => router.back()} accessibilityLabel="Close photos" style={styles.close}>
+          <X size={22} color="#FFFFFF" />
+        </Pressable>
+        {images.length > 1 && (
+          <Text variant="smallStrong" style={styles.count} accessibilityLabel={`Photo ${index + 1} of ${images.length}`} accessibilityLiveRegion="polite">
+            {index + 1} / {images.length}
+          </Text>
+        )}
+        <View style={styles.balance} />
+      </View>
       <FlatList
         horizontal
         pagingEnabled
@@ -33,24 +44,13 @@ export default function Photos() {
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
         renderItem={({ item, index: i }) => <ZoomPhoto image={item} zoomed={zoomed && i === index} onZoom={setZoomed} />}
       />
-      <View style={[styles.top, { top: top + space.sm }]} pointerEvents="box-none">
-        <Pressable onPress={() => router.back()} accessibilityLabel="Close photos" style={styles.close}>
-          <X size={22} color="#FFFFFF" />
-        </Pressable>
-        {images.length > 1 && (
-          <Text variant="smallStrong" style={styles.count}>
-            {index + 1} / {images.length}
-          </Text>
-        )}
-        <View style={styles.balance} />
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#000000" },
-  top: { position: "absolute", left: space.md, right: space.md, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  top: { position: "absolute", zIndex: 1, left: space.md, right: space.md, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(30,33,38,0.7)" },
   balance: { width: 44 },
   count: { color: "#FFFFFF" },
