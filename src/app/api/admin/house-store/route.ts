@@ -9,6 +9,6 @@ export const PUT = route(async (req: Request) => {
   guardMutation(req);
   const me = await requireAdmin("sellers");
   if (me.role !== "owner") throw new ApiError(403, "not_allowed", "Only the owner can set up the Riderzpro store.");
-  await rateLimit(`house-login:${me.id}`, 10, 60 * 60);
+  await rateLimit(`house-login:${me.id}`, 40, 60 * 60);
   return ok({ store: await saveHouseLogin(await readJson(req, houseLoginSchema, 4 * 1024), me, clientIp(req)) });
 });

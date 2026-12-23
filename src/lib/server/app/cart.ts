@@ -130,8 +130,8 @@ export async function replaceCart(customerId: string, lines: Wanted[]): Promise<
 
 export const couponRequestSchema = z.object({ code: codeSchema, lines: placeOrderSchema.shape.lines, mobile: mobileSchema.optional() });
 
-export async function checkCoupon(input: z.output<typeof couponRequestSchema>, held?: Held | null): Promise<CouponAnswer> {
+export async function checkCoupon(input: z.output<typeof couponRequestSchema>, customerId: string | null, held?: Held | null): Promise<CouponAnswer> {
   const cart = await priceCart(input.lines, held?.qty);
-  const q = await quoteCoupon(input.code, { houseItems: cart.houseItems, subtotal: cart.subtotal, shipping: cart.shipping }, input.mobile ?? null, held?.orderId ?? null);
+  const q = await quoteCoupon(input.code, { houseItems: cart.houseItems, subtotal: cart.subtotal, shipping: cart.shipping }, { phone: input.mobile ?? null, customerId }, held?.orderId ?? null);
   return { code: q.code, title: q.title, discount: q.discount, freeDelivery: q.freeShipping, delivery: q.shipping, total: q.total };
 }

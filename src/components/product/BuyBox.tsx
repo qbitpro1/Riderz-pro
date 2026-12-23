@@ -9,6 +9,7 @@ import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 import { rupees } from "@/lib/format";
 import { DISPATCH_PROMISE, FREE_SHIPPING_OVER } from "@/lib/store/shipping";
+import { installMode } from "@/lib/store/install";
 import { cartLineId, productHref, type ProductDetail } from "@/lib/store/types";
 
 /** Stock is only called out when the source's own number is this low. */
@@ -52,6 +53,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
   const savingPct = saving > 0 && unitMrp ? Math.round((saving / unitMrp) * 100) : 0;
 
   const installPrice = detail.installation && typeof detail.installation.price === "number" ? detail.installation.price : null;
+  const mode = installMode(detail);
   // A held-back product (not indexable) has no sale price to show: it is enquiry-only, like price on request.
   const forSale = detail.price !== null && detail.indexable && detail.availability !== "coming-soon";
   const soldOut = detail.availability === "out-of-stock";
@@ -200,19 +202,24 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
         </p>
       )}
       {installPrice !== null && installPrice > 0 && detail.installation && (
-        <label className="mt-5 flex min-h-11 cursor-pointer items-start gap-3 border border-tint/10 p-3">
-          <input
-            type="checkbox"
-            checked={withInstall}
-            onChange={(e) => setWithInstall(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
-          />
-          <span className="text-sm">
-            <span className="font-semibold">Add installation</span>
-            <span className="ml-1.5 text-ash tnum">+ {rupees(installPrice)}</span>
-            {detail.installation.time && <span className="block text-xs text-dim">Takes about {detail.installation.time}</span>}
-          </span>
-        </label>
+        <fieldset className="mt-5">
+          <legend className="label">Installation</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {[
+              { on: false, name: "Self installation", price: "No extra cost", more: "You fit it yourself" },
+              { on: true, name: "With installation", price: `+ ${rupees(installPrice)}`, more: detail.installation.time ? `Takes about ${detail.installation.time}` : "We fit it for you" },
+            ].map((o) => (
+              <label key={o.name} className={`flex min-h-11 cursor-pointer items-start gap-3 border p-3 ${withInstall === o.on ? "border-accent bg-accent/10" : "border-tint/15"}`}>
+                <input type="radio" name="installation" checked={withInstall === o.on} onChange={() => setWithInstall(o.on)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent" />
+                <span className="text-sm">
+                  <span className="font-semibold">{o.name}</span>
+                  <span className="block text-ash tnum">{o.price}</span>
+                  <span className="block text-xs text-dim">{o.more}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
 
       {/* Quantity + actions */}
@@ -279,7 +286,9 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
         <TrustItem icon="check" text={`Free shipping on orders over ${rupees(FREE_SHIPPING_OVER)}`} />
         {detail.delivery && <TrustItem icon="arrow" label="Delivery" text={detail.delivery} />}
         {detail.warranty && detail.warranty !== "—" && <TrustItem icon="shield" label="Warranty" text={detail.warranty} />}
-        {detail.installation && <TrustItem icon="wrench" text="Installation available" />}
+        {mode === "offered" && installPrice === null && <TrustItem icon="wrench" text="Installation available. Ask us for the price" />}
+        {mode === "self" && <TrustItem icon="wrench" text="Self installation: you fit it yourself" />}
+        {mode === "none" && <TrustItem icon="check" text="No installation required" />}
       </ul>
 
       {/* Phone-only sticky bar */}

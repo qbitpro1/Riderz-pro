@@ -129,6 +129,8 @@ export type ProductDetail = ProductCard & {
   /** The seller's own return rule. null for Riderzpro's products: the returns policy applies. */
   returns: string | null;
   installation: { price: number | null } | null;
+  /** offered: the shopper picks self installation or the price above. self: they fit it. none: nothing to fit. Missing: not said. */
+  installChoice?: "offered" | "self" | "none";
   reviews: Review[];
   similar: ProductCard[];
   /** The page to share. */

@@ -24,6 +24,11 @@ const LABEL: Record<HouseState, { text: string; cls: string }> = {
   no_price: { text: "No price", cls: "text-dim" },
   hidden: { text: "Hidden", cls: "text-dim" },
 };
+const INSTALL: Record<HouseProduct["install"]["mode"], (price: number | null) => string> = {
+  offered: (n) => (n === null ? "Installation: price not set" : n === 0 ? "Installation included" : `Installation ${rupees(n)}`),
+  self: () => "Self installation",
+  none: () => "No installation required",
+};
 const LOW = 3;
 const PAGE = 50;
 const isLow = (p: HouseProduct) => p.state === "selling" && p.stock !== null && p.stock <= LOW;
@@ -88,7 +93,7 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[₹,\s]/
 const str = (n: number | null) => (n === null ? "" : String(n));
 
 function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => void }) {
-  const [edit, setEdit] = useState<{ price: string; mrp: string; stock: string } | null>(null);
+  const [edit, setEdit] = useState<{ price: string; mrp: string; stock: string; mode: HouseProduct["install"]["mode"]; fitting: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,12 +111,14 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
     }
   };
   const save = () => {
-    const body = { price: num(edit!.price), mrp: num(edit!.mrp), stock: num(edit!.stock), stockWas: p.stock };
-    if ([body.price, body.mrp, body.stock].some((n) => n !== null && (!Number.isInteger(n) || n < 0))) return setError("Use whole numbers.");
+    const fitting = edit!.mode === "offered" ? num(edit!.fitting) : null;
+    const install = edit!.mode !== p.install.mode || fitting !== p.install.price ? { install: { mode: edit!.mode, price: fitting } } : {};
+    const body = { price: num(edit!.price), mrp: num(edit!.mrp), stock: num(edit!.stock), stockWas: p.stock, ...install };
+    if ([body.price, body.mrp, body.stock, fitting].some((n) => n !== null && (!Number.isInteger(n) || n < 0))) return setError("Use whole numbers.");
     void send(body);
   };
   const photo = p.photo?.kind === "media" ? MEDIA[p.photo.key]?.src : p.photo?.src;
-  const box = (k: "price" | "mrp" | "stock", label: string, empty: string) => (
+  const box = (k: "price" | "mrp" | "stock" | "fitting", label: string, empty: string) => (
     <label className="text-xs text-ash">
       {label}
       <input className="field mt-1 h-10 w-28 text-right tnum" inputMode="numeric" value={edit![k]} placeholder={empty} onChange={(e) => setEdit({ ...edit!, [k]: e.target.value })} />
@@ -129,6 +136,7 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
           <p className="text-xs text-dim">{[p.brand, p.code, p.groupName].filter(Boolean).join(" · ")}</p>
           <p className={`text-xs font-bold ${LABEL[p.state].cls}`}>
             {LABEL[p.state].text}
+            <span className="ml-2 font-normal text-dim">{INSTALL[p.install.mode](p.install.price)}</span>
             {isLow(p) && <span className="ml-2 text-gold">Only {p.stock} left</span>}
           </p>
         </div>
@@ -137,6 +145,15 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
             {box("price", "Price", "On request")}
             {box("mrp", "MRP", "None")}
             {box("stock", "Stock", "Not counted")}
+            <label className="text-xs text-ash">
+              Installation
+              <select className="field mt-1 h-10 text-sm" value={edit.mode} onChange={(e) => setEdit({ ...edit, mode: e.target.value as typeof edit.mode })}>
+                <option value="offered">On, for a price</option>
+                <option value="self">Self installation</option>
+                <option value="none">Not required</option>
+              </select>
+            </label>
+            {edit.mode === "offered" && box("fitting", "Installation ₹", "Set a price")}
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
             <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => { setEdit(null); setError(null); }}>Cancel</button>
           </form>
@@ -149,7 +166,7 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
             <p className="w-20 text-right text-xs tnum">{p.stock === null ? <span className="text-dim">Not counted</span> : `${p.stock} in stock`}</p>
             <div className="flex gap-2">
               {p.state === "soon" && p.price !== null && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void send({ sale: "on" })}>Sell now</button>}
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEdit({ price: str(p.price), mrp: str(p.mrp), stock: str(p.stock) })} aria-label={`Change price and stock of ${p.title}`}>Price and stock</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEdit({ price: str(p.price), mrp: str(p.mrp), stock: str(p.stock), mode: p.install.mode, fitting: str(p.install.price) })} aria-label={`Change price, stock and installation of ${p.title}`}>Quick edit</button>
             </div>
           </>
         )}

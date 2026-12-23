@@ -160,6 +160,10 @@ export async function saveListing(
   const found = await findBySku(input.sku);
   if (found) {
     const { item, detail } = records(found.slug, input, photoIds ?? []);
+    // Not in the listing sheet, so what the seller set stays.
+    detail.installation = found.detail.installation;
+    detail.installMode = found.detail.installMode;
+    item.installation = detail.installation !== null;
     // No new photos: the product keeps the ones it has.
     if (!photoIds || photoIds.length === 0) {
       detail.images = found.detail.images;

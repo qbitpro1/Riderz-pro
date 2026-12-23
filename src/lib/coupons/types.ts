@@ -101,4 +101,4 @@ export const couponInputSchema = z
   });
 export type CouponInput = z.output<typeof couponInputSchema>;
 
-export const couponActionSchema = z.object({ action: z.enum(["pause", "resume", "end", "public", "private"]) });
+export const couponActionSchema = z.object({ action: z.enum(["pause", "resume", "remove", "public", "private"]) });

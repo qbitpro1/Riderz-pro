@@ -20,13 +20,16 @@ export type SavedLine = {
   install: boolean;
 };
 
+/** `install` is left out where nobody was asked, such as on a card: the line keeps the choice it has. */
+type NewLine = Omit<SavedLine, "qty" | "install"> & { install?: boolean };
+
 type CartState = {
   /** In the order they were added. */
   lines: SavedLine[];
   /** Changed here and not yet saved to the account. */
   unsaved: boolean;
   /** Adds the line, changes how many, or takes it out at 0. False when the cart is full. */
-  setQty: (line: Omit<SavedLine, "qty">, qty: number) => boolean;
+  setQty: (line: NewLine, qty: number) => boolean;
   remove: (id: string) => void;
   /** Puts a removed line back where it was. */
   restore: (line: SavedLine, index: number) => void;
@@ -48,10 +51,10 @@ export const useCart = create<CartState>()(
         if (at === -1) {
           if (n === 0) return true;
           if (lines.length >= MAX_LINES) return false;
-          set({ unsaved: true, lines: [...lines, { ...line, qty: n }] });
+          set({ unsaved: true, lines: [...lines, { ...line, install: line.install ?? false, qty: n }] });
           count("add");
         } else {
-          set({ unsaved: true, lines: n === 0 ? lines.filter((l) => l.id !== line.id) : lines.map((l) => (l.id === line.id ? { ...l, ...line, qty: n } : l)) });
+          set({ unsaved: true, lines: n === 0 ? lines.filter((l) => l.id !== line.id) : lines.map((l) => (l.id === line.id ? { ...l, ...line, install: line.install ?? l.install, qty: n } : l)) });
         }
         return true;
       },
@@ -75,7 +78,7 @@ export const countOf = (lines: SavedLine[]): number => lines.reduce((n, l) => n 
 export const roughTotal = (lines: SavedLine[]): number => lines.reduce((n, l) => n + l.price * l.qty, 0);
 export const toRequest = (lines: SavedLine[]): CartRequestLine[] => lines.map((l) => ({ id: l.id, qty: l.qty, ...(l.install ? { install: true } : {}) }));
 
-export const lineFromCard = (p: ProductCard): Omit<SavedLine, "qty"> => ({ id: p.lineId, slug: p.slug, seller: p.seller, title: p.title, variant: null, image: p.image, price: p.price ?? 0, install: false });
+export const lineFromCard = (p: ProductCard): NewLine => ({ id: p.lineId, slug: p.slug, seller: p.seller, title: p.title, variant: null, image: p.image, price: p.price ?? 0 });
 
 /** The website's own name for a product with its choices (cartLineId in src/lib/store/types.ts there). */
 export function lineId(base: string, choices: Record<string, string>): string {

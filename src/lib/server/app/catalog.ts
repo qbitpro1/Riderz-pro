@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/server/http";
 import { liveVendorItems, liveVendorProduct } from "@/lib/server/marketplace";
 import { productReviews } from "@/lib/server/reviews";
 import { DISPATCH_PROMISE } from "@/lib/store/shipping";
+import { installMode } from "@/lib/store/install";
 import { productHref, type ProductDetail as HouseDetail } from "@/lib/store/types";
 import { fileHref, vendorLineSlug, vendorProductHref } from "@/lib/vendor/types";
 import { appImage, mediaImage } from "./image";
@@ -204,6 +205,7 @@ export async function houseProduct(slug: string, car: string | null): Promise<Pr
     delivery: d.delivery ?? (buyable ? `${DISPATCH_PROMISE} of your order` : null),
     returns: null,
     installation: d.installation ? { price: d.installation.price } : null,
+    installChoice: installMode(d),
     reviews: reviews.map(toReview),
     similar: related.map((i) => toCard(items.find((x) => x.slug === i.slug && !x.seller) ?? i, car, snap)),
     shareUrl: `${SITE.url}${productHref(slug)}`,

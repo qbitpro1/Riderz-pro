@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sql, sqlOne, type Query } from "@/lib/db/client";
+import { sql, sqlOne, transaction, type Query } from "@/lib/db/client";
 import type { AdminCoupon, CouponInput, CouponKind, CouponQuote, PublicCoupon } from "@/lib/coupons/types";
 import { ApiError } from "./http";
 import { newId } from "./security";
@@ -66,16 +66,19 @@ function discountFor(c: CouponRow, cart: CartForCoupon): { discount: number; fre
   return { discount: capped, freeShipping: false };
 }
 
-async function checkLimits(q: Query, c: CouponRow, phone: string | null, except: string | null = null) {
+/** Who uses the code. Counted by account as well as number, so another number at checkout isn't another use. */
+export type CouponUser = { phone: string | null; customerId: string | null };
+
+async function checkLimits(q: Query, c: CouponRow, who: CouponUser, except: string | null = null) {
   const rows = await q<{ total: number; mine: number }>(
-    `SELECT count(*)::int AS total, count(*) FILTER (WHERE r.customer_phone = $2)::int AS mine
+    `SELECT count(*)::int AS total, count(*) FILTER (WHERE r.customer_phone = $2 OR o.customer_id = $4)::int AS mine
        FROM coupon_redemptions r JOIN orders o ON o.id = r.order_id
       WHERE r.coupon_id = $1 AND o.status <> 'cancelled' AND ($3::text IS NULL OR o.id <> $3)`,
-    [c.id, phone ?? "", except],
+    [c.id, who.phone ?? "", except, who.customerId],
   );
   const { total, mine } = rows[0] ?? { total: 0, mine: 0 };
   if (c.usage_limit !== null && total >= c.usage_limit) throw refuse("This code has been fully used.");
-  if (phone && mine >= c.per_customer) throw refuse(c.per_customer === 1 ? "You've already used this code." : `You've used this code ${c.per_customer} times already.`);
+  if (mine >= c.per_customer) throw refuse(c.per_customer === 1 ? "You've already used this code." : `You've used this code ${c.per_customer} times already.`);
 }
 
 const COLS = "id, code, title, description, kind, value, max_discount, min_order, starts_at, ends_at, usage_limit, per_customer, public, status, created_by, created_at";
@@ -84,12 +87,12 @@ const COLS = "id, code, title, description, kind, value, max_discount, min_order
  * Checkout preview: what the code takes off this cart. Throws 409 with a message for people.
  * `exceptOrder`: the shopper's own unpaid order, whose use of the code is this same one.
  */
-export async function quoteCoupon(code: string, cart: CartForCoupon, phone: string | null, exceptOrder: string | null = null): Promise<CouponQuote> {
+export async function quoteCoupon(code: string, cart: CartForCoupon, who: CouponUser, exceptOrder: string | null = null): Promise<CouponQuote> {
   const c = await sqlOne<CouponRow>(`SELECT ${COLS} FROM coupons WHERE code = $1`, [code]);
   if (!c) throw refuse("That code isn't valid.");
   checkUsable(c, cart);
   const { discount, freeShipping } = discountFor(c, cart);
-  await checkLimits(sql, c, phone, exceptOrder);
+  await checkLimits(sql, c, who, exceptOrder);
   const shipping = freeShipping ? 0 : cart.shipping;
   return { code: c.code, title: c.title, discount, freeShipping, subtotal: cart.subtotal, shipping, total: cart.subtotal + shipping - discount };
 }
@@ -98,12 +101,12 @@ export async function quoteCoupon(code: string, cart: CartForCoupon, phone: stri
  * Inside the order transaction: locks the coupon, checks everything again, and returns the
  * discount and delivery charge to store. Call `recordRedemption` once the order row exists.
  */
-export async function applyCoupon(q: Query, code: string, cart: CartForCoupon, phone: string) {
+export async function applyCoupon(q: Query, code: string, cart: CartForCoupon, who: CouponUser) {
   const c = (await q<CouponRow>(`SELECT ${COLS} FROM coupons WHERE code = $1 FOR UPDATE`, [code]))[0];
   if (!c) throw refuse("That code isn't valid.");
   checkUsable(c, cart);
   const { discount, freeShipping } = discountFor(c, cart);
-  await checkLimits(q, c, phone);
+  await checkLimits(q, c, who);
   return { couponId: c.id, code: c.code, discount, shipping: freeShipping ? 0 : cart.shipping, saved: freeShipping ? cart.shipping : discount };
 }
 
@@ -183,11 +186,23 @@ export async function createCoupon(actor: string, v: CouponInput): Promise<{ id:
   return row;
 }
 
-export async function couponAction(actor: string, id: string, action: "pause" | "resume" | "end" | "public" | "private"): Promise<void> {
+export async function couponAction(actor: string, id: string, action: "pause" | "resume" | "remove" | "public" | "private"): Promise<void> {
+  if (action === "remove") {
+    // Orders keep the record of a code they used, so a used one is ended and its name stays taken; one nobody used is deleted.
+    const row = await transaction(async (q) => {
+      const c = (await q<{ code: string }>("SELECT code FROM coupons WHERE id = $1 FOR UPDATE", [id]))[0];
+      if (!c) return null;
+      const used = (await q("SELECT 1 FROM coupon_redemptions WHERE coupon_id = $1 LIMIT 1", [id])).length > 0;
+      await q(used ? "UPDATE coupons SET status = 'ended', updated_at = now() WHERE id = $1" : "DELETE FROM coupons WHERE id = $1", [id]);
+      return { code: c.code, used };
+    });
+    if (!row) throw new ApiError(404, "not_found", "That coupon is already gone.");
+    await audit({ type: "admin", id: actor }, "coupon.remove", { detail: row });
+    return;
+  }
   const set =
     action === "pause" ? "status = 'paused'"
     : action === "resume" ? "status = 'active'"
-    : action === "end" ? "status = 'ended'"
     : action === "public" ? "public = true"
     : "public = false";
   // An ended coupon stays ended.

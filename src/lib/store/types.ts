@@ -98,6 +98,8 @@ export type ProductDetail = {
   /** Vehicle model slugs, `["universal"]`, or empty when the source does not say. */
   fitment: string[];
   installation: { price: number | null; time: string | null } | null;
+  /** Set by the seller; missing on products nobody has set yet (read it with installMode(), install.ts). */
+  installMode?: "offered" | "self" | "none";
   warranty: string | null;
   delivery: string | null;
 

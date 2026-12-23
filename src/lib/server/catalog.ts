@@ -3,6 +3,7 @@ import { onSaleNow } from "@/lib/catalog/on-sale";
 
 import { z } from "@/lib/zod";
 import { sql, type Query } from "@/lib/db/client";
+import { productHref } from "@/lib/store/types";
 import { BRANDS, LIVE_BRANDS, itemFits, tierFor, type BrandSlug, type CatalogItem } from "@/lib/catalog";
 import { forCar } from "@/lib/catalog/family";
 import type { FamilyMember, ShopItem } from "@/lib/catalog/types";
@@ -131,6 +132,19 @@ export function importCatalogFromFiles(): Promise<number> {
 
 /* ------------------------------------------------------------- reading */
 
+/** A shop card for a product that has only a page. */
+function cardFrom(r: Row): CatalogItem {
+  const d = r.detail;
+  const photo = d.images[0];
+  return {
+    id: `${r.brand}:${r.slug}`, brand: r.brand as BrandSlug, brandName: d.brandName, slug: r.slug, href: productHref(r.slug), hasOptions: d.options.length > 0,
+    title: d.title, code: d.code, category: d.department, group: d.group, oe: d.oe, sub: d.groupName, price: r.price, mrp: r.mrp, priceFrom: d.priceFrom, tier: tierFor(r.price),
+    image: !photo ? { kind: "none" } : photo.kind === "media" ? { kind: "media", key: photo.key, alt: photo.alt } : { ...photo },
+    rating: null, reviews: null, fitment: d.fitment, availability: d.availability, buyable: false, installation: d.installation !== null, bestseller: false, badges: [],
+    keywords: [d.title, d.code, d.brandName, d.groupName].filter(Boolean).join(" ").toLowerCase(),
+  };
+}
+
 /** The database row with the admin's price, MRP and stock and the real review ratings laid over the imported record. */
 function present(r: Row, rating: { rating: number; count: number } | undefined): { item: CatalogItem | null; detail: ProductDetail } {
   // A stock count of 0 always shows "Out of stock", even on a product the Coming soon rule holds back.
@@ -161,23 +175,25 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
     rating: stars,
     reviews: rating?.count ?? null,
   };
-  if (!r.item) return { item: null, detail };
+  // Kept off the shop's lists until its seller sells it: then it gets a card made from its page.
+  const base = r.item ?? (open ? cardFrom(r) : null);
+  if (!base) return { item: null, detail };
   const item: CatalogItem = {
-    ...r.item,
+    ...base,
     price: r.price,
     mrp: r.mrp,
-    tier: r.price === r.item.price ? r.item.tier : tierFor(r.price),
+    tier: r.price === base.price ? base.tier : tierFor(r.price),
     availability,
     buyable: r.price !== null && !comingSoon && !soldOut && indexable,
     rating: stars,
     reviews: rating?.count ?? null,
     badges: held
-      ? [...r.item.badges.filter((b) => b !== "Made to order" && b !== "Bestseller"), "Coming soon"]
+      ? [...base.badges.filter((b) => b !== "Made to order" && b !== "Bestseller"), "Coming soon"]
       : soldOut
-        ? [...r.item.badges.filter((b) => b !== "Made to order"), "Out of stock"]
+        ? [...base.badges.filter((b) => b !== "Made to order"), "Out of stock"]
         : open
-          ? r.item.badges.filter((b) => b !== "Coming soon")
-          : r.item.badges,
+          ? base.badges.filter((b) => b !== "Coming soon")
+          : base.badges,
   };
   return { item, detail };
 }

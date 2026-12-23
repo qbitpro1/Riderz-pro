@@ -6,6 +6,7 @@ import { sql, sqlOne, transaction } from "@/lib/db/client";
 import { DEPARTMENTS, DEPARTMENT_BY_SLUG, type DepartmentSlug } from "@/lib/data/taxonomy";
 import { SITE } from "@/lib/data/site";
 import { MAX_PHOTOS } from "@/lib/catalog/listing-import";
+import { INSTALL_MODES, installMode, type InstallMode } from "@/lib/store/install";
 import type { ProductDetail, ProductImage } from "@/lib/store/types";
 import { BUSINESS_TYPES, type VendorSelf } from "@/lib/vendor/types";
 import { mobileSchema, emailSchema, passwordSchema } from "@/lib/vendor/validators";
@@ -102,6 +103,7 @@ export type HouseProduct = {
   stock: number | null;
   status: "live" | "hidden";
   sale: "rule" | "on" | "off";
+  install: { mode: InstallMode; price: number | null };
   /** What a shopper sees now. */
   state: HouseState;
   photo: ProductImage | null;
@@ -117,7 +119,6 @@ export type HouseProductFull = HouseProduct & {
   warranty: string;
   delivery: string;
   madeToOrder: boolean;
-  installPrice: number | null;
   photos: ProductImage[];
   options: ProductDetail["options"];
 };
@@ -129,7 +130,7 @@ function toProduct(r: HouseRow): HouseProduct {
   const d = r.detail;
   return {
     slug: r.slug, title: d.title, code: d.code, brand: d.brandName, department: d.department, groupName: d.groupName,
-    price: r.price, mrp: r.mrp, stock: r.stock, status: r.status, sale: r.sale, state: stateOf(r), photo: d.images[0] ?? null,
+    price: r.price, mrp: r.mrp, stock: r.stock, status: r.status, sale: r.sale, install: { mode: installMode(d), price: d.installation?.price ?? null }, state: stateOf(r), photo: d.images[0] ?? null,
   };
 }
 
@@ -143,7 +144,7 @@ export async function houseProduct(slug: string): Promise<HouseProductFull | nul
   const d = r.detail;
   return {
     ...toProduct(r), group: d.group, sub: r.item?.sub ?? d.groupName, summary: d.summary ?? "", highlights: d.highlights, specs: d.specs, fitment: d.fitment,
-    warranty: d.warranty && d.warranty !== "—" ? d.warranty : "", delivery: d.delivery ?? "", madeToOrder: d.availability === "made-to-order", installPrice: d.installation?.price ?? null,
+    warranty: d.warranty && d.warranty !== "—" ? d.warranty : "", delivery: d.delivery ?? "", madeToOrder: d.availability === "made-to-order",
     photos: d.images, options: d.options,
   };
 }
@@ -171,7 +172,8 @@ export const houseEditSchema = z
     warranty: line(200),
     delivery: line(200),
     madeToOrder: z.boolean(),
-    installPrice: money,
+    /** "offered" needs its price: the shopper is shown it and pays it with the product. */
+    install: z.object({ mode: z.enum(INSTALL_MODES), price: money }),
     /** In order: a number keeps that photo of the product, an id adds one uploaded just now. */
     photos: z.array(z.union([z.number().int().min(0).max(100), z.string().regex(/^fil_[A-Za-z0-9_-]{10,40}$/)])).max(Math.max(MAX_PHOTOS, 20)),
     options: z.array(z.object({ id: z.string().max(80), values: z.array(z.object({ id: z.string().max(80), priceDelta: z.number().int().min(-1_000_000).max(1_000_000), available: z.boolean() })).max(60) })).max(20),
@@ -210,7 +212,11 @@ export async function updateHouseProduct(vendor: VendorSelf, slug: string, e: Ho
     if (e.warranty !== undefined) d.warranty = e.warranty || null;
     if (e.delivery !== undefined) d.delivery = e.delivery || null;
     if (e.madeToOrder !== undefined && e.madeToOrder !== (d.availability === "made-to-order")) d.availability = e.madeToOrder ? "made-to-order" : "in-stock";
-    if (e.installPrice !== undefined) d.installation = e.installPrice === null ? null : { price: e.installPrice, time: d.installation?.time ?? null };
+    if (e.install) {
+      if (e.install.mode === "offered" && e.install.price === null) throw new ApiError(400, "invalid", "Set the installation price, or choose another installation option.", { install: "Set the installation price" });
+      d.installMode = e.install.mode;
+      d.installation = e.install.mode === "offered" ? { price: e.install.price, time: d.installation?.time ?? null } : null;
+    }
     if (e.photos) {
       const added = e.photos.filter((p): p is string => typeof p === "string");
       const mine = new Set((await q<{ id: string }>("SELECT id FROM files WHERE id = ANY($1) AND kind = 'catalog_photo'", [added])).map((f) => f.id));

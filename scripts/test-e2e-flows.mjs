@@ -1075,6 +1075,18 @@ await step("coupon: admin creates it, checkout applies it, redemption recorded",
   assert.ok(c && JSON.stringify(c).match(/"(used|uses|redemptions|redeemed)":1/), `redemption counted: ${JSON.stringify(c).slice(0, 300)}`);
   const again = await cust.call("POST", "/api/coupons/check", { code, lines, mobile: custMobile });
   assert.notEqual(again.status, 200, "once per customer");
+  assert.equal((await cust.call("POST", "/api/coupons/check", { code, lines, mobile: mobile(8) })).status, 409, "another number is still the same customer");
+  assert.equal((await client("coupon-guest").call("POST", "/api/coupons/check", { code, lines, mobile: mobile(8) })).status, 200, "somebody else can use it");
+  // Removing: an unused code is gone and can be made again; a used one stops working and stays on record.
+  const spare = { code: `GONE${RUN}`, title: "E2E spare code", kind: "flat", value: 100, perCustomer: 1, public: false };
+  for (let i = 0; i < 2; i++) {
+    const { coupon } = await admin.expect(201, "POST", "/api/admin/coupons", spare);
+    await admin.expect(200, "POST", `/api/admin/coupons/${coupon.id}`, { action: "remove" });
+    assert.ok(!(await admin.expect(200, "GET", "/api/admin/coupons")).coupons.some((x) => x.code === spare.code));
+  }
+  await admin.expect(200, "POST", `/api/admin/coupons/${c.id}`, { action: "remove" });
+  assert.equal((await client("coupon-guest").call("POST", "/api/coupons/check", { code, lines, mobile: mobile(8) })).status, 409, "a removed code is refused");
+  assert.equal((await admin.expect(200, "GET", "/api/admin/coupons")).coupons.find((x) => x.code === code).status, "ended");
 });
 
 await step("admin: cancels the coupon order; stock goes back", async () => {
@@ -1256,6 +1268,12 @@ await step("catalogue: hidden products leave the shop and their page; restored a
 
 const house = client("house-seller");
 const housePath = (slug = HOUSE) => `/api/vendor/house/products/${slug}`;
+/** The same customer on another network, so these orders do not use up the per-visitor limit. */
+const elsewhere = () => {
+  const c = client("customer-on-mobile-data");
+  for (const [k, v] of cust.jar) c.jar.set(k, v);
+  return c;
+};
 const appProduct = async (slug) => (await fetch(`${BASE}/api/app/v1/products/${slug}`, { headers: { "x-riderzpro-app": "android/1.0.0" } })).json();
 
 await step("riderzpro store: the owner makes its login; the whole range belongs to it; its panel opens", async () => {
@@ -1339,11 +1357,52 @@ await step("riderzpro store: “Sell now” opens a product the covers-only rule
   assert.equal((await cartCheck(1)).state, "ok");
 });
 
+await step("riderzpro store: installation on, self or not required shows on the page and the app; only the offered price can be ordered", async () => {
+  const was = (await house.expect(200, "GET", housePath())).product.install;
+  const set = async (install) => {
+    const r = await house.expect(200, "PATCH", housePath(), { install });
+    await sleep(1100);
+    return { product: r.product, page: (await cust.call("GET", `/products/${HOUSE}`)).text, app: (await appProduct(HOUSE)).product };
+  };
+  const withIt = [{ id: HOUSE, qty: 1, install: true }];
+  try {
+    assert.equal((await house.call("PATCH", housePath(), { install: { mode: "offered", price: null } })).status, 400, "a price is needed");
+    const on = await set({ mode: "offered", price: 650 });
+    assert.ok(on.page.includes("Self installation") && on.page.includes("With installation") && on.page.includes("650"));
+    assert.deepEqual([on.app.installChoice, on.app.installation.price], ["offered", 650]);
+    assert.equal((await cartCheck(1)).install, 650);
+    const self = await set({ mode: "self", price: null });
+    assert.ok(self.page.includes("you fit it yourself") && !self.page.includes("With installation"));
+    assert.equal(self.app.installChoice, "self");
+    const refused = await elsewhere().call("POST", "/api/orders", { customer: { name: "Test Customer", mobile: mobile(houseSeq++), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" }, lines: withIt, paymentMethod: "cod" });
+    assert.equal(refused.status, 400, "installation can't be ordered when it is off");
+    const none = await set({ mode: "none", price: null });
+    assert.ok(none.page.includes("No installation required"));
+    assert.equal(none.app.installChoice, "none");
+  } finally {
+    await set(was);
+  }
+});
+
+await step("riderzpro store: a product with only a page gets a shop card when it is sold", async () => {
+  const { products } = await house.expect(200, "GET", "/api/vendor/house/products");
+  const shopHas = async (slug) => JSON.stringify(await cust.expect(200, "GET", "/search-index.json")).includes(`/products/${slug}"`);
+  let hidden = null;
+  for (const p of products.filter((x) => x.brand === "RECOIL" && x.state === "soon" && x.price)) if (!(await shopHas(p.slug))) { hidden = p; break; }
+  assert.ok(hidden, "RECOIL has some");
+  try {
+    await house.expect(200, "PATCH", housePath(hidden.slug), { sale: "on", stock: 10, stockWas: hidden.stock });
+    await sleep(1100);
+    assert.ok(await shopHas(hidden.slug));
+    assert.equal((await cartCheck(10, hidden.slug)).state, "ok");
+    assert.equal((await cartCheck(11, hidden.slug)).left, 10);
+  } finally {
+    await house.expect(200, "PATCH", housePath(hidden.slug), { sale: "rule", stock: hidden.stock, stockWas: 10 });
+  }
+});
+
 await step("riderzpro store: an order for its product is confirmed and delivered from the panel", async () => {
-  // The same customer on another network, so this order does not use up the per-visitor limit.
-  const elsewhere = client("customer-on-mobile-data");
-  for (const [k, v] of cust.jar) elsewhere.jar.set(k, v);
-  const r = await elsewhere.expect(201, "POST", "/api/orders", {
+  const r = await elsewhere().expect(201, "POST", "/api/orders", {
     customer: { name: "Test Customer", mobile: mobile(houseSeq++), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" },
     lines: [{ id: HOUSE, qty: 1, install: false }], paymentMethod: "cod",
   });

@@ -62,8 +62,8 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
     }
   }
 
-  async function act(c: AdminCoupon, action: "pause" | "resume" | "end" | "public" | "private") {
-    if (action === "end" && !window.confirm(`End ${c.code} for good? It can't be switched back on.`)) return;
+  async function act(c: AdminCoupon, action: "pause" | "resume" | "remove" | "public" | "private") {
+    if (action === "remove" && !window.confirm(`Remove ${c.code}? Nobody can use it after this.${c.used > 0 ? " Orders that used it keep their discount." : ""}`)) return;
     setBusy(`${c.id}:${action}`);
     setError(null);
     try {
@@ -75,6 +75,10 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
       setBusy(null);
     }
   }
+
+  // A removed code that orders used stays in the records, out of the way.
+  const current = coupons.filter((c) => c.status !== "ended");
+  const old = coupons.filter((c) => c.status === "ended");
 
   const field = (k: keyof typeof f, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
@@ -89,12 +93,12 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
       <div>
-        <h2 className="eyebrow mb-3">Coupons ({coupons.length})</h2>
-        {coupons.length === 0 ? (
+        <h2 className="eyebrow mb-3">Coupons ({current.length})</h2>
+        {current.length === 0 ? (
           <p className="text-sm text-ash">No coupons yet. Create the first one below.</p>
         ) : (
           <ul className="space-y-3">
-            {coupons.map((c) => (
+            {current.map((c) => (
               <li key={c.id} className="card p-4 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -123,12 +127,20 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
                     <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={() => act(c, c.public ? "private" : "public")}>
                       {c.public ? "Hide from /offers" : "Show on /offers"}
                     </button>
-                    <button type="button" className="btn btn-outline btn-sm text-danger" disabled={busy !== null} onClick={() => act(c, "end")}>End</button>
+                    <button type="button" className="btn btn-outline btn-sm text-danger" disabled={busy !== null} onClick={() => act(c, "remove")}>Remove</button>
                   </div>
                 )}
               </li>
             ))}
           </ul>
+        )}
+        {old.length > 0 && (
+          <details className="mt-4 text-xs text-ash">
+            <summary className="cursor-pointer">Removed codes that orders used ({old.length})</summary>
+            <ul className="mt-2 space-y-1">
+              {old.map((c) => <li key={c.id}><span className="font-mono">{c.code}</span> · {couponOffer(c)} · used {c.used} time{c.used === 1 ? "" : "s"} · {rupees(c.discountGiven)} given</li>)}
+            </ul>
+          </details>
         )}
       </div>
 

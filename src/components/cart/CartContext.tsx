@@ -167,9 +167,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLines((prev) => {
       const found = prev.find((l) => l.id === line.id);
       if (found) {
-        // Same product and options: only the quantity grows. The line keeps the
-        // installation choice it was first added with.
-        return prev.map((l) => (l.id === line.id ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l));
+        // Same product and options: the quantity grows. The product page says which installation was
+        // picked now; a card doesn't ask, so the line keeps the choice it has.
+        const choice = "install" in line ? { install: line.install } : {};
+        return prev.map((l) => (l.id === line.id ? { ...l, ...choice, qty: Math.min(MAX_QTY, l.qty + qty) } : l));
       }
       return [...prev, { ...line, qty: Math.min(MAX_QTY, qty) }];
     });

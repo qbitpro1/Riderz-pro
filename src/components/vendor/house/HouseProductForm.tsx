@@ -18,7 +18,7 @@ const srcOf = (i: ProductImage) => (i.kind === "media" ? (MEDIA[i.key]?.src ?? "
 const start = (p: HouseProductFull) => ({
   title: p.title, code: p.code ?? "", department: p.department, group: p.group, price: str(p.price), mrp: str(p.mrp), stock: str(p.stock),
   status: p.status, sale: p.sale, summary: p.summary, highlights: p.highlights.join("\n"), specs: p.specs.map((s) => `${s.label}: ${s.value}`).join("\n"),
-  fitment: p.fitment, warranty: p.warranty, delivery: p.delivery, madeToOrder: p.madeToOrder, installPrice: str(p.installPrice), options: p.options,
+  fitment: p.fitment, warranty: p.warranty, delivery: p.delivery, madeToOrder: p.madeToOrder, installMode: p.install.mode, installPrice: str(p.install.price), options: p.options,
   photos: p.photos.map((i, n): Photo => ({ key: `${n}-${srcOf(i)}`, send: n, src: srcOf(i) })),
 });
 
@@ -26,6 +26,12 @@ const SALE = [
   { id: "rule", label: "Follow the shop's rule", text: "Covers are sold; everything else shows “Coming soon”." },
   { id: "on", label: "Sell it now", text: "Customers can order it, as long as it has a price and stock." },
   { id: "off", label: "Coming soon", text: "Customers see it but can't order it yet." },
+] as const;
+
+const INSTALL = [
+  { id: "offered", label: "Installation on", text: "The customer picks self installation, or installation for your price." },
+  { id: "self", label: "Self installation", text: "Installation off. The customer fits it." },
+  { id: "none", label: "No installation required", text: "For things like body covers." },
 ] as const;
 
 /** Everything about one of Riderzpro's own products. Saving changes the shop at once. */
@@ -80,7 +86,7 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
       price: [v.price, was.price, num(v.price)], mrp: [v.mrp, was.mrp, num(v.mrp)], stock: [v.stock, was.stock, num(v.stock)], status: [v.status, was.status, v.status], sale: [v.sale, was.sale, v.sale],
       summary: [v.summary, was.summary, v.summary.trim()], highlights: [v.highlights, was.highlights, lines(v.highlights)], specs: [v.specs, was.specs, specs],
       fitment: [v.fitment, was.fitment, v.fitment], warranty: [v.warranty, was.warranty, v.warranty.trim()], delivery: [v.delivery, was.delivery, v.delivery.trim()],
-      madeToOrder: [v.madeToOrder, was.madeToOrder, v.madeToOrder], installPrice: [v.installPrice, was.installPrice, num(v.installPrice)],
+      madeToOrder: [v.madeToOrder, was.madeToOrder, v.madeToOrder], install: [[v.installMode, v.installPrice], [was.installMode, was.installPrice], { mode: v.installMode, price: v.installMode === "offered" ? num(v.installPrice) : null }],
       photos: [v.photos.map((x) => x.send), was.photos.map((x) => x.send), v.photos.map((x) => x.send)],
       options: [v.options, was.options, v.options.map((o) => ({ id: o.id, values: o.values.map((x) => ({ id: x.id, priceDelta: x.priceDelta, available: x.available })) }))],
     };
@@ -144,6 +150,26 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.madeToOrder} onChange={(e) => set("madeToOrder", e.target.checked)} /> Made to order</label>
       </fieldset>
 
+      <fieldset className="card space-y-4 p-5">
+        <legend className="eyebrow px-1">Installation</legend>
+        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Installation">
+          {INSTALL.map((s) => (
+            <label key={s.id} className={`cursor-pointer border p-3 text-sm ${v.installMode === s.id ? "border-accent bg-accent/10" : "border-tint/15"}`}>
+              <input type="radio" name="install" className="sr-only" checked={v.installMode === s.id} onChange={() => set("installMode", s.id)} />
+              <span className="font-bold">{s.label}</span>
+              <span className="mt-1 block text-xs text-ash">{s.text}</span>
+            </label>
+          ))}
+        </div>
+        {v.installMode === "offered" && (
+          <div className="max-w-xs">
+            {text("installPrice", "Installation price (₹)", { inputMode: "numeric", placeholder: "Such as 1500" })}
+            <p className="mt-1 text-xs text-dim">Added for each piece when the customer picks installation. 0 shows “Installation included”.</p>
+          </div>
+        )}
+        {err("install")}
+      </fieldset>
+
       {v.options.length > 0 && (
         <fieldset className="card space-y-4 p-5">
           <legend className="eyebrow px-1">Choices</legend>
@@ -188,10 +214,9 @@ export function HouseProductForm({ product }: { product: HouseProductFull }) {
         {area("summary", "Description", 5)}
         {area("highlights", "Highlights", 5, "One per line.")}
         {area("specs", "Details table", 6, "One per line, such as “Material: Cotton”.")}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {text("warranty", "Warranty")}
           {text("delivery", "Delivery time")}
-          {text("installPrice", "Installation (₹)", { inputMode: "numeric", placeholder: "Not offered" })}
         </div>
       </fieldset>
 

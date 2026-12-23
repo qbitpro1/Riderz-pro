@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic";
 export const POST = appRoute(async (req) => {
   const me = await appCustomer(req);
   await rateLimit(`coupon-check:${me?.id ?? clientIp(req)}`, 30, 10 * 60);
-  return appOk({ coupon: await checkCoupon(await readJson(req, couponRequestSchema, 32 * 1024), await heldFor(req)) });
+  return appOk({ coupon: await checkCoupon(await readJson(req, couponRequestSchema, 32 * 1024), me?.id ?? null, await heldFor(req)) });
 });

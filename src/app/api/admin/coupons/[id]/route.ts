@@ -5,7 +5,7 @@ import { couponActionSchema } from "@/lib/coupons/types";
 
 export const dynamic = "force-dynamic";
 
-/** [id] is a coupon. Pause, resume, end (for good), show on /offers or hide. */
+/** [id] is a coupon. Pause, resume, remove (one that was used is ended, its orders keep it), show on /offers or hide. */
 export const POST = route(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   guardMutation(req);
   const me = await requireAdmin("coupons");

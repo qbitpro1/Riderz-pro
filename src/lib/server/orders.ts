@@ -243,7 +243,7 @@ export async function placeOrder(
 
   const { number, placed, low } = await transaction(async (q) => {
     // The coupon is checked again here, with its row locked, so two orders can't take its last use.
-    const coupon = input.couponCode ? await applyCoupon(q, input.couponCode, { houseItems, subtotal, shipping: listShipping }, customer.mobile) : null;
+    const coupon = input.couponCode ? await applyCoupon(q, input.couponCode, { houseItems, subtotal, shipping: listShipping }, { phone: customer.mobile, customerId }) : null;
     if (coupon) {
       discount = coupon.discount;
       shipping = coupon.shipping;

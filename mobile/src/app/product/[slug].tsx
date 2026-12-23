@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig, useProduct } from "@/api/queries";
 import { Choices } from "@/features/product/Choices";
 import { firstChoices, priced } from "@/features/product/choose";
+import { InstallChoice } from "@/features/product/InstallChoice";
 import { FitCheck } from "@/features/product/FitCheck";
 import { Gallery } from "@/features/product/Gallery";
 import { Problem } from "@/features/shop/Problem";
@@ -42,6 +43,12 @@ export default function Product() {
   const [mine, setMine] = useState<Record<string, string>>({});
   const choices = p ? { ...firstChoices(p.options), ...mine } : {};
   const now = p ? priced(p, choices) : null;
+  // Asked for here, or already chosen for the one in the cart.
+  const id = p ? lineId(p.lineId, choices) : "";
+  const inCart = useCart((s) => s.lines.find((l) => l.id === id));
+  const setQty = useCart((s) => s.setQty);
+  const [wants, setWants] = useState<boolean | null>(null);
+  const install = Boolean(p?.installation?.price) && (wants ?? inCart?.install ?? false);
 
   useEffect(() => {
     if (p && !query.isPlaceholderData) {
@@ -121,6 +128,16 @@ export default function Product() {
                 onVariant={(v) => router.setParams({ slug: v.slug })}
                 onOption={(option, value) => setMine({ ...mine, [option]: value })}
               />
+              {now?.buyable && (
+                <InstallChoice
+                  product={p}
+                  on={install}
+                  onPick={(next) => {
+                    setWants(next);
+                    if (inCart) setQty({ ...inCart, install: next }, inCart.qty);
+                  }}
+                />
+              )}
               <FitCheck fitment={p.fitment} car={car} />
               <Facts product={p} />
               <About product={p} />
@@ -139,7 +156,7 @@ export default function Product() {
         )}
       </ScrollView>
       {now?.buyable && p && price !== null && !query.isPlaceholderData && (
-        <BuyBar key={lineId(p.lineId, choices)} product={p} id={lineId(p.lineId, choices)} variant={now.label} price={price} bottom={bottom} />
+        <BuyBar key={id} product={p} id={id} install={install} variant={now.label} price={price} bottom={bottom} />
       )}
     </View>
   );
@@ -182,6 +199,14 @@ function Round({ icon: Icon, label, onPress, filled = false }: { icon: LucideIco
   );
 }
 
+/** Said in a line when there is nothing to pick (InstallChoice asks when there is). */
+function installFact(p: ProductDetail): string | null {
+  if (p.installChoice === "none") return "No installation required";
+  if (p.installChoice === "self") return "Self installation: you fit it yourself";
+  if (!p.installation || (p.installation.price && p.buyable)) return null;
+  return p.installation.price === 0 ? "Installation included" : "Installation available. Ask us for the price";
+}
+
 function Facts({ product: p }: { product: ProductDetail }) {
   const config = useConfig().data;
   const free = config && p.price !== null ? (p.price >= config.delivery.freeOver ? "Free delivery" : `Free delivery over ${rupees(config.delivery.freeOver)}`) : null;
@@ -189,7 +214,7 @@ function Facts({ product: p }: { product: ProductDetail }) {
   const lines: { icon: LucideIcon; text: string; more?: string | null }[] = [
     ...(sent || p.delivery ? [{ icon: Truck, text: sent ?? p.delivery!, more: sent && p.delivery && !p.delivery.startsWith("Dispatch") ? `Delivery: ${p.delivery}` : free }] : []),
     ...(p.warranty ? [{ icon: ShieldCheck, text: `Warranty: ${p.warranty}` }] : []),
-    ...(p.installation ? [{ icon: Wrench, text: p.installation.price ? `Installation available for ${rupees(p.installation.price)}` : "Installation available" }] : []),
+    ...(installFact(p) ? [{ icon: Wrench, text: installFact(p)! }] : []),
     { icon: Store, text: `Sold by ${p.seller?.name ?? "Riderzpro"}`, more: p.returns },
   ];
   const c = useColors();
@@ -281,7 +306,7 @@ function Reviews({ reviews }: { reviews: ProductDetail["reviews"] }) {
 }
 
 /** Always at the thumb: add it, change how many, then go to the cart. */
-function BuyBar({ product: p, id, variant, price, bottom }: { product: ProductDetail; id: string; variant: string | null; price: number; bottom: number }) {
+function BuyBar({ product: p, id, install, variant, price, bottom }: { product: ProductDetail; id: string; install: boolean; variant: string | null; price: number; bottom: number }) {
   const c = useColors();
   const router = useRouter();
   const toast = useToast();
@@ -301,7 +326,7 @@ function BuyBar({ product: p, id, variant, price, bottom }: { product: ProductDe
           qty={qty}
           max={p.left ?? undefined}
           onChange={(n) => {
-            if (!setQty({ ...lineFromCard(p), id, variant, price }, n)) toast(`Your cart is full. It holds ${MAX_LINES} different products.`);
+            if (!setQty({ ...lineFromCard(p), id, variant, price, install }, n)) toast(`Your cart is full. It holds ${MAX_LINES} different products.`);
           }}
         />
       </View>
