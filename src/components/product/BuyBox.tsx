@@ -5,6 +5,7 @@ import { useGst } from "@/components/tax/GstContext";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/cart/CartContext";
+import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { Stars } from "@/components/ui/Section";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
@@ -272,6 +273,15 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
       </div>
 
       <WishlistButton variant="inline" className="mt-3" item={{ slug: detail.slug, href: productHref(detail.slug), title: detail.title, brandName: detail.brandName, price: detail.price, mrp: detail.mrp, image: detail.images[0], hasOptions: detail.options.length > 0 }} />
+
+      {/* Desktop has the floating button. */}
+      <Link
+        href={`/assistant?q=${encodeURIComponent(`Tell me about ${detail.title}`)}`}
+        className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ash underline underline-offset-4 hover:text-accent lg:hidden"
+      >
+        <Icon name="spark" size={15} />
+        Ask AI about this product
+      </Link>
 
       {/* Availability: not claimed for a product that cannot be bought */}
       {forSale && (

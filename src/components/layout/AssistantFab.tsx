@@ -8,9 +8,10 @@ import { Icon } from "@/components/ui/Icon";
 import { AssistantChat } from "@/components/assistant/AssistantChat";
 
 /**
- * The chat button at the bottom right of every shopper page. It opens a small window with the AI
- * shopping assistant (the same conversation as /assistant, kept in this tab). On phones the window
- * is a sheet above the bottom bar; from `md` up it is a panel in the corner.
+ * The chat button at the bottom right of every shopper page on a desktop. It opens a small window with
+ * the AI shopping assistant (the same conversation as /assistant, kept in this tab). Phones and tablets
+ * have no floating button: wherever it sat it covered a price, a saving or a button. There the assistant
+ * is in the menu, the search, above every product list and on each product page.
  */
 export function AssistantFab() {
   const pathname = usePathname();
@@ -53,11 +54,6 @@ export function AssistantFab() {
   // The full-page assistant is already on screen there.
   if (pathname === "/assistant") return null;
 
-  const bottom = "bottom-[calc(76px+var(--sticky-bar-h,0px)+env(safe-area-inset-bottom))] lg:bottom-6";
-  // On the cart (which is also checkout) the floating button sat over the quantity controls and the
-  // address fields on phones and tablets, so it is hidden there below desktop width.
-  const offOnSmall = pathname === "/cart" ? "max-lg:hidden" : "";
-
   return (
     <>
       {open && (
@@ -66,7 +62,7 @@ export function AssistantFab() {
           id="assistant-window"
           role="dialog"
           aria-label="AI shopping assistant"
-          className={`fs-panel fixed inset-x-3 top-20 z-[60] flex flex-col overflow-hidden text-cl-ink ${bottom} md:inset-x-auto md:top-auto md:right-6 md:h-[min(600px,calc(100dvh-8rem))] md:w-[400px] lg:bottom-24`}
+          className="fs-panel fixed bottom-24 right-6 z-[60] flex h-[min(600px,calc(100dvh-8rem))] w-[400px] flex-col overflow-hidden text-cl-ink max-lg:hidden"
         >
           <div className="flex items-center justify-between gap-3 border-b border-cl-ink/[0.07] px-4 py-3.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -114,10 +110,10 @@ export function AssistantFab() {
         aria-expanded={open}
         aria-controls="assistant-window"
         aria-label={open ? "Close the AI assistant" : "Ask our AI assistant"}
-        className={`assistant-fab fixed right-4 z-50 flex h-13 items-center gap-2 rounded-full bg-accent py-3 pl-3.5 pr-4 font-display text-xs font-bold uppercase tracking-[0.12em] text-on-accent shadow-[0_14px_40px_-12px_rgba(0,0,0,0.8)] transition-transform hover:-translate-y-0.5 lg:right-6 ${bottom} ${offOnSmall} ${open ? "max-md:hidden" : ""}`}
+        className="fixed bottom-6 right-6 z-50 flex h-13 items-center gap-2 rounded-full bg-accent py-3 pl-3.5 pr-4 font-display text-xs font-bold uppercase tracking-[0.12em] text-on-accent shadow-[0_14px_40px_-12px_rgba(0,0,0,0.8)] transition-transform hover:-translate-y-0.5 max-lg:hidden"
       >
         <Icon name={open ? "close" : "spark"} size={19} />
-        <span className="hidden xs:inline">{open ? "Close" : "Ask AI"}</span>
+        <span>{open ? "Close" : "Ask AI"}</span>
       </button>
     </>
   );

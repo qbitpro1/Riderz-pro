@@ -1235,17 +1235,4 @@
       display: none;
     }
   }
-
-  /* Listing pages: the floating "Ask AI" button stays at the bottom right. On phones it is a small
-     ink pill so it doesn't crowd the Filter / Sort row. (!important: these override the button's
-     own utility classes from inside the components layer.) */
-  @media (max-width: 63.999rem) {
-    html[data-listing] .assistant-fab {
-      height: 2.75rem !important;
-      padding: 0 0.875rem 0 0.75rem !important;
-      background: var(--cl-ink) !important;
-      color: var(--cl-on-ink) !important;
-      font-size: 11px !important;
-    }
-  }
 }

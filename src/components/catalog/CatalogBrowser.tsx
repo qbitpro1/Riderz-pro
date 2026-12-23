@@ -35,7 +35,6 @@ import { EnquiryButton } from "@/components/enquiry/Enquiry";
 
 export type { LockedDimension } from "./FilterSidebar";
 
-const LISTING_ATTR = "data-listing";
 
 /** The page header a listing can carry: breadcrumb and title, plus the brand pills. */
 export type ListingHeader = {
@@ -134,12 +133,6 @@ export function CatalogBrowser({
     }, 100);
     return () => clearTimeout(t);
   }, [filters, visible, list]);
-
-  /* Tells the floating AI button to step aside on listing pages (see AssistantFab / globals.css). */
-  useEffect(() => {
-    document.documentElement.setAttribute(LISTING_ATTR, "");
-    return () => document.documentElement.removeAttribute(LISTING_ATTR);
-  }, []);
 
   /* With the vehicle bar, the saved car filters the results (it is not written into the URL: it is
      the shopper's own setting, kept in this browser). */
@@ -350,6 +343,10 @@ export function CatalogBrowser({
           <p ref={countRef} tabIndex={-1} className="text-[14px] text-cl-muted tnum outline-none" aria-live="polite">
             <strong className="font-bold text-cl-ink">{shownCount}</strong> of {view.total} product{view.total === 1 ? "" : "s"}
           </p>
+          <Link href="/assistant" className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-cl-ink underline underline-offset-4 lg:hidden">
+            <Icon name="spark" size={14} />
+            Ask AI
+          </Link>
           {/* Desktop shows the applied filters in the sidebar; phones see them here. */}
           <div className="contents lg:hidden">
             <ActiveChips filters={filters} locked={locked} onToggle={toggle} onPatch={patch} brandOf={labelOf} onClear={clearAll} onEmpty={() => countRef.current?.focus()} />
