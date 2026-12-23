@@ -3,7 +3,8 @@
 #   nohup bash ~/riderzpro/deploy/release.sh >> ~/deploy-main.log 2>&1 < /dev/null &
 # Then look for the RESULT line. "--again" rebuilds the version that is live, after a change in .env.
 #
-#   1. build the new version in its own folder while the old one keeps serving
+#   1. build the new version in its own folder while the old one keeps serving, or unpack one that was
+#      built elsewhere and copied here (deploy/build-for-server.sh)
 #   2. start it on port 3001 and check it; nginx uses 3001 only while 3000 is away ("backup")
 #   3. move the main copy on port 3000 to the new version; visitors are on 3001 meanwhile
 #   4. check 3000, then stop 3001
@@ -71,8 +72,6 @@ main() {
   flock -n 9 || stop "another-release-is-running"
   echo "start $(date +%T)"
 
-  SWAP=$(free -m | awk '/^Swap:/{print $2}')
-  [ "${SWAP:-0}" -ge 2900 ] || stop "needs-3GB-swap (has ${SWAP:-0} MB)"
   # The new version, the copy that is moved in, and the old one kept for a rollback.
   DISK=$(df -Pm "$HOME" | awk 'NR==2{print $4}')
   [ "${DISK:-0}" -ge 5000 ] || stop "needs-5GB-free-disk (has ${DISK:-0} MB)"
@@ -89,6 +88,13 @@ main() {
   NEW=$(git rev-parse origin/main)
   [ "$OLD" != "$NEW" ] || [ "${1:-}" = "--again" ] || stop "already-live ${NEW:0:7}" 0
 
+  # A build made elsewhere (deploy/build-for-server.sh) saves this small server the hardest work of a release.
+  BUILT="$HOME/riderzpro-build-$NEW.tar.gz"
+  if [ ! -f "$BUILT" ]; then
+    SWAP=$(free -m | awk '/^Swap:/{print $2}')
+    [ "${SWAP:-0}" -ge 2900 ] || stop "needs-3GB-swap-or-a-ready-build (has ${SWAP:-0} MB)"
+  fi
+
   # 1. The new version, in its own folder. Kept between releases so installing packages is quick.
   git worktree prune # forgets the folder if somebody deleted it
   if [ ! -e "$NEXT/.git" ]; then git worktree add --detach "$NEXT" "$NEW" || stop "folder-failed"; fi
@@ -98,7 +104,14 @@ main() {
     # The build needs the dev packages, even if this shell has NODE_ENV=production.
     (cd "$NEXT" && npm ci --include=dev --no-audit --no-fund && cp package-lock.json node_modules/.installed-lock) || stop "install-failed"
   fi
-  (cd "$NEXT" && NODE_OPTIONS=--max-old-space-size=1800 nice -n 15 npm run build) || stop "build-failed (nothing changed)"
+  if [ -f "$BUILT" ]; then
+    rm -rf "$NEXT/.next" && tar -xzf "$BUILT" -C "$NEXT" || stop "ready-build-unreadable (nothing changed)"
+    # Made from exactly this version and for this site's address, or it isn't used.
+    SITE=$(sed -n 's/^NEXT_PUBLIC_SITE_URL=//p' "$LIVE/.env" | tail -1 | tr -d "\"'\r")
+    [ "$(cat "$NEXT/.next/BUILT_FROM" 2>/dev/null)" = "$NEW $SITE" ] || stop "ready-build-is-for-another-version (nothing changed)"
+  else
+    (cd "$NEXT" && NODE_OPTIONS=--max-old-space-size=1800 nice -n 15 npm run build) || stop "build-failed (nothing changed)"
+  fi
   # Pages that are open right now still ask for the old version's scripts. They stay for two weeks.
   if [ -d "$LIVE/.next/static" ]; then
     cp -a "$LIVE/.next/static/." "$NEXT/.next/static/" || stop "copy-failed (nothing changed)"
@@ -129,6 +142,7 @@ main() {
   # 4. Back to one copy.
   drop_next
   pm save
+  rm -f "$HOME"/riderzpro-build-*.tar.gz
   stop "ok ${NEW:0:7}" 0
 }
 

@@ -122,9 +122,21 @@ nginx sends visitors to 3001. If anything fails the old version stays, or comes 
 rehearsed with `bash scripts/test-release.sh` (on a computer with nginx, never on the server); it has not yet
 run on the real server.
 
+**Build on another computer.** The live server is small, and building there takes 5 to 15 minutes and slows the
+site. So make the build on your own computer (the same Node major version as the server) and copy it over; it is
+about 6 MB:
+
+```bash
+bash deploy/build-for-server.sh user@server -i key.pem
+```
+
+It builds a clean copy of `origin/main`, without any `.env`. `release.sh` uses the file only when it was made from
+exactly the version being released and for the address in the server's `NEXT_PUBLIC_SITE_URL`. Without the file it
+builds on the server, which needs 3 GB of swap.
+
 **Prepare the server once**, at a quiet hour:
 
-1. Swap of 3 GB or more: the build shares its memory with the running site. If `free -m` shows less and there is
+1. Only if you build on the server: swap of 3 GB or more, because the build shares its memory with the running site. If `free -m` shows less and there is
    no `/swapfile` yet:
    ```bash
    sudo fallocate -l 3G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
