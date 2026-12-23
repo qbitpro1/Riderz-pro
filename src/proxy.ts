@@ -46,7 +46,7 @@ export const config = {
   matcher: [
     "/admin/:path*", "/api/admin/:path*",
     { source: "/_next/image", has: [{ type: "query", key: "w", value: "(64|96|200|320|360|750|1080|1920)" }] },
-    { source: "/_next/image", has: [{ type: "query", key: "q", value: "(60|68|72)" }] },
+    { source: "/_next/image", has: [{ type: "query", key: "q", value: "(68|72)" }] },
     { source: "/_next/image", has: [{ type: "query", key: "url", value: "https://images\\.unsplash\\.com/.*" }] },
   ],
 };

@@ -12,7 +12,7 @@ export function currentImageUrl(search: URLSearchParams): string | null {
   const q = new URLSearchParams(search);
   const w = q.get("w") ?? "";
   if (NEW_WIDTH[w]) q.set("w", NEW_WIDTH[w]);
-  if (/^(60|68|72)$/.test(q.get("q") ?? "")) q.set("q", "75");
+  if (/^(68|72)$/.test(q.get("q") ?? "")) q.set("q", "75");
   // The stock photos came from Unsplash; they are in public/media now.
   const id = /^https:\/\/images\.unsplash\.com\/([\w-]+)/.exec(q.get("url") ?? "")?.[1];
   const own = id && MEDIA_BY_OLD_ID.get(id);

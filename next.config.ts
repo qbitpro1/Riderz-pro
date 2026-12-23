@@ -77,12 +77,12 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   images: {
     // Every photo is converted once and kept, by the same two processors that make the pages. So:
-    // WebP only (AVIF was up to a third smaller and took 3 to 10 times the work), one quality, and few
-    // widths, which the website and the app share. Installed apps ask for APP_IMAGE_WIDTHS
+    // WebP only (AVIF files are half the size but take 3 to 5 times the work), one quality for products and
+    // a lower one for the 44 stock photos, and few widths, which the website and the app share. Installed apps ask for APP_IMAGE_WIDTHS
     // (src/lib/server/app/image.ts) at quality 75 for ever: add to these lists, never take those out.
     // Sizes the site used before 23 December 2026 are answered by src/proxy.ts.
     formats: ["image/webp"],
-    qualities: [75],
+    qualities: [60, 75],
     deviceSizes: [420, 640, 828, 1200, 1600],
     imageSizes: [128, 256],
     minimumCacheTTL: 60 * 60 * 24 * 30,

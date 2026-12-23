@@ -22,7 +22,7 @@ describe("photo sizes", () => {
         const now = to ? new URL(to, "http://x").searchParams : new URLSearchParams({ w: String(w), q: String(q) });
         expect(widths).toContain(Number(now.get("w")));
         expect(Number(now.get("w"))).toBeGreaterThanOrEqual(Math.min(w, 1600));
-        expect(now.get("q")).toBe("75");
+        expect(images.qualities).toContain(Number(now.get("q")));
       }
     }
   });

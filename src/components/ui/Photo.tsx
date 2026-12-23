@@ -30,6 +30,7 @@ export function Photo({
       alt={alt ?? asset.alt}
       fill
       sizes={sizes}
+      quality={60}
       priority={priority}
       loading={priority ? undefined : "lazy"}
       className={`object-cover ${className}`}
