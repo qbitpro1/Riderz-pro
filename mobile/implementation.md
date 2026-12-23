@@ -177,7 +177,9 @@ app, with one notification each.
 
 Speed
 - [ ] (phone) Measure every target in plan.md on real phones and fix what misses
-- [ ] (phone, next build) Smaller app download, faster start, no work during scrolling
+- [ ] (phone, next build) Smaller app download, faster start, no work during scrolling. The JavaScript was looked
+      through: nearly all of it is the framework, and location and printing load only when used. The store version
+      is now built without the test pages (4,307 → 4,288 KB). Start time still has to be measured on a phone
 
 Feel
 - [ ] (phone) Photo grows from card to product page. Today the page opens with the card's photo already in place
@@ -187,14 +189,15 @@ Feel
 
 Solid
 - [ ] (phone) Large text, TalkBack and VoiceOver, reduced motion. Slow and no network, small screens and names for
-      every button are done
+      every button are done. In code, and never tried on a phone: room for the largest text, sheets a screen reader
+      can enter, errors read out, pages that fade instead of sliding, touch targets of 44 points
 - [x] Crash reports and usage counts without personal details, on our own server: Admin → App health
 - [x] Maintenance (tries again by itself) and "please update" (`APP_MIN_VERSION`) screens
-- [ ] Website deploys without downtime. Written (`deploy/release.sh`), not yet run: the server first needs 3 GB of
-      swap and the new nginx files
+- [ ] Website deploys without downtime. Written (`deploy/release.sh`) and rehearsed with stand-ins
+      (`scripts/test-release.sh`), not yet run on the server, which must be prepared first (docs/DEPLOY.md, section 6)
 - [x] Load test of the app APIs (`scripts/load-test-app.mjs`). On a Mac: about 1,000 answers a second, 150 shoppers
       at once, 95% within 0.3 s, none failed. The live server is much smaller; it was not tested
-- [ ] (phone) Whole-app tests on both platforms
+- [ ] (phone) Whole-app tests on both platforms. The Maestro flows are written (`.maestro/`) and have never been run
 
 **Done when** all targets are met and ten people outside the team can order without help.
 
