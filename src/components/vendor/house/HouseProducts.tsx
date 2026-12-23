@@ -119,7 +119,7 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
   };
   const photo = p.photo?.kind === "media" ? MEDIA[p.photo.key]?.src : p.photo?.src;
   const box = (k: "price" | "mrp" | "stock" | "fitting", label: string, empty: string) => (
-    <label className="text-xs text-ash">
+    <label className="grid text-xs text-ash">
       {label}
       <input className="field mt-1 h-10 w-28 text-right tnum" inputMode="numeric" value={edit![k]} placeholder={empty} onChange={(e) => setEdit({ ...edit!, [k]: e.target.value })} />
     </label>
@@ -145,7 +145,7 @@ function Row({ p, onSaved }: { p: HouseProduct; onSaved: (p: HouseProduct) => vo
             {box("price", "Price", "On request")}
             {box("mrp", "MRP", "None")}
             {box("stock", "Stock", "Not counted")}
-            <label className="text-xs text-ash">
+            <label className="grid text-xs text-ash">
               Installation
               <select className="field mt-1 h-10 text-sm" value={edit.mode} onChange={(e) => setEdit({ ...edit, mode: e.target.value as typeof edit.mode })}>
                 <option value="offered">On, for a price</option>
