@@ -26,6 +26,18 @@ const emblem = ({ width, bg, inkColour, redColour }) => {
   const y = (1024 - box.h * s) / 2 - box.y * s;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${bg ? `<rect width="1024" height="1024" fill="${bg}"/>` : ""}<g transform="translate(${x} ${y}) scale(${s})"><path fill="${inkColour}" fill-rule="evenodd" d="${ink}"/><path fill="${redColour}" fill-rule="evenodd" d="${red}"/></g></svg>`;
 };
+/**
+ * The car with RIDERZPRO under it, for the app icon. The car alone ends in a flat edge, because the name
+ * belongs there; the small line below the name is left out, too small to read in an icon.
+ */
+const upTo = (d) => d.match(/M[^M]+/g).filter((part) => Math.min(...part.match(/-?[\d.]+/g).filter((_, i) => i % 2).map(Number)) < 58).join("");
+const NAME = { ink: upTo(logo.LOGO_INK), red: upTo(logo.LOGO_RED), x: 1.5, y: 2, w: 164.8, h: 55.8 };
+const named = ({ width, bg, inkColour, redColour }) => {
+  const s = (width * 1024) / NAME.w;
+  const x = (1024 - NAME.w * s) / 2 - NAME.x * s;
+  const y = (1024 - NAME.h * s) / 2 - NAME.y * s;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${bg ? `<rect width="1024" height="1024" fill="${bg}"/>` : ""}<g transform="translate(${x} ${y}) scale(${s})"><path fill="${inkColour}" fill-rule="evenodd" d="${NAME.ink}"/><path fill="${redColour}" fill-rule="evenodd" d="${NAME.red}"/></g></svg>`;
+};
 const wordmark = (inkColour) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${logo.LOGO_VIEWBOX}"><path fill="${inkColour}" fill-rule="evenodd" d="${logo.LOGO_INK}"/><path fill="${RED}" fill-rule="evenodd" d="${logo.LOGO_RED}"/></svg>`;
 
@@ -36,10 +48,10 @@ const save = (svg, name, width, opts = {}) => {
 };
 
 await Promise.all([
-  save(emblem({ width: 0.8, bg: "#ffffff", inkColour: "#111417", redColour: RED }), "icon.png", 1024, { flat: true }),
+  save(named({ width: 0.84, bg: "#ffffff", inkColour: "#111417", redColour: RED }), "icon.png", 1024, { flat: true }),
   // Android cuts its icons to a circle or squircle: only the middle 61% is always visible.
-  save(emblem({ width: 0.56, inkColour: "#111417", redColour: RED }), "android-foreground.png", 1024),
-  save(emblem({ width: 0.56, inkColour: "#ffffff", redColour: "#ffffff" }), "android-monochrome.png", 1024),
+  save(named({ width: 0.56, inkColour: "#111417", redColour: RED }), "android-foreground.png", 1024),
+  save(named({ width: 0.56, inkColour: "#ffffff", redColour: "#ffffff" }), "android-monochrome.png", 1024),
   save(emblem({ width: 0.92, inkColour: "#ffffff", redColour: "#ffffff" }), "notification.png", 96),
   save(wordmark("#0a0c0f"), "splash-light.png", 900),
   save(wordmark("#f4f5f6"), "splash-dark.png", 900),
