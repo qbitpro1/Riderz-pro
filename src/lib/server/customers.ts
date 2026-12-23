@@ -114,6 +114,9 @@ async function startSession(customerId: string, userAgent: string | null, kind: 
   return null;
 }
 
+/** Signs this browser in as a customer who has just proved who they are (password-links.ts). */
+export const startCustomerSession = (customerId: string, userAgent: string | null) => startSession(customerId, userAgent, "web");
+
 export async function endCustomerSession(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(CUSTOMER_COOKIE)?.value;

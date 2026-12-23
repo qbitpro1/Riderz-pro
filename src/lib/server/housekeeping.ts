@@ -39,6 +39,7 @@ const STEPS: Step[] = [
   { name: "invoices still owed", run: () => issueMissingInvoices() },
   { name: "tracking trails", run: () => trackingHousekeeping() },
   { name: "vendor sessions", run: () => sql("DELETE FROM vendor_sessions WHERE expires_at < now()") },
+  { name: "customer password links", run: () => sql("DELETE FROM customer_password_links WHERE created_at < now() - interval '7 days'") },
   { name: "customer sessions", run: () => sql("DELETE FROM customer_sessions WHERE expires_at < now()") },
   { name: "rider sessions", run: () => sql("DELETE FROM rider_sessions WHERE expires_at < now()") },
   { name: "admin sessions", run: () => sql("DELETE FROM admin_sessions WHERE expires_at < now()") },

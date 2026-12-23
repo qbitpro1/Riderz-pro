@@ -29,17 +29,18 @@ export const ADMIN_PERMS = [
   "catalog",
   "coupons",
   "customers",
+  "customers.password",
   "reports",
 ] as const;
 export type AdminPerm = (typeof ADMIN_PERMS)[number];
 
 const ROLE_PERMS: Record<AdminRole, readonly AdminPerm[]> = {
   owner: ADMIN_PERMS,
-  manager: ADMIN_PERMS.filter((p) => p !== "team"),
+  manager: ADMIN_PERMS.filter((p) => p !== "team" && p !== "customers.password"),
   operations: ["orders", "orders.view", "dispatch", "riders", "support", "customers"],
   catalog: ["sellers", "catalog", "coupons", "orders.view"],
   finance: ["payouts", "refunds", "sellers.reveal", "audit", "orders.view", "reports"],
-  support: ["support", "orders.view", "customers"],
+  support: ["support", "orders.view", "customers", "customers.password"],
 };
 
 export const ROLE_LABELS: Record<AdminRole, string> = {
@@ -53,11 +54,11 @@ export const ROLE_LABELS: Record<AdminRole, string> = {
 
 export const ROLE_TEXT: Record<AdminRole, string> = {
   owner: "Everything, including the team and the audit log.",
-  manager: "Everything except managing the team.",
+  manager: "Everything except managing the team and customers' passwords.",
   operations: "Orders, dispatch, riders, customers, customer and seller messages.",
   catalog: "Seller KYC, products and changes, catalogue tools, coupons. Can look at orders.",
   finance: "Payouts, refunds, sellers' bank details, reports, audit log. Can look at orders.",
-  support: "Customers, customer and seller messages. Can look at orders.",
+  support: "Customers, links for a forgotten password, customer and seller messages. Can look at orders.",
 };
 
 export const can = (role: AdminRole, perm: AdminPerm) => ROLE_PERMS[role].includes(perm);

@@ -57,6 +57,9 @@ export const passwordSignUpSchema = z.object({ name: text(2, 80, "Name"), identi
 /** `current` is needed only when the account already has a password. */
 export const setPasswordSchema = z.object({ current: z.string().max(128).optional(), next: customerPasswordSchema });
 
+/** A new password chosen with a link from our team. */
+export const linkPasswordSchema = z.object({ token: z.string().min(20).max(100), password: customerPasswordSchema });
+
 export const profileSchema = z.object({ name: text(2, 80, "Name") });
 
 export const addressSchema = z.object({

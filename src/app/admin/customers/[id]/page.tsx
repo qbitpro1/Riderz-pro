@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminPage } from "@/lib/server/admin-auth";
 import { customerDetailAdmin } from "@/lib/server/admin-reports";
+import { PasswordLink } from "@/components/admin/customers/PasswordLink";
+import { can } from "@/lib/admin/roles";
 import { rupees } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +13,7 @@ export const metadata: Metadata = { title: "Customer", robots: { index: false, f
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—");
 
 export default async function AdminCustomerPage({ params }: { params: Promise<{ id: string }> }) {
-  await adminPage("customers", "/admin/customers");
+  const me = await adminPage("customers", "/admin/customers");
   const id = (await params).id;
   const c = /^cus_[A-Za-z0-9_-]{6,40}$/.test(id) ? await customerDetailAdmin(id) : null;
   if (!c) notFound();
@@ -50,6 +52,7 @@ export default async function AdminCustomerPage({ params }: { params: Promise<{ 
           </div>
 
           <div className="space-y-6">
+            {can(me.role, "customers.password") && <PasswordLink customerId={id} mobile={c.mobile} email={c.email} />}
             <div className="card p-5 text-sm">
               <h2 className="eyebrow mb-3">Saved addresses ({c.addresses.length})</h2>
               {c.addresses.length === 0 ? (

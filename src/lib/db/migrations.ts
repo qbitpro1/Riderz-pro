@@ -1507,4 +1507,21 @@ CREATE INDEX IF NOT EXISTS reviews_decided ON reviews(decided_at);
 CREATE INDEX IF NOT EXISTS order_items_vendor_order ON order_items(vendor_order_id);
 `,
   },
+  {
+    // One-use links with which a customer who forgot their password chooses a new one (password-links.ts).
+    id: "039_customer_password_links",
+    sql: `
+CREATE TABLE customer_password_links (
+  id          text PRIMARY KEY,
+  customer_id text NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  token_hash  text NOT NULL UNIQUE,
+  created_by  text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz NOT NULL,
+  used_at     timestamptz,
+  revoked_at  timestamptz
+);
+CREATE INDEX customer_password_links_customer ON customer_password_links (customer_id, created_at DESC);
+`,
+  },
 ];

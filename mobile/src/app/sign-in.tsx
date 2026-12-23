@@ -25,7 +25,8 @@ export default function SignIn() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { next } = useLocalSearchParams<{ next?: string }>();
-  const signIn = useConfig().data?.signIn;
+  const config = useConfig().data;
+  const signIn = config?.signIn;
   const { begin, update } = useSession();
 
   const [step, setStep] = useState<Step>("who");
@@ -180,7 +181,11 @@ export default function SignIn() {
             <Input label="Password" value={password} onChangeText={setPassword} error={error} autoFocus secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={() => void withPassword()} />
             <Button title="Sign in" onPress={() => void withPassword()} busy={busy} disabled={!password} full />
             {canCreate && <Link label="New here? Create an account" onPress={() => go("create")} />}
-            {codes && <Link label="Send me a code instead" onPress={() => void run(() => sendCode(id!))} />}
+            {codes ? (
+              <Link label="Send me a code instead" onPress={() => void run(() => sendCode(id!))} />
+            ) : (
+              config && <Text color="muted">Forgot your password? Call or WhatsApp us on {config.support.phone}. We check that it is you and send you a link to choose a new one.</Text>
+            )}
           </>
         )}
 

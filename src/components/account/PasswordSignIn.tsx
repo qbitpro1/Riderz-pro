@@ -96,7 +96,7 @@ export function PasswordSignIn({ canCreate, onSignedIn }: { /** Accounts can be 
       </button>
       {!create && (
         <p className="text-xs leading-relaxed text-dim">
-          Forgot your password? {canCreate ? <>Call or WhatsApp us on <a href={SITE.phoneHref} className="underline underline-offset-2">{SITE.phone}</a>.</> : "Sign in with a code, then set a new one in Settings."}
+          Forgot your password? {canCreate ? <>Call or WhatsApp us on <a href={SITE.phoneHref} className="underline underline-offset-2">{SITE.phone}</a>. We check that it is you and send you a link to choose a new one.</> : "Sign in with a code, then set a new one in Settings."}
         </p>
       )}
       <p className="text-xs leading-relaxed text-dim">
