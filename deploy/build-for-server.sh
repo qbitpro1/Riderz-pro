@@ -5,14 +5,15 @@
 #   bash deploy/build-for-server.sh <ssh target> [ssh options]      e.g. user@host -i key.pem
 #   bash deploy/build-for-server.sh --only-build <folder>           just make the file
 #
-# It works in a temporary copy, so nothing you are editing gets in, and reads no .env: the site's address is
-# the only setting that goes into a build (SITE_URL, default https://riderzpro.com). Node must have the same
-# major version as the server's.
+# It works in a temporary copy, so nothing you are editing gets in, and reads no .env. Settings that are fixed
+# in a build are the site's address (SITE_URL, default https://riderzpro.com), CSP_MODE and NEXT_PUBLIC_*: set
+# those in this shell exactly as in the server's .env. Node must have the server's major version (NODE_MAJOR).
 set -euo pipefail
 SITE_URL="${SITE_URL:-https://riderzpro.com}"
 REF="${REF:-origin/main}"
 cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { sed -n '2,12p' "$0"; exit 1; }
+[ "$(node -p 'process.versions.node.split(".")[0]')" = "${NODE_MAJOR:-22}" ] || { echo "Use Node ${NODE_MAJOR:-22}, the server's version (this is $(node -v)), e.g. npx -y -p node@22 bash $0 ..."; exit 1; }
 [ "$REF" != origin/main ] || git fetch -q origin main
 COMMIT=$(git rev-parse "$REF")
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/riderzpro-build.XXXXXX")
@@ -24,7 +25,10 @@ git archive "$COMMIT" | tar -x -C "$WORK/src"
 cd "$WORK/src"
 npm ci --include=dev --no-audit --no-fund >/dev/null
 # A clean set of variables: a key or setting of this computer must not end up in the site.
-env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-en_US.UTF-8}" CI=1 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SITE_URL="$SITE_URL" npm run build
+FIXED=()
+while IFS= read -r line; do FIXED+=("$line"); done < <(env | grep -E '^(CSP_MODE|NEXT_PUBLIC_[A-Z0-9_]+)=' | grep -v '^NEXT_PUBLIC_SITE_URL=' || true)
+[ ${#FIXED[@]} -eq 0 ] || printf 'with %s\n' "${FIXED[@]}"
+env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-en_US.UTF-8}" CI=1 NEXT_TELEMETRY_DISABLED=1 ${FIXED[@]+"${FIXED[@]}"} NEXT_PUBLIC_SITE_URL="$SITE_URL" npm run build
 printf '%s %s' "$COMMIT" "$SITE_URL" > .next/BUILT_FROM
 COPYFILE_DISABLE=1 tar --exclude '.next/cache' -czf "$WORK/$FILE" .next
 if [ "$1" = --only-build ]; then

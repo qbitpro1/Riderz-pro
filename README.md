@@ -11,6 +11,8 @@ customers pay at the counter.
 The website isn't open to customers yet. Right now only car and bike covers can be bought, and
 everything else shows "Coming soon".
 
+What is finished, what comes next and how to test it: [docs/HANDOFF.md](docs/HANDOFF.md).
+
 ## What's in here
 
 | Part of the site | Where |
