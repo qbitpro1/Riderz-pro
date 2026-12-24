@@ -25,8 +25,9 @@ Google renames its menus now and then. If a name below has moved, use the search
 3. Audience: **External**.
 4. Contact: an email somebody reads. Accept Google's terms, **Create**.
 5. **Branding**: home page `https://riderzpro.com`, privacy policy `https://riderzpro.com/legal/privacy`, terms
-   `https://riderzpro.com/legal/terms`, authorised domain `riderzpro.com`. A logo is optional, and adding one
-   makes Google review the page first.
+   `https://riderzpro.com/legal/terms`, authorised domain `riderzpro.com`. Leave the logo out at first.
+   Until Google has checked the branding, people see `riderzpro.com` instead of the name on Google's screen. Signing
+   in works all the same. For the name (and a logo) press **Verify branding** there later.
 6. **Data access**: nothing to add. We only ask for name and email, which need no special approval.
 7. **Audience** → **Publish app**. While it says "Testing", only people you list can sign in.
 
@@ -41,19 +42,25 @@ Google renames its menus now and then. If a name below has moved, use the search
 
 3. Leave "Authorised JavaScript origins" empty. **Create**.
 4. Keep the window open: it shows the client ID and the client secret. Google shows the secret only now. If you
-   lose it, open the client later and add a new secret.
+   lose it, open the client later and press **Add secret**.
+5. A new client or address can take from 5 minutes to a few hours to work. Google deletes clients nobody has used for
+   six months, and writes to the contact email 30 days before.
 
 ## 4. On the server
 
-Whoever looks after the server opens the settings file (`/home/ubuntu/riderzpro/.env`) and fills in:
+Whoever looks after the server connects to it and runs one command:
 
+```bash
+bash ~/riderzpro/deploy/google-keys.sh
 ```
-GOOGLE_CLIENT_ID=      the web client's ID
-GOOGLE_CLIENT_SECRET=  the web client's secret
-```
+
+It asks for the client ID and the secret (the secret stays hidden while you paste it), checks with Google that the two
+belong together, saves them and restarts the site, which takes a few seconds. If anything is wrong it says so and
+changes nothing. By hand it is the same as filling in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
+`/home/ubuntu/riderzpro/.env` and `pm2 restart riderzpro`.
 
 `NEXT_PUBLIC_SITE_URL` must be `https://riderzpro.com` (https, no slash at the end). If it had to be changed, the
-site must be built again; otherwise a restart is enough: `pm2 restart riderzpro`.
+site must be built again.
 
 **Check:** https://riderzpro.com/account/sign-in shows "Continue with Google". Sign in with it once.
 
@@ -103,7 +110,7 @@ with the internet off (it should say so).
 | In the app you choose an account and nothing happens, or it "didn't work" | The SHA-1 or package name in step 5 is missing or wrong, or in another Google project. New clients can take from minutes to a few hours to work |
 | Works in tests, not from the Play Store | The first row of step 5 is missing |
 
-**To switch it off,** empty both settings and restart. Accounts stay; people sign in with a code sent to the same email,
+**To switch it off,** run `bash ~/riderzpro/deploy/google-keys.sh --off` on the server. Accounts stay; people sign in with a code sent to the same email,
 or a password if they set one.
 
 ## iPhones
