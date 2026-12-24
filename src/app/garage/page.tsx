@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
@@ -8,9 +9,8 @@ import { SITE } from "@/lib/data/site";
 import { pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Installation: Ask Us — Riderzpro",
-  description:
-    "Installation can be added to products that offer it. For anything else, tell us what your car needs and we call you back.",
+  title: STUDIO_SERVICES_LIVE ? "Installation: Ask Us — Riderzpro" : "How Installation Works — Riderzpro",
+  description: `Installation can be added to products that offer it. ${STUDIO_SERVICES_LIVE ? "For anything else, tell us what your car needs and we call you back." : "Choose it on the product page, at the price shown there, and we call you to agree the place and the time."}`,
   path: "/garage",
 });
 
@@ -21,13 +21,13 @@ export default async function GaragePage() {
       <PageHero
         eyebrow="Installation"
         title="Need it fitted?"
-        blurb="Installation can be added to products that offer it: look for the wrench. For anything else, tell us what your car needs and we call you to say what is possible."
+        blurb={`Installation can be added to products that offer it: look for the wrench.${STUDIO_SERVICES_LIVE ? " For anything else, tell us what your car needs and we call you to say what is possible." : ""}`}
         media="engineBay"
-        actions={[{ href: "#book", label: "Ask about installation", variant: "primary" }]}
+        actions={[STUDIO_SERVICES_LIVE ? { href: "#book", label: "Ask about installation", variant: "primary" } : { href: "/shop?install=1", label: "Products with installation", variant: "primary" }]}
       />
 
       <section className="section">
-        <div className="shell grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start" id="book">
+        <div className={`shell ${STUDIO_SERVICES_LIVE ? "grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start" : "max-w-4xl"}`} id="book">
           <div>
             <SectionHead eyebrow="How it works" title="From product to fitted" />
             <ol className="grid gap-px overflow-hidden border border-tint/8 bg-tint/8">
@@ -54,7 +54,7 @@ export default async function GaragePage() {
             </div>
           </div>
 
-          <BookingForm />
+          {STUDIO_SERVICES_LIVE && <BookingForm />}
         </div>
       </section>
 

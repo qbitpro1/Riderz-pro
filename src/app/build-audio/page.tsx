@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -66,7 +67,7 @@ export default async function BuildAudioPage({ searchParams }: { searchParams: P
               ))}
             </ul>
             <p className="mt-5 border-t border-tint/8 pt-4 text-xs leading-relaxed text-dim">
-              Enclosure design, adapter rings, harnesses and labour are quoted after we see the car.
+              {STUDIO_SERVICES_LIVE && "Enclosure design, adapter rings, harnesses and labour are quoted after we see the car. "}
               The figure below is parts only.
             </p>
           </div>
@@ -132,7 +133,7 @@ export default async function BuildAudioPage({ searchParams }: { searchParams: P
                       : `Above your ${rupees(budget!)} budget — see the note below.`}
                   </p>
                 </div>
-                <EnquiryButton topic="installation" message={[
+                <EnquiryButton topic={STUDIO_SERVICES_LIVE ? "installation" : "product"} message={[
                       "Hi Riderzpro, I built an audio system on the website:",
                       "",
                       ...system.slots
@@ -142,9 +143,9 @@ export default async function BuildAudioPage({ searchParams }: { searchParams: P
                       `Parts total: ${rupees(system.total)}`,
                       `Goal: ${goalMeta?.label}`,
                       vehicle ? `Car: ${vehicle}` : "Car: ",
-                      "Please quote installation and confirm fitment.",
+                      STUDIO_SERVICES_LIVE ? "Please quote installation and confirm fitment." : "Please confirm fitment and what is in stock.",
                     ].join("\n")} className="btn btn-primary">
-                  Get this quoted
+                  {STUDIO_SERVICES_LIVE ? "Get this quoted" : "Ask about this system"}
                 </EnquiryButton>
               </div>
 
@@ -161,9 +162,11 @@ export default async function BuildAudioPage({ searchParams }: { searchParams: P
             </div>
 
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/audio" className="btn btn-outline btn-sm">
-                See our installed packages
-              </Link>
+              {STUDIO_SERVICES_LIVE && (
+                <Link href="/audio" className="btn btn-outline btn-sm">
+                  See our installed packages
+                </Link>
+              )}
               <Link href="/recoil" className="btn btn-outline btn-sm">
                 Browse the full catalogue
               </Link>
@@ -172,7 +175,7 @@ export default async function BuildAudioPage({ searchParams }: { searchParams: P
         </section>
       )}
 
-      {!system && (
+      {!system && STUDIO_SERVICES_LIVE && (
         <section className="section border-t border-tint/8 bg-carbon">
           <div className="shell">
             <SectionHead

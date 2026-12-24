@@ -262,8 +262,8 @@ function EmptyCart() {
         <Link href="/shop" className="btn btn-primary btn-sm">
           Shop accessories
         </Link>
-        <Link href="/build" className="btn btn-outline btn-sm">
-          Configure a build
+        <Link href="/collections" className="btn btn-outline btn-sm">
+          See collections
         </Link>
       </div>
     </div>

@@ -44,7 +44,7 @@ export const BRANDS: Brand[] = [
         offroad: true,
         landing: true,
         blurb:
-          "India's most modified vehicle. Lift kits, alloys, snorkels, recovery gear, audio and full interiors — all fitment-tested on the 2020+ platform.",
+          "India's favourite 4x4. Mats, seat covers, side steps, recovery gear, lighting and audio listed for the 2020+ platform.",
       },
       {
         slug: "thar-roxx",
@@ -64,7 +64,7 @@ export const BRANDS: Brand[] = [
         offroad: true,
         landing: true,
         blurb:
-          "The big-bruiser SUV. Our Scorpio N catalogue covers lighting, protection, captain-seat conversions and Sony-beating audio rebuilds.",
+          "The big-bruiser SUV. Our Scorpio N catalogue covers lighting, protection, interior and audio.",
       },
       {
         slug: "xuv700",
@@ -126,7 +126,7 @@ export const BRANDS: Brand[] = [
         offroad: true,
         landing: true,
         blurb:
-          "The default flagship SUV in India. Lift kits, PPF, captain seats, DSP audio and Legender-look conversions for 2016 onwards.",
+          "The default flagship SUV in India. Mats, covers, lighting, audio and off-road gear for 2016 onwards.",
       },
       { slug: "hilux", name: "Hilux", body: "Pickup", years: yr(2022), variants: ["Standard 4x4", "High 4x4 MT", "High 4x4 AT"], offroad: true, landing: true },
       { slug: "innova-crysta", name: "Innova Crysta", body: "MUV", years: yr(2016), variants: ["GX", "VX", "ZX"], landing: true },
@@ -150,7 +150,7 @@ export const BRANDS: Brand[] = [
         variants: ["E", "EX", "S", "SX", "SX(O)", "SX(O) Turbo DCT", "N Line N8"],
         landing: true,
         blurb:
-          "India's best-selling mid SUV, and our most requested facelift conversion. 2020 Creta to 2024 Creta look in five working days.",
+          "India's best-selling mid SUV. Mats, seat covers, lighting, audio and covers listed for your Creta.",
       },
       { slug: "venue", name: "Venue", body: "SUV", years: yr(2019), variants: ["E", "S", "S+", "SX", "SX(O)"], landing: true },
       { slug: "verna", name: "Verna", body: "Sedan", years: yr(2017), variants: ["EX", "S", "SX", "SX(O) Turbo"] },

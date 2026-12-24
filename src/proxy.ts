@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { STUDIO_PATHS, studioRedirect } from "@/lib/data/studio";
 import { currentImageUrl } from "@/lib/old-image";
 
 /**
@@ -13,7 +14,8 @@ import { currentImageUrl } from "@/lib/old-image";
  * (In this Next.js version `proxy` replaces `middleware`.)
  *
  * It also answers requests for photo sizes the site no longer uses (src/lib/old-image.ts). The matcher
- * below lets only those through to here, not every photo.
+ * below lets only those through to here, not every photo. And while workshop services are off, their pages
+ * lead to the shop (src/lib/data/studio.ts): 307, so search engines keep the old address.
  */
 const ADMIN_COOKIE = "rzp_admin";
 const OPEN = [/^\/admin\/sign-in\/?$/, /^\/admin\/invite\/?$/, /^\/api\/admin\/auth(\/|$)/];
@@ -23,6 +25,10 @@ export function proxy(request: NextRequest) {
   if (pathname === "/_next/image") {
     const to = currentImageUrl(request.nextUrl.searchParams);
     return to ? NextResponse.redirect(new URL(to, request.url), 308) : NextResponse.next();
+  }
+  if (`/${pathname.split("/")[1]?.toLowerCase()}` in STUDIO_PATHS) {
+    const shelf = studioRedirect(pathname);
+    return shelf ? NextResponse.redirect(new URL(shelf, request.url), 307) : NextResponse.next();
   }
   if (OPEN.some((re) => re.test(pathname))) return NextResponse.next();
 
@@ -45,6 +51,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/admin/:path*", "/api/admin/:path*",
+    // STUDIO_PATHS. Must be written out: Next.js reads this list without running the file.
+    "/(ppf|audio|interiors|body-kits|off-road|performance|build|builds|car-modification|suv-modification)/:path*",
     { source: "/_next/image", has: [{ type: "query", key: "w", value: "(64|96|200|320|360|750|1080|1920)" }] },
     { source: "/_next/image", has: [{ type: "query", key: "q", value: "(68|72)" }] },
     { source: "/_next/image", has: [{ type: "query", key: "url", value: "https://images\\.unsplash\\.com/.*" }] },

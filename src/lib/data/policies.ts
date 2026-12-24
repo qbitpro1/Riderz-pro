@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { SITE } from "@/lib/data/site";
 import { cashLimit, paysCash, paysOnline } from "@/lib/payments/ways";
 import { gstRegistered, invoiceSupplier } from "@/lib/invoice/supplier";
@@ -233,8 +234,8 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "booking",
         heading: "Adding installation",
         body: [
-          "Where a product offers installation, choose it on the product page: its price is shown there and on your order. We call you to agree the place and the time. For anything else, ask on the Installation page and we tell you what is possible.",
-          "Autoform seat covers are made to order for your car: we take the order, confirm the pattern for your exact variant, and arrange the fitting with you.",
+          "Where a product offers installation, choose it on the product page: its price is shown there and on your order. We call you to agree the place and the time." + (STUDIO_SERVICES_LIVE ? " For anything else, ask on the Installation page and we tell you what is possible." : ""),
+          "Autoform seat covers are made to order for your car: we take the order, confirm the pattern for your exact variant" + (STUDIO_SERVICES_LIVE ? ", and arrange the fitting with you." : " and have them made."),
         ],
       },
       {
@@ -242,13 +243,13 @@ export const SUPPORT_POLICIES: Policy[] = [
         heading: "Rescheduling",
         body: ["Installation bookings can be rescheduled free of charge up to 24 hours before the slot."],
       },
-      {
+      ...(!STUDIO_SERVICES_LIVE ? [] : [{
         id: "builds",
         heading: "Larger builds",
         body: [
           "Quotes, deposits and storage for larger builds are covered in the Installation bookings section of our Terms of Service.",
         ],
-      },
+      }]),
       {
         id: "workmanship",
         heading: "Workmanship warranty",
@@ -432,7 +433,7 @@ export const LEGAL_POLICIES: Policy[] = [
         id: "orders-and-prices",
         heading: "Orders, prices and estimates",
         body: [
-          `${PRICES} ${ONLINE ? "Orders paid online at checkout go through Razorpay and are confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. " : ""}${CASH ? "Cash on delivery orders are confirmed by us before they ship. " : ""}Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check.`,
+          `${PRICES} ${ONLINE ? "Orders paid online at checkout go through Razorpay and are confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. " : ""}${CASH ? "Cash on delivery orders are confirmed by us before they ship. " : ""}${STUDIO_SERVICES_LIVE ? "Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check." : ""}`.trim(),
           "We honour a written quote for 15 days. Where a part price moves because of an import duty or exchange rate change, we tell you before proceeding and you may cancel free of charge.",
         ],
       },
@@ -450,14 +451,14 @@ export const LEGAL_POLICIES: Policy[] = [
           "Installation bookings can be rescheduled free of charge up to 24 hours before the slot. Anything else about the booking is confirmed with you when we call to set it up.",
         ],
       },
-      {
+      ...(!STUDIO_SERVICES_LIVE ? [] : [{
         id: "modifications-and-the-law",
         heading: "Modifications and the law",
         body: [
           "All work is carried out in line with the Central Motor Vehicles Rules. We do not remove emissions equipment, and we will not carry out modifications that cannot be made road-legal.",
           "Where a modification requires RTO endorsement, insurer notification or re-certification, we tell you in writing before starting. Compliance with those requirements remains the owner's responsibility.",
         ],
-      },
+      }]),
       {
         id: "liability",
         heading: "Liability",

@@ -1,4 +1,4 @@
-import { studioHidden, withoutHiddenStudio } from "./studio";
+import { STUDIO_SERVICES_LIVE, studioHidden, withoutHiddenStudio } from "./studio";
 import type { Metadata } from "next";
 import type { MediaKey } from "@/lib/media";
 import { SITE } from "@/lib/data/site";
@@ -129,6 +129,8 @@ export type SeoLanding = {
   store?: boolean;
 };
 
+const INSTALLATION = STUDIO_SERVICES_LIVE ? "Ask about installation" : "How installation works";
+
 const ALL_SEO_LANDINGS: SeoLanding[] = [
   {
     slug: "car-modification",
@@ -141,7 +143,7 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
       "Modification goes wrong for three reasons: parts that do not fit, work that cannot be undone, and nobody taking responsibility afterwards. We fix all three by checking fitment first, keeping work reversible and documenting all of it.",
     media: "garageSpotlit",
     cta: { href: "/build", label: "Configure your build" },
-    secondary: { href: "/garage", label: "Ask about installation" },
+    secondary: { href: "/garage", label: INSTALLATION },
     sections: [
       {
         heading: "A costed build sheet, not a vague quote",
@@ -180,7 +182,7 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
       "Pick your car once and the shop shows what fits it: seat covers cut to your seat pattern, mats cut to your floor, lighting and audio matched to your model.",
     media: "tailLightBokeh",
     cta: { href: "/shop", label: "Shop accessories" },
-    secondary: { href: "/garage", label: "Ask about installation" },
+    secondary: { href: "/garage", label: INSTALLATION },
     store: true,
     sections: [
       {
@@ -209,7 +211,7 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
       { label: "Under \u20b9999", href: "/collections/under-999" },
       { label: "All collections", href: "/collections" },
       { label: "Shop by brand", href: "/brands" },
-      { label: "Ask about installation", href: "/garage" },
+      { label: INSTALLATION, href: "/garage" },
       { label: "Audio builds", href: "/audio" },
     ],
   },
@@ -254,8 +256,8 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
   },
 ];
 
-/** The landings with links to hidden studio pages (src/lib/data/studio.ts) taken out. */
-export const SEO_LANDINGS: SeoLanding[] = ALL_SEO_LANDINGS.map((l) => ({
+/** The landings without what is off with the workshop pages (src/lib/data/studio.ts): two landings, and links in the third. */
+export const SEO_LANDINGS: SeoLanding[] = ALL_SEO_LANDINGS.filter((l) => !studioHidden(`/${l.slug}`)).map((l) => ({
   ...l,
   links: withoutHiddenStudio(l.links),
   secondary: l.secondary && studioHidden(l.secondary.href) ? undefined : l.secondary,

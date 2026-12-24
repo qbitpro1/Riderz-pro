@@ -1,5 +1,6 @@
 "use client"; // its links are menu data the header has loaded already; as a server component they came with every page again
 
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { Icon } from "@/components/ui/Icon";
@@ -87,11 +88,13 @@ export function Footer({ liveGroups }: { liveGroups?: LiveGroups }) {
                 </Link>
               </li>
             ))}
-            <li>
-              <Link href="/car-modification" className="foot-link foot-link-small">
-                Car modification near me
-              </Link>
-            </li>
+            {STUDIO_SERVICES_LIVE && (
+              <li>
+                <Link href="/car-modification" className="foot-link foot-link-small">
+                  Car modification near me
+                </Link>
+              </li>
+            )}
           </ul>
         </div>
 
@@ -99,7 +102,7 @@ export function Footer({ liveGroups }: { liveGroups?: LiveGroups }) {
           <p suppressHydrationWarning>
             © {new Date().getFullYear()} {SITE.name}. All rights reserved.
           </p>
-          <p>Modifications are carried out in line with the Central Motor Vehicles Rules.</p>
+          {STUDIO_SERVICES_LIVE && <p>Modifications are carried out in line with the Central Motor Vehicles Rules.</p>}
         </div>
       </div>
     </footer>

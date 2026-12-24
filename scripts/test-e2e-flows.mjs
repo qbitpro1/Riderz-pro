@@ -1375,7 +1375,7 @@ await step("customer: order receipt for the delivered order, with no word about 
   assert.equal(inv.status, 200);
   assert.ok(inv.text.includes("Order receipt") && inv.text.includes(ctx.orderNumber));
   assert.ok(!NO_GST.test(shown(inv.text)), shown(inv.text).match(NO_GST)?.[0]);
-  for (const page of [`/account/orders/${ctx.orderNumber}`, "/", "/shop", "/cart", "/faq", "/support/payments", "/support/warranty", "/legal/terms", "/legal/privacy", "/build", "/contact", "/products/riderzpro-9d-floor-mats", "/products/autoform-u-cruze"]) {
+  for (const page of [`/account/orders/${ctx.orderNumber}`, "/", "/shop", "/cart", "/faq", "/support/payments", "/support/warranty", "/legal/terms", "/legal/privacy", "/garage", "/contact", "/products/riderzpro-9d-floor-mats", "/products/autoform-u-cruze"]) {
     const r = await cust.call("GET", page);
     if (r.status === 404 && page.includes("autoform")) continue;
     assert.equal(r.status, 200, page);
@@ -1721,6 +1721,16 @@ await step("reviews: a Riderzpro product review after the order is completed; ra
 const adminUpload = (kind) => admin.expect(201, "POST", "/api/admin/uploads", undefined, { form: upload(kind, PNG, "photo.png", "image/png") });
 
 await step("builds: no sample builds; a live build shows with its photo", async () => {
+  // Off unless the setting is on: then the showcase leads to the shop (src/lib/data/studio.ts).
+  const on = process.env.NEXT_PUBLIC_STUDIO_SERVICES_LIVE === "true";
+  if (!on) {
+    for (const [from, to] of [["/builds", "/shop"], ["/ppf/quote", "/shop/covers-guards"], ["/off-road", "/shop/off-roading"], ["/build", "/shop"]]) {
+      const r = await fetch(`${BASE}${from}`, { redirect: "manual" });
+      assert.equal(r.status, 307, from);
+      assert.equal(new URL(r.headers.get("location"), BASE).pathname, to);
+    }
+    return;
+  }
   const before = await cust.call("GET", "/builds");
   assert.ok(!before.text.includes("PROJECT DUST"), "the old sample builds are gone");
   const photo = await adminUpload("build_photo");

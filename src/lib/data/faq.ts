@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import { cashLimit, paysCash, paysOnline } from "@/lib/payments/ways";
 import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
@@ -127,7 +128,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "Can you fit what I buy?",
-        a: "Where a product offers installation, you can add it on the product page, at the price shown there. For anything else, ask us.",
+        a: "Where a product offers installation, you can add it on the product page, at the price shown there." + (STUDIO_SERVICES_LIVE ? " For anything else, ask us." : ""),
         href: "/support/installation#booking",
         hrefLabel: "Installation",
       },

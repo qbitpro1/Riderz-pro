@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { adminPage } from "@/lib/server/admin-auth";
@@ -9,6 +11,7 @@ export const metadata: Metadata = { title: "Builds", robots: { index: false, fol
 
 export default async function AdminBuildsPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   await adminPage("catalog", "/admin/builds");
+  if (!STUDIO_SERVICES_LIVE) redirect("/admin");
   const sp = await searchParams;
   const [builds, editing] = await Promise.all([listBuildsAdmin(), sp.edit && sp.edit !== "new" ? buildAdmin(sp.edit) : Promise.resolve(null)]);
   const showForm = sp.edit === "new" || editing !== null;

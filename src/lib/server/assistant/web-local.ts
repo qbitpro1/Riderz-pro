@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import "server-only";
 
 import { getCatalog } from "../catalog";
@@ -60,7 +61,7 @@ async function topicReply(intent: Intent, onlinePay: boolean): Promise<string | 
     case "delivery":
       return `Delivery is free on orders of ${inr(FREE_SHIPPING_OVER)} or more; below that it's a flat ${inr(SHIPPING_FEE)}. ${DISPATCH_PROMISE.replace("Dispatched", "In-stock orders are dispatched")}. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
     case "installation":
-      return "Installation can be added to products marked with the wrench: choose it on the product page, where its price is shown. For anything else, ask us on the Contact page.";
+      return "Installation can be added to products marked with the wrench: choose it on the product page, where its price is shown." + (STUDIO_SERVICES_LIVE ? " For anything else, ask us on the Contact page." : " We don't do other workshop work, such as body kits, paint protection film or tuning.");
     case "payment":
       return paymentReply(onlinePay);
     case "order_status":

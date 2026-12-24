@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -28,12 +29,12 @@ export async function generateMetadata({
   const { vehicle } = await params;
   const model = findModelBySlug(vehicle);
   if (!model) return {};
-  const title = `${model.name} Accessories & Modification — ${model.brand} ${model.name}`;
+  const title = `${model.name} Accessories${STUDIO_SERVICES_LIVE ? " & Modification" : ""} — ${model.brand} ${model.name}`;
   return pageMeta({
     title,
-    description: `Accessories, lighting, audio, interiors, PPF and ${
-      model.offroad ? "off-road" : "performance"
-    } upgrades for the ${model.brand} ${model.name}. Every part here is listed for this car.`,
+    description: `Accessories, lighting, audio, interior, covers and ${
+      model.offroad ? "off-road gear" : "performance parts"
+    } for the ${model.brand} ${model.name}. Every part here is listed for this car.`,
     path: `/accessories/${model.slug}`,
   });
 }
@@ -79,7 +80,7 @@ export default async function VehicleAccessoriesPage({
 
   const list = `car:${model.slug}`;
   const products = (await listingItems(list)) ?? [];
-  const facelift = FACELIFT_CONVERSIONS.filter((f) => f.modelSlug === model.slug);
+  const facelift = !STUDIO_SERVICES_LIVE ? [] : FACELIFT_CONVERSIONS.filter((f) => f.modelSlug === model.slug);
 
   const recommended = [
     "Floor mats and interior protection",
@@ -87,9 +88,9 @@ export default async function VehicleAccessoriesPage({
     "LED and projector lighting",
     "Audio — speakers, DSP, deadening",
     model.offroad ? "Off-road recovery and protection" : "Performance intake and exhaust",
-    "PPF and ceramic coating",
-    "Body kits and styling",
-    model.offroad ? "Lift kits and all-terrain tyres" : "Suspension and braking upgrades",
+    ...(STUDIO_SERVICES_LIVE
+      ? ["PPF and ceramic coating", "Body kits and styling", model.offroad ? "Lift kits and all-terrain tyres" : "Suspension and braking upgrades"]
+      : ["Car covers", "Boot organisers and phone holders"]),
   ];
 
   const faq = [
@@ -97,6 +98,7 @@ export default async function VehicleAccessoriesPage({
       q: `Do these parts fit every ${model.name} variant?`,
       a: `We stock variant-specific parts wherever the ${model.name} differs between trims — bumpers, lamp housings, seat patterns and speaker sizes all change between variants. Tell us your variant and year and we confirm before dispatch.`,
     },
+    ...(!STUDIO_SERVICES_LIVE ? [] : [
     {
       q: `How long does a full ${model.name} build take?`,
       a: "A lighting and audio package is usually two days. A full exterior and interior build runs three to six weeks depending on paint and parts lead times. We give you a dated schedule before we start.",
@@ -109,6 +111,7 @@ export default async function VehicleAccessoriesPage({
       q: "Can I get everything done in one visit?",
       a: `Yes. Bring the ${model.name} in once and we sequence the work — trim shop, paint, audio and mechanical — so it leaves finished rather than coming back four times.`,
     },
+    ]),
   ];
 
   return (
@@ -117,17 +120,17 @@ export default async function VehicleAccessoriesPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(itemListLd(`${model.brand} ${model.name} accessories`, sortItems(products, "popular").slice(0, 24).map((i) => ({ name: i.title, path: i.href })))) }} />
       <PageHero
         eyebrow={`${model.brand} ${model.name}`}
-        title={`${model.name.toUpperCase()} ACCESSORIES & MODIFICATION.`}
+        title={`${model.name.toUpperCase()} ACCESSORIES${STUDIO_SERVICES_LIVE ? " & MODIFICATION" : ""}.`}
         blurb={
           model.blurb ??
           `Everything for the ${model.brand} ${model.name} — accessories, lighting, audio, interiors, protection and ${
-            model.offroad ? "off-road hardware" : "performance upgrades"
+            model.offroad ? "off-road hardware" : "performance parts"
           }. Tell us your variant and year if you want fitment confirmed before you order.`
         }
         media={HERO_MEDIA[model.slug] ?? "openRoadRear"}
         actions={[
           { href: "#parts", label: "Shop parts", variant: "primary" },
-          { href: "/build", label: "Build this car", variant: "outline" },
+          ...(STUDIO_SERVICES_LIVE ? [{ href: "/build", label: "Build this car", variant: "outline" as const }] : []),
         ]}
         size="sm"
       >
@@ -228,7 +231,7 @@ export default async function VehicleAccessoriesPage({
               Ask
             </EnquiryButton>
             <Link href="/garage" className="btn btn-outline btn-block mt-3">
-              Ask about installation
+              {STUDIO_SERVICES_LIVE ? "Ask about installation" : "How installation works"}
             </Link>
           </div>
         </div>

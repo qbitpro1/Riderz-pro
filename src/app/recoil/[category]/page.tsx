@@ -45,7 +45,7 @@ export async function generateMetadata({
     description: `Buy RECOIL ${cat.name.toLowerCase()} at Riderzpro: ${cat.subcategories
       .slice(0, 6)
       .map((s) => s.name)
-      .join(", ")}. Authorised reseller, genuine product, installation available across India.`,
+      .join(", ")}. Authorised reseller, genuine product.`,
     path: `/recoil/${cat.slug}`,
   });
 }

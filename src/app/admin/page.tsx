@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { sqlOne } from "@/lib/db/client";
@@ -95,7 +96,9 @@ export default async function AdminHub({ searchParams }: { searchParams: Promise
     { href: "/admin/shopify", perm: "catalog", title: "Shopify export", text: "Product CSV for the Shopify import.", icon: FileSearch },
   ];
 
-  const mine = (tiles: Tile[]) => tiles.filter((t) => can(me.role, t.perm));
+  // Showing builds and pricing film are part of the workshop pages (src/lib/data/studio.ts).
+  const off = STUDIO_SERVICES_LIVE ? [] : ["/admin/builds", "/admin/ppf"];
+  const mine = (tiles: Tile[]) => tiles.filter((t) => can(me.role, t.perm) && !off.includes(t.href));
   const section = (title: React.ReactNode, tiles: Tile[]) =>
     mine(tiles).length > 0 ? (
       <>

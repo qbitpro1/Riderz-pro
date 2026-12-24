@@ -1524,4 +1524,40 @@ CREATE TABLE customer_password_links (
 CREATE INDEX customer_password_links_customer ON customer_password_links (customer_id, created_at DESC);
 `,
   },
+  {
+    // Riderzpro does no workshop work: its own products no longer say that it fits, tunes or tests them. Only the
+    // price list's exact words are changed, so a text the admin has rewritten stays (products.ts says the same).
+    id: "040_no_workshop_promises",
+    sql: `
+UPDATE catalog_products c SET detail = jsonb_set(c.detail, '{summary}', to_jsonb(replace(c.detail->>'summary', x.gone, ''))), updated_at = now()
+  FROM (VALUES
+    ('bi-led-projector-headlamp-upgrade', ' Halogen housings are opened, refitted and resealed in-house.'),
+    ('riderzpro-signature-component-set', ' Tuned in our room on the same reference monitors we use for every Signature build.'),
+    ('12000lb-winch-synthetic', ' Fitted on a rated cradle, wired on 70 mm² cable with an isolator.'),
+    ('raised-air-intake-snorkel', ' Cut, sealed and pressure-tested in-house — a leaking snorkel is worse than no snorkel.'),
+    ('all-terrain-tyre-set', ' Fitted, balanced, aligned and pressure-set for your actual load.')
+  ) AS x(slug, gone)
+ WHERE c.slug = x.slug AND position(x.gone IN c.detail->>'summary') > 0;
+
+WITH x(slug, was, now_is) AS (VALUES
+    ('bi-led-projector-headlamp-upgrade', 'Housings resealed with butyl — no fogging', NULL::text),
+    ('bi-led-projector-headlamp-upgrade', 'Aimed on a beam setter before handover', NULL),
+    ('12000lb-winch-synthetic', 'Fitted on a load-rated cradle, not a bumper bracket', 'Mounts on a load-rated cradle, not a bumper bracket'),
+    ('2-inch-lift-kit', 'Wheel alignment and headlamp re-aim included', NULL),
+    ('2-inch-lift-kit', 'Fitment must comply with local RTO rules — we advise before we build', 'Fitment must comply with local RTO rules'),
+    ('raised-air-intake-snorkel', 'Sealed airbox transition, pressure-tested after fitting', 'Sealed airbox transition'),
+    ('raised-air-intake-snorkel', 'Body cut sealed with automotive-grade primer and edge trim', NULL),
+    ('all-terrain-tyre-set', 'Fitting, balancing and alignment included', NULL),
+    ('cat-back-exhaust-system', 'Modifications must comply with Indian motor vehicle rules; we set it up accordingly', 'Modifications must comply with Indian motor vehicle rules'),
+    ('big-brake-kit-front', 'Bedded in on a road test before handover', NULL),
+    ('coilover-suspension-kit', 'Corner-balanced and aligned after fitting', NULL)
+)
+UPDATE catalog_products c
+   SET updated_at = now(), detail = jsonb_set(c.detail, '{highlights}', (
+     SELECT coalesce(jsonb_agg(coalesce(x.now_is, h.text) ORDER BY h.n) FILTER (WHERE x.was IS NULL OR x.now_is IS NOT NULL), '[]'::jsonb)
+       FROM jsonb_array_elements_text(c.detail->'highlights') WITH ORDINALITY AS h(text, n)
+       LEFT JOIN x ON x.slug = c.slug AND x.was = h.text))
+ WHERE EXISTS (SELECT 1 FROM x WHERE x.slug = c.slug AND c.detail->'highlights' ? x.was);
+`,
+  },
 ];

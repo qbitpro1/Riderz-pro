@@ -8,6 +8,7 @@ import { forCar } from "@/lib/catalog/family";
 import type { FamilyMember, ShopItem } from "@/lib/catalog/types";
 import { MEDIA } from "@/lib/media";
 import { CATEGORIES } from "@/lib/data/products";
+import { studioProduct } from "@/lib/data/studio";
 import type { ProductDetail, ProductVariant } from "@/lib/store/types";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import { ApiError } from "./http";
@@ -237,6 +238,7 @@ async function load(): Promise<CatalogSnapshot> {
   const details = new Map<string, ProductDetail>();
   const families = new Map<string, ProductDetail[]>();
   for (const r of rows) {
+    if (studioProduct(r.slug)) continue;
     const p = present(r, byRating.get(r.slug));
     details.set(r.slug, p.detail);
     if (p.detail.variant) {

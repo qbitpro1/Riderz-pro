@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
@@ -32,6 +34,7 @@ const LEAD_FIELDS = [
 
 export default async function PpfAdminPage() {
   await adminPage("catalog", "/admin/ppf");
+  if (!STUDIO_SERVICES_LIVE) redirect("/admin");
   const publishable = PPF_FILMS.filter(isPublishable);
   const totalFields = PPF_FILMS.reduce((n, f) => n + verifiedFieldCount(f).total, 0);
   const verifiedFields = PPF_FILMS.reduce((n, f) => n + verifiedFieldCount(f).verified, 0);

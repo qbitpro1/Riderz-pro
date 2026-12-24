@@ -181,7 +181,7 @@ export const DEPARTMENTS: Department[] = [
     name: "Lighting Solutions",
     short: "Lighting",
     tagline: "Be seen. See everything.",
-    blurb: "Projector conversions, LED bulbs, DRLs, fog lamps and auxiliary bars, wired with relays and fused properly.",
+    blurb: "Projector lamps, LED bulbs, DRLs, fog lamps and auxiliary bars.",
     image: "tailLightBokeh",
     groups: [
       { slug: "headlamps", name: "Headlamps & Projectors", subs: ["Projector lamps", "Projector headlamps"] },

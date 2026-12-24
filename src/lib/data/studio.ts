@@ -1,21 +1,43 @@
 /**
- * STUDIO SERVICES (PPF, audio installation, custom interiors)
+ * WORKSHOP SERVICES (PPF, audio installation, interiors, body kits, off-road builds, tuning, "Build your car")
  *
- * These pages describe work done in our own studio. Until the owner confirms the studio is taking
- * bookings, they stay reachable by link but are left out of the menus, the home page, site search,
- * the sitemap and search engines (robots.txt). Set NEXT_PUBLIC_STUDIO_SERVICES_LIVE=true on the
- * server and rebuild to show them everywhere again.
+ * These pages sell work done on the customer's car in a workshop. Riderzpro doesn't offer that now, so they
+ * are off: each address answers with a temporary redirect to the closest shelf of the shop (src/proxy.ts),
+ * and nothing links to them (menus, home, search, sitemap, texts). Nothing is deleted: set
+ * NEXT_PUBLIC_STUDIO_SERVICES_LIVE=true on the server and rebuild to have them all back.
+ *
+ * Not part of this: products of the same kind (lift kits, spoilers…), and installation as a choice on a
+ * product (src/lib/store/install.ts).
  */
 export const STUDIO_SERVICES_LIVE = process.env.NEXT_PUBLIC_STUDIO_SERVICES_LIVE === "true";
 
-export const STUDIO_PATHS = ["/ppf", "/audio", "/interiors"] as const;
+/** Each page (with everything below it) and where it leads while it is off. src/proxy.ts lists them again in its matcher. */
+export const STUDIO_PATHS: Record<string, string> = {
+  "/ppf": "/shop/covers-guards",
+  "/audio": "/shop/multimedia",
+  "/interiors": "/shop/interior",
+  "/body-kits": "/shop/exterior",
+  "/off-road": "/shop/off-roading",
+  "/performance": "/shop/accessories",
+  "/build": "/shop",
+  "/builds": "/shop",
+  "/car-modification": "/shop",
+  "/suv-modification": "/shop/off-roading",
+};
 
-/** True for a link to a studio page while those pages are hidden. */
-export function studioHidden(href: string): boolean {
-  if (STUDIO_SERVICES_LIVE) return false;
-  const path = href.replace(/^https?:\/\/[^/]+/, "");
-  return STUDIO_PATHS.some((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}#`) || path.startsWith(`${p}?`));
+/** Products that are workshop work with a price. Off the shop with the rest. */
+const STUDIO_PRODUCTS = new Set(["stage-1-ecu-remap"]);
+
+/** Where a link to a workshop page leads while those pages are off; null for every other link. */
+export function studioRedirect(href: string): string | null {
+  if (STUDIO_SERVICES_LIVE) return null;
+  const path = href.replace(/^https?:\/\/[^/]+/, "").replace(/[?#].*$/, "");
+  return STUDIO_PATHS[`/${path.split("/")[1]?.toLowerCase()}`] ?? null;
 }
 
-/** Drops links to hidden studio pages from a list. */
+export const studioHidden = (href: string): boolean => studioRedirect(href) !== null;
+
+export const studioProduct = (slug: string): boolean => !STUDIO_SERVICES_LIVE && STUDIO_PRODUCTS.has(slug);
+
+/** Drops links to workshop pages from a list while they are off. */
 export const withoutHiddenStudio = <T extends { href: string }>(links: T[]): T[] => links.filter((l) => !studioHidden(l.href));

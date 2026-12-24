@@ -1,5 +1,5 @@
 import { DISPATCH_PROMISE } from "@/lib/store/shipping";
-import { withoutHiddenStudio } from "@/lib/data/studio";
+import { STUDIO_SERVICES_LIVE, withoutHiddenStudio } from "@/lib/data/studio";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Photo } from "@/components/ui/Photo";
@@ -374,7 +374,7 @@ export default async function HomePage() {
             </ul>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/garage" className="btn btn-primary">
-                Ask about installation
+                {STUDIO_SERVICES_LIVE ? "Ask about installation" : "How installation works"}
                 <Icon name="arrow" size={16} />
               </Link>
               {SERVICES.map((s) => (

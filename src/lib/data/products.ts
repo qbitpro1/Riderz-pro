@@ -313,12 +313,10 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     image: "chromeGrille",
     hasVideo: true,
     summary:
-      "A proper projector retrofit with a sharp cut-off line — bright for you, not blinding for oncoming traffic. Halogen housings are opened, refitted and resealed in-house.",
+      "A proper projector retrofit with a sharp cut-off line — bright for you, not blinding for oncoming traffic.",
     features: [
       "3-inch bi-LED projector, 6000 K, sharp cut-off",
-      "Housings resealed with butyl — no fogging",
       "CANbus decoder included, no dash errors",
-      "Aimed on a beam setter before handover",
     ],
     specs: [
       { label: "Output", value: "55 W per side, 5200 lm" },
@@ -453,7 +451,7 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     gallery: ["studioMonitors"],
     hasVideo: true,
     summary:
-      "Woven-glass-fibre midbass, silk-dome tweeter and a real passive crossover you can bi-amp later. Tuned in our room on the same reference monitors we use for every Signature build.",
+      "Woven-glass-fibre midbass, silk-dome tweeter and a real passive crossover you can bi-amp later.",
     features: [
       "165 mm woven glass-fibre cone, cast alloy basket",
       "28 mm silk dome tweeter with adjustable +3 dB tilt",
@@ -860,13 +858,13 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     delivery: "5–7 days",
     image: "suvDesertRocks",
     summary:
-      "Series-wound motor, three-stage planetary gearbox and 26 m of 10 mm synthetic rope. Fitted on a rated cradle, wired on 70 mm² cable with an isolator.",
+      "Series-wound motor, three-stage planetary gearbox and 26 m of 10 mm synthetic rope.",
     features: [
       "12,000 lb (5,443 kg) single-line pull",
       "26 m × 10 mm synthetic rope with hawse fairlead",
       "IP68 sealed solenoid pack",
       "Wired and wireless controllers included",
-      "Fitted on a load-rated cradle, not a bumper bracket",
+      "Mounts on a load-rated cradle, not a bumper bracket",
     ],
     specs: [
       { label: "Pull", value: "5,443 kg single line" },
@@ -901,8 +899,7 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
       "Progressive-rate coils, 50 mm lift",
       "Twin-tube gas dampers, rebuildable",
       "Corrected bump stops, brake lines and panhard where needed",
-      "Wheel alignment and headlamp re-aim included",
-      "Fitment must comply with local RTO rules — we advise before we build",
+      "Fitment must comply with local RTO rules",
     ],
     specs: [
       { label: "Lift", value: "50 mm (2 inch)" },
@@ -963,12 +960,11 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     delivery: "5–7 days",
     image: "suvGrille",
     summary:
-      "UV-stabilised LLDPE with a sealed transition to the airbox. Cut, sealed and pressure-tested in-house — a leaking snorkel is worse than no snorkel.",
+      "UV-stabilised LLDPE with a sealed transition to the airbox.",
     features: [
       "UV-stabilised LLDPE, will not chalk",
-      "Sealed airbox transition, pressure-tested after fitting",
+      "Sealed airbox transition",
       "Ram-head rotates for dust or wading orientation",
-      "Body cut sealed with automotive-grade primer and edge trim",
     ],
     specs: [
       { label: "Material", value: "UV-stabilised LLDPE" },
@@ -1060,12 +1056,11 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
     delivery: "4–6 days",
     image: "exhaustSpray",
     summary:
-      "A three-ply sidewall A/T that still behaves on the highway. Fitted, balanced, aligned and pressure-set for your actual load.",
+      "A three-ply sidewall A/T that still behaves on the highway.",
     features: [
       "Three-ply sidewall, cut and chip resistant",
       "Highway-quiet tread pattern with siping for wet grip",
       "Sizes from 215/75 R15 to 285/60 R18",
-      "Fitting, balancing and alignment included",
     ],
     specs: [
       { label: "Type", value: "All-terrain, 3PMSF rated" },
@@ -1135,7 +1130,7 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
       "Catalytic converter retained — road legal",
       "Optional vacuum-actuated valve",
       "Sound level kept within CMVR limits",
-      "Modifications must comply with Indian motor vehicle rules; we set it up accordingly",
+      "Modifications must comply with Indian motor vehicle rules",
     ],
     specs: [
       { label: "Material", value: "304 stainless, 2.5\" bore" },
@@ -1203,7 +1198,6 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
       "Forged monoblock 4-piston calipers",
       "330 mm two-piece floating discs",
       "Stainless braided lines and DOT 5.1 fluid",
-      "Bedded in on a road test before handover",
     ],
     specs: [
       { label: "Caliper", value: "Forged 4-piston monoblock" },
@@ -1236,7 +1230,6 @@ const HOUSE_PRODUCTS: (Omit<Product, "category"> & { category: string })[] = [
       "32-way rebound damping adjustment",
       "Independent ride-height and preload settings",
       "Rebuildable and revalvable",
-      "Corner-balanced and aligned after fitting",
     ],
     specs: [
       { label: "Adjustment", value: "32-way rebound" },

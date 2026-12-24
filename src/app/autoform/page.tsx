@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
@@ -115,7 +116,7 @@ export default function AutoformPage() {
             </ul>
             <p className="mt-3 text-xs leading-relaxed text-chalk/85">
               Airbag compatibility in particular is a safety question. Ask us and we will confirm it
-              with Autoform for your exact car before anything is fitted.
+              with Autoform for your exact car before anything is made.
             </p>
           </div>
         </div>
@@ -276,17 +277,25 @@ export default function AutoformPage() {
           </div>
 
           <div className="card p-6">
-            <p className="font-display text-lg font-extrabold uppercase">Book a fitting</p>
+            <p className="font-display text-lg font-extrabold uppercase">{STUDIO_SERVICES_LIVE ? "Book a fitting" : "Made for your car"}</p>
             <p className="mt-2 text-sm text-ash">
               Autoform sets are made to order for your car. We take the order, confirm the pattern for
-              your exact variant, and arrange the fitting with you.
+              your exact variant{STUDIO_SERVICES_LIVE ? ", and arrange the fitting with you" : " before it is made"}.
             </p>
-            <EnquiryButton id="enquire" topic="installation" message={"Hi Riderzpro, I want to book Autoform seat cover fitting. My car is: "} className="btn btn-primary btn-block mt-5">
-              Ask about Autoform installation
-            </EnquiryButton>
-            <Link href="/garage" className="btn btn-outline btn-block mt-3">
-              Installation
-            </Link>
+            {STUDIO_SERVICES_LIVE ? (
+              <>
+                <EnquiryButton id="enquire" topic="installation" message={"Hi Riderzpro, I want to book Autoform seat cover fitting. My car is: "} className="btn btn-primary btn-block mt-5">
+                  Ask about Autoform installation
+                </EnquiryButton>
+                <Link href="/garage" className="btn btn-outline btn-block mt-3">
+                  Installation
+                </Link>
+              </>
+            ) : (
+              <EnquiryButton id="enquire" topic="product" message={"Hi Riderzpro, I have a question about Autoform seat covers. My car is: "} className="btn btn-primary btn-block mt-5">
+                Ask about your car
+              </EnquiryButton>
+            )}
           </div>
         </div>
       </section>
