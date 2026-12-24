@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db/client";
-import { ApiError, guardMutation, ok, rateLimit, route } from "@/lib/server/http";
+import { ApiError, guardMutation, ok, rateLimit, readForm, route } from "@/lib/server/http";
 import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
 import { readSheet } from "@/lib/server/sheet";
 
@@ -17,7 +17,7 @@ export const POST = route(async (req: Request) => {
   if (Number(req.headers.get("content-length") ?? 0) > 5 * 1024 * 1024) throw new ApiError(413, "too_large", "The sheet must be under 5 MB.");
   const vendor = await requireVendor(CAN_RUN_SHOP);
   await rateLimit(`product-sheet:${vendor.id}`, 60, 60 * 60);
-  const file = (await req.formData()).get("file");
+  const file = (await readForm(req)).get("file");
   if (!(file instanceof File)) throw new ApiError(400, "no_file", "Choose your product sheet.");
   const { headers, rows } = await readSheet(file);
 

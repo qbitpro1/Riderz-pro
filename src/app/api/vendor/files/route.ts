@@ -1,4 +1,4 @@
-import { ApiError, guardMutation, ok, rateLimit, route } from "@/lib/server/http";
+import { ApiError, guardMutation, ok, rateLimit, readForm, route } from "@/lib/server/http";
 import { CAN_EDIT_ONBOARDING, CAN_RUN_SHOP, CAN_SELL, requireVendor } from "@/lib/server/session";
 import { FILE_KINDS, isDocument, saveFile, type FileKind } from "@/lib/server/files";
 import { fileHref } from "@/lib/vendor/types";
@@ -17,7 +17,7 @@ export const POST = route(async (req: Request) => {
   if (declared > 16 * 1024 * 1024) throw new ApiError(413, "file_too_large", "Photos must be under 15 MB, documents under 5 MB.");
 
   const vendor = await requireVendor();
-  const form = await req.formData();
+  const form = await readForm(req);
   const kind = String(form.get("kind") ?? "") as FileKind;
   // Product photos have their own, larger allowance: a catalogue upload brings a folder of them.
   // A 500-product sheet with up to 8 photos each fits in one hour.

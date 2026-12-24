@@ -1,4 +1,4 @@
-import { ApiError, guardMutation, ok, rateLimit, route } from "@/lib/server/http";
+import { ApiError, guardMutation, ok, rateLimit, readForm, route } from "@/lib/server/http";
 import { requireAdmin } from "@/lib/server/admin-auth";
 import { saveAdminPhoto, saveCatalogPhoto } from "@/lib/server/files";
 
@@ -14,7 +14,7 @@ export const POST = route(async (req: Request) => {
   const declared = Number(req.headers.get("content-length") ?? 0);
   if (declared > 26 * 1024 * 1024) throw new ApiError(413, "file_too_large", "Photos must be under 25 MB.");
   const me = await requireAdmin("catalog");
-  const form = await req.formData();
+  const form = await readForm(req);
   const kind = String(form.get("kind") ?? "");
   const file = form.get("file");
   if (kind !== "car_photo" && kind !== "build_photo" && kind !== "catalog_photo") throw new ApiError(400, "bad_kind", "Unknown photo type.");

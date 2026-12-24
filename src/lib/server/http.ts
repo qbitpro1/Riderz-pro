@@ -110,6 +110,15 @@ export async function readJson<S extends z.ZodTypeAny>(req: Request, schema: S, 
   return parsed.data;
 }
 
+/** The form of an upload. Anything else in its place is the sender's mistake (400), not a fault of ours. */
+export async function readForm(req: Request): Promise<FormData> {
+  try {
+    return await req.formData();
+  } catch {
+    throw new ApiError(400, "bad_form", "The upload could not be read. Please try again.");
+  }
+}
+
 /**
  * The visitor's IP for rate limits. Only headers the host itself sets are trusted: on Vercel
  * x-vercel-forwarded-for (read only when the VERCEL setting says the site runs there, because any
