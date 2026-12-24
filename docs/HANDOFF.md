@@ -10,10 +10,10 @@ the main checkout, never committed).
 Riderzpro (https://riderzpro.com) sells car and bike accessories in India. One Next.js app serves the website, the
 seller, admin and rider panels, and the API of the Android app in `mobile/`.
 
-- **Live (`main`, afc7b87):** website, panels, group 1 of the audit fixes.
-- **On `stage`, not live:** everything below under "Waiting for release".
-- **Android app:** 1.0.0 was built before the audit. Its texts are out of date, so a new build is needed after the
-  release. Nothing is on Google Play yet. The iPhone app was never built.
+- **Live:** what `main` holds. afc7b87 was live before the release described in section 4.
+- **On `stage`:** the same, plus whatever came after the last release (`git log origin/main..origin/stage`).
+- **Android app:** 1.0.0 was built before the audit and its texts are out of date. The code is at 1.0.1 and waits for a
+  build (section 5B). Nothing is on Google Play yet. The iPhone app was never built.
 
 The goal is a shop as fast, clear and dependable as the big ones, without known serious bugs.
 
@@ -47,9 +47,10 @@ The goal is a shop as fast, clear and dependable as the big ones, without known 
 | Shop lists | first 24 products in the page, the rest on demand | Back returns to the same place |
 | Photos | `/api/files`, `next.config.ts`, `src/lib/old-image.ts`, `deploy/nginx` | WebP only. Never remove a width installed apps ask for |
 | Forgotten password | `password-links.ts` | Owner or support makes a one-use link after ringing the customer |
+| Google sign-in | `google-auth.ts`, `google-token.ts`, `deploy/google-keys.sh` | Built for the website and Android. Hidden until the two keys are on the server; the script puts them there. Read at start, so no new build |
 | Database limits | `src/lib/db/client.ts` | 5 s to connect, 15 s per statement; `sqlSlow` for long work |
 
-## 4. Waiting for release (on `stage`, not live)
+## 4. The release after afc7b87
 
 Migrations 038 (indexes), 039 (password links), 040 (removes workshop promises from the exact old texts of nine own
 products).
@@ -59,47 +60,45 @@ products).
 - **Shopping:** new search, true texts, Ask AI no longer covers prices on phones, cash limit after the coupon.
 - **Panels:** password links, no approval of an edit that changed meanwhile, correct sales reports, seller application
   that could get stuck, readable colours, keyboard use, form errors.
-- **Workshop pages hidden.**
-- **Releases without building on the server:** `deploy/build-for-server.sh` and `deploy/release.sh`, rehearsed with
-  `scripts/test-release.sh` (27 scenarios). Never run on the real server yet.
-- **New nginx files** in `deploy/nginx`. Not installed yet.
+- **Workshop pages hidden,** and since the last crawl also every text that still promised such work.
+- **Uploads:** a request that isn't a form gets a clear answer (400); refreshing the demo store has a limit.
+- **Releases without building on the server:** `deploy/build-for-server.sh` and `deploy/release.sh`.
+- **New nginx files** in `deploy/nginx`.
 
-Checked on 24 December on the embedded database: types, lint, 194 unit tests, production build, 89 end-to-end flows; app:
-types, lint, 143 tests. The Node check and the passing on of build settings in `build-for-server.sh` came after its
-last real build: make one test build with `--only-build` before the release.
+How it was checked is in section 6, "Last full run".
 
-## 5. Remaining work, in this order
+## 5. The work list
 
-### A. Finish the hidden workshop pages
-The commit is reviewed and has tests. Its last step was cut off: crawl the whole site with the switch off, look at the
-visible text of every page, menu, assistant answer, FAQ, policy, sitemap and the app's texts for promises that
-Riderzpro fits, tunes, builds or modifies cars, or asks for a 40% advance. Then build once with the switch on and see
-the pages return. Off-Roading and other products stay.
+### A. Workshop pages: done
+Every page was crawled with the switch off (456 pages) and on (527 pages): no link to a hidden page, no broken page.
+The texts that promised fitting, tuning or a quote "after seeing the car" now follow the switch too, also the results
+of `/build-audio`, which no link leads to. `studio.test.ts` keeps it so.
 
-### B. The app (`mobile/`)
-1. Read the rest of its code. Try offline start, slow and failing answers, an expired session, a product that is gone,
-   empty lists, the back button, rotation, very large text, light and dark.
-2. Work at start-up; deep links (`https://riderzpro.com/products/...`, `/sellers/...`, `riderzpro://`).
-3. Texts: receipts instead of GST invoices, forgotten password, installation, no workshop promises.
-   `mobile/store/listing.md` and `privacy-answers.md` must be true.
-4. Six Expo packages are one patch behind (`expo-doctor` names them). Update if every check still passes.
-5. Set version 1.0.1. Build only after the release and with the owner's OK (few free builds a month):
-   `production-apk` for phones, `production` for the Google Play file. Check name, icon, splash, signature, server
+### B. The app (`mobile/`): code done, needs a phone
+Done for 1.0.1: the cash limit counts after the coupon, as on the server; website and `riderzpro://` links without a
+page go home (a seller's shop page stays in the browser); a cart without connection can be tried again; a product that
+is gone leads on; new results start at the top; six Expo packages; `store/listing.md` says what the shop sells today.
+
+Still to do, with the owner's OK for each build (few free builds a month):
+1. `production-apk` for phones, `production` for the Google Play file. Check name, icon, splash, signature, server
    address and 16 KB alignment of both.
+2. Everything under "App on a real phone" in section 6. Look first at typing in the address and message forms on
+   Android 15 and later: the keyboard must not cover the field.
+3. When online payment or bike products start, change `store/listing.md` as it says at its top.
 
-### C. Second security pass over everything new since 9eedab2
-List every new or changed route and server function: who may call it, whose data it touches, limits, what it returns.
-Then try to break it on a local copy (section 6, "Security").
+### C. Second security pass: done
+Everything new or changed since 9eedab2 was read, and all 195 API routes and 35 admin pages were tried on a local
+production build with Postgres: signed out, with every role, as another customer, with other sites' requests, made-up
+values, disguised files, repeated and simultaneous requests. What was wrong is fixed; one suggestion about older code
+went to the owner directly.
 
-### D. Small open points
-- One seller page is 2 pixels too wide at 320; a few very short button labels.
-- Run the previous version (afc7b87) once against a database with migrations 038 to 040.
-- Run the end-to-end flows once more on Postgres as well as on the embedded database.
+### D. Small open points: done
+The seller page that was too wide at 320 pixels, bare button names, afc7b87 on a database with migrations 038 to 040
+(it works, also beside the new version), and the end-to-end flows on Postgres and on the embedded database.
 
-### E. Clean-up, last, in separate commits
-Unused: `tooltip`, `label` and `toggle` in `src/components/ui` and their libraries, `src/lib/client/leads.ts`, about 27 exports,
-a possible single use of `framer-motion`. Prove each one unused (dynamic imports, routes, scripts, settings, older
-apps). Refresh old documents. Workshop pages are not dead code.
+### E. Clean-up: done
+30 unused exports, `tooltip`, `label` and `toggle` with their two libraries, and `src/lib/client/leads.ts`.
+`framer-motion` stays: a workshop page uses it.
 
 ### F. Release, with the owner's OK
 1. All checks green, `stage` pushed, GitHub's checks green, then `main`.
@@ -129,6 +128,14 @@ Automatic checks: `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run
 `bash scripts/test-release.sh`, `bash scripts/test-nginx.sh`; in `mobile/`: `npx tsc --noEmit`, `npm run lint`,
 `npx jest`, `npx expo export --platform all`, `npx expo-doctor`. The end-to-end test uses ports 3103 and 4601 and the
 local database alone: stop other local servers of the same folder first.
+
+**Last full run, 24 December 2026, `stage` adceb44, all passed:** types, lint, 194 unit tests; 89 end-to-end flows on
+Postgres and again on the embedded database; orders 20 (Postgres) and 18 (embedded), payments 29, payment signatures
+18, invoices and messages 23, sign-in codes 18; the release rehearsal (27 scenarios) and the nginx files; the app's types,
+lint, 146 tests, `expo-doctor` and both bundles. On the real release file, with Node 22 and Postgres: 1,194 attempts
+to misuse routes, the main paths of a shopper and an owner, 20 shoppers at once, the database frozen and stopped,
+Google sign-in with and without keys (made-up ones). In the browser: the changed pages, 65 products at 320 pixels, and in the app's
+preview an offline cart, a product that is gone, an unknown link, and a coupon that brings a cash order under its limit.
 
 Then by hand on a local copy, on a phone and a desktop size, light and dark. Expected results in brackets.
 
@@ -190,6 +197,8 @@ products without one, real stock numbers, the courier.
 
 ## 8. Good to know
 - Next.js here differs from what you may remember: read `node_modules/next/dist/docs/` first.
+- `npm install` and `npm uninstall` can drop the packages of other computers (`@rolldown/binding-linux-...`) from
+  `package-lock.json`; GitHub's checks then fail. Look at `git diff package-lock.json` before committing it.
 - PGlite accepts some SQL that Postgres refuses, such as `count(*) ... FOR UPDATE`. Test locks and casts on Postgres.
 - One process at a time can use the embedded database.
 - `mobile/` has its own packages: run `npm ci` there after switching branches.
