@@ -20,6 +20,14 @@ describe("api", () => {
     globalThis.fetch = answer(500, null);
     expect((await failure(api("/x"))).kind).toBe("broken");
   });
+  it("calls an answer that stops halfway a slow connection, not a fault of ours", async () => {
+    jest.useFakeTimers();
+    globalThis.fetch = jest.fn(async (_url, init) => ({ ok: true, status: 200, json: () => new Promise((_, no) => init!.signal!.addEventListener("abort", () => no(new Error("Aborted")))) })) as unknown as typeof fetch;
+    const asked = failure(api("/x"));
+    await jest.advanceTimersByTimeAsync(16_000);
+    jest.useRealTimers();
+    expect((await asked).kind).toBe("offline");
+  });
 });
 
 describe("photo", () => {

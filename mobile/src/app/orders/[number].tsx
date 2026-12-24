@@ -199,7 +199,7 @@ function Parcel({ part: p, order: o, live }: { part: OrderPart; order: Order; li
           <View style={styles.grow}>
             <Text variant="strong">{i.title}</Text>
             <Text variant="small" color="muted">
-              {[i.variant, `Quantity ${i.qty}`, i.installPrice > 0 ? "with installation" : null].filter(Boolean).join(" · ")}
+              {[i.variant, `Quantity ${i.qty}`, i.installPrice > 0 ? `with installation ${rupees(i.installPrice)}${i.qty > 1 ? " each" : ""}` : null].filter(Boolean).join(" · ")}
             </Text>
           </View>
           <Text variant="strong">{rupees(i.lineTotal)}</Text>

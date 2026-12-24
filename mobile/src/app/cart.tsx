@@ -19,7 +19,7 @@ export default function Cart() {
   const router = useRouter();
   const me = useMe();
   const { bottom } = useSafeAreaInsets();
-  const { lines, priced, last, items, error } = usePricedCart();
+  const { lines, priced, last, items, error, retry, checking } = usePricedCart();
   const config = useConfig().data;
   const freeOver = config?.delivery.freeOver;
 
@@ -41,9 +41,12 @@ export default function Cart() {
         ))}
       </Card>
       {error && !priced && (
-        <Text variant="small" color="gold">
-          {error.message} The prices shown are the last ones we knew.
-        </Text>
+        <View style={styles.free}>
+          <Text variant="small" color="gold" accessibilityLiveRegion="polite">
+            {error.message} The prices shown are the last ones we knew.
+          </Text>
+          <Button title="Try again" kind="outline" busy={checking} onPress={() => void retry()} />
+        </View>
       )}
       <Card>
         <CouponBox lines={lines} coupon={coupon} />
@@ -62,7 +65,7 @@ export default function Cart() {
       </Card>
     </ScrollView>
       <View style={[styles.foot, { paddingBottom: bottom + space.md, borderTopColor: c.line }]}>
-        <Button title={!priced ? "Checking prices…" : priced.ready ? `Checkout · ${rupees(total)}` : "Remove what can't be ordered"} kind="accent" full disabled={!priced?.ready} onPress={() => router.push(me ? "/checkout" : { pathname: "/sign-in", params: { next: "/checkout" } })} />
+        <Button title={!priced ? (error && !checking ? "Prices not checked yet" : "Checking prices…") : priced.ready ? `Checkout · ${rupees(total)}` : "Remove what can't be ordered"} kind="accent" full disabled={!priced?.ready} onPress={() => router.push(me ? "/checkout" : { pathname: "/sign-in", params: { next: "/checkout" } })} />
       </View>
     </View>
   );

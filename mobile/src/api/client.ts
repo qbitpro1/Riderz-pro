@@ -48,7 +48,10 @@ export async function api<T>(path: string, { method = "GET", body, signal, once 
       headers: { "X-Riderzpro-App": APP, Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(once ? { "Idempotency-Key": once } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    data = await res.json().catch(() => null);
+    data = await res.json().catch((err: unknown) => {
+      if (stop.signal.aborted) throw err; // too slow, or the screen moved on: not an answer from the server
+      return null;
+    });
   } catch (err) {
     if (signal?.aborted) throw err; // the screen moved on; nobody is waiting
     throw new ApiFailure("offline", "Check your internet connection and try again.");

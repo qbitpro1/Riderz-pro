@@ -62,8 +62,8 @@ export default function Checkout() {
   const total = coupon.answer?.total ?? totals?.total ?? null;
   const online = config?.payments.online ?? false;
   const cod = config?.payments.cod ?? false;
-  // The server's limit is on the total before a coupon.
-  const codOver = totals !== undefined && config !== undefined && totals.total > config.payments.codMax;
+  // The server's limit is on what is collected at the door: after a coupon.
+  const codOver = total !== null && config !== undefined && total > config.payments.codMax;
   const pay: PayBy | null = picked === "cod" && codOver ? null : (picked ?? (online ? "online" : cod && !codOver ? "cod" : null));
   const missing = !address ? "Add an address" : !priced ? "Checking prices…" : !priced.ready ? "Fix the cart first" : coupon.checking ? "Checking coupon…" : coupon.problem ? "Remove the coupon first" : !pay ? (codOver && !online ? `Cash on delivery is up to ${rupees(config.payments.codMax)}` : "Choose how to pay") : null;
 

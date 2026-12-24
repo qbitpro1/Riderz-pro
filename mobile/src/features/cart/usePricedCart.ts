@@ -20,6 +20,8 @@ export function usePricedCart() {
     return () => clearTimeout(t);
   }, [lines]);
   const prices = useCartPrices(toRequest(asked), useHeldKey());
-  const priced = prices.data && same(prices.data, lines) ? prices.data : null;
-  return { lines, priced, /** The last answer, for each line's note while a new one is on its way. */ last: prices.data ?? null, items: priced?.totals.items ?? roughTotal(lines), error: prices.error, retry: prices.refetch };
+  // While a new answer is on its way the last one is still here. It is about this cart only if installation is the same too.
+  const old = prices.isPlaceholderData || asked.some((l, i) => l.install !== lines[i]?.install);
+  const priced = prices.data && !old && same(prices.data, lines) ? prices.data : null;
+  return { lines, priced, /** The last answer, for each line's note while a new one is on its way. */ last: prices.data ?? null, items: priced?.totals.items ?? roughTotal(lines), error: prices.error, retry: prices.refetch, checking: prices.isFetching };
 }

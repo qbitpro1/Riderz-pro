@@ -1,5 +1,6 @@
-import { FlashList } from "@shopify/flash-list";
-import { useMemo, useRef, useState, type ReactElement } from "react";
+import type { ProductCard } from "@contract";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useProducts, type Filters } from "@/api/queries";
 import { useCarSlug, useShopper } from "@/stores/shopper";
@@ -40,6 +41,9 @@ export function ProductGrid({ base, beside = 0, header, empty, bottom = 0 }: Pro
 
   const filters = useMemo<Filters>(() => ({ ...base, ...mine, ...(carSlug ? { car: carSlug } : {}) }), [base, mine, carSlug]);
   const list = useProducts(filters);
+  // Another search, sort or filter starts at the top, not in the middle of the new results.
+  const grid = useRef<FlashListRef<ProductCard>>(null);
+  useEffect(() => grid.current?.scrollToOffset({ offset: 0, animated: false }), [filters]);
   const first = list.data?.pages[0];
   const products = useMemo(() => list.data?.pages.flatMap((p) => p.products) ?? [], [list.data]);
   const pad = beside ? GAP : space.lg;
@@ -76,6 +80,7 @@ export function ProductGrid({ base, beside = 0, header, empty, bottom = 0 }: Pro
   return (
     <View style={styles.fill}>
       <FlashList
+        ref={grid}
         data={products}
         numColumns={COLUMNS}
         keyExtractor={(p) => p.lineId}

@@ -8,7 +8,7 @@ import { useSession } from "@/stores/session";
 import { googleOffered } from "./google";
 
 const mockBack = jest.fn();
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack, replace: jest.fn() }), useLocalSearchParams: () => ({}) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: jest.fn() }), useLocalSearchParams: () => ({}) }));
 jest.mock("react-native-safe-area-context", () => jest.requireActual("react-native-safe-area-context/jest/mock").default);
 jest.mock("@/lib/haptics", () => ({ haptic: { success: jest.fn(), error: jest.fn() } }));
 jest.mock("@/platform/vault", () => ({ readSecret: () => null, keepSecret: () => {} }));

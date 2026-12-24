@@ -42,7 +42,7 @@ const GOOGLE_KEEP = ["-if class androidx.credentials.CredentialManager", "-keep 
 const config: ExpoConfig = {
   name,
   slug: "riderzpro",
-  version: "1.0.0",
+  version: "1.0.1",
   // Small fixes reach phones without a store release (EAS Update). The fingerprint makes sure an update only
   // goes to apps built with the same native parts.
   runtimeVersion: { policy: "fingerprint" },
@@ -73,9 +73,9 @@ const config: ExpoConfig = {
       // The error overlay of a development build does need this one.
       ...(variant === "development" ? [] : ["android.permission.SYSTEM_ALERT_WINDOW"]),
     ],
-    // riderzpro.com product links open the app. Android checks the website's own list (/.well-known/assetlinks.json).
+    // riderzpro.com product links open the app; a seller's shop page (/sellers/x) has no page here and stays in the browser. Android checks the website's own list (/.well-known/assetlinks.json).
     ...(variant === "production"
-      ? { intentFilters: [{ action: "VIEW", autoVerify: true, data: [{ scheme: "https", host: "riderzpro.com", pathPrefix: "/products/" }, { scheme: "https", host: "riderzpro.com", pathPrefix: "/sellers/" }], category: ["BROWSABLE", "DEFAULT"] }] }
+      ? { intentFilters: [{ action: "VIEW", autoVerify: true, data: [{ scheme: "https", host: "riderzpro.com", pathPrefix: "/products/" }, { scheme: "https", host: "riderzpro.com", pathPattern: "/sellers/.*/..*" }], category: ["BROWSABLE", "DEFAULT"] }] }
       : {}),
     adaptiveIcon: {
       foregroundImage: "./assets/android-foreground.png",

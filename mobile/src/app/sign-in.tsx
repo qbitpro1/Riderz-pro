@@ -63,10 +63,13 @@ export default function SignIn() {
     }
   };
 
+  // Opened by a link, there is nothing to go back to.
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const finish = () => {
     haptic.success();
-    if (next) router.replace(next as Href);
-    else router.back();
+    // Only a page of the app: a link from outside can carry any `next`.
+    if (next && /^\/(?!\/)/.test(next)) router.replace(next as Href);
+    else close();
   };
   const enter = (s: SignedIn) => {
     begin(s);
@@ -132,7 +135,7 @@ export default function SignIn() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={[styles.page, { backgroundColor: c.bg }]}>
       <View style={styles.head}>
-        {step === "who" || step === "name" ? <IconButton icon={X} label="Close" onPress={step === "name" ? finish : () => router.back()} /> : <IconButton icon={ArrowLeft} label="Back" onPress={() => go("who")} />}
+        {step === "who" || step === "name" ? <IconButton icon={X} label="Close" onPress={step === "name" ? finish : close} /> : <IconButton icon={ArrowLeft} label="Back" onPress={() => go("who")} />}
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: bottom + space.xl }]}>
         <Text variant="title" accessibilityRole="header">
@@ -141,7 +144,7 @@ export default function SignIn() {
 
         {step === "who" && (
           <>
-            <Text color="muted">Your cart is kept. An account lets you order, track it and see your invoices.</Text>
+            <Text color="muted">Your cart is kept. An account lets you order, track it and see your bills.</Text>
             <Input label="Mobile number or email" value={text} onChangeText={setText} error={viaGoogle ? null : error} autoFocus autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" keyboardType="email-address" returnKeyType="go" onSubmitEditing={start} />
             <Button title="Continue" onPress={start} busy={busy && !viaGoogle} disabled={busy} full />
             {googleId && <GoogleButton onPress={withGoogle} busy={busy && viaGoogle} disabled={busy} error={viaGoogle ? error : null} />}

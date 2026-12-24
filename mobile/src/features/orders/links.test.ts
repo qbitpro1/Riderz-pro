@@ -7,6 +7,12 @@ it("website links open the app's own page", () => {
   expect(open("https://riderzpro.com/products/all-weather-body-cover")).toBe("/product/all-weather-body-cover");
   expect(open("https://www.riderzpro.com/sellers/indus/grey-cover?x=1")).toBe("/product/grey-cover?seller=indus");
   expect(open("/cart")).toBe("/cart");
+  // The same with the app's own scheme, as in a message we send.
+  expect(open("riderzpro://products/all-weather-body-cover")).toBe("/product/all-weather-body-cover");
+  expect(open("riderzpro://sellers/indus/grey-cover")).toBe("/product/grey-cover?seller=indus");
+  expect(open("riderzpro://orders/RZP-ABC234")).toBe("riderzpro://orders/RZP-ABC234");
+  // No page for these: home, not an error page.
+  for (const u of ["https://riderzpro.com/sellers/indus", "https://riderzpro.com/sellers/indus/", "https://riderzpro.com/products/"]) expect(open(u)).toBe("/");
   expect(open("http://192.168.1.5:8081/x")).toBe("http://192.168.1.5:8081/x");
 });
 it("a message can only open one of your orders", () => {
