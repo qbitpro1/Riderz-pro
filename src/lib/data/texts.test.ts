@@ -38,6 +38,14 @@ describe("texts about paying", () => {
     expect(t.pay).not.toMatch(/Razorpay/);
     expect(t.faq).toMatch(/cash on delivery \(signed in, on orders up to ₹15,000\)/);
   });
+  it("and the assistant says the same", async () => {
+    await load({ COD_MAX_TOTAL: "15000" });
+    const { paymentReply } = await import("@/lib/server/assistant/web-local");
+    expect(paymentReply(false)).toBe("At checkout you can pay in cash or by UPI on delivery (sign in first; orders up to ₹15,000).");
+    expect(paymentReply(true)).toMatch(/online with UPI.*, or in cash/);
+    vi.stubEnv("CASH_ON_DELIVERY", "off");
+    expect(paymentReply(false)).toMatch(/paused right now/);
+  });
   it("offer online payment once the keys are set, and no cash when it is switched off", async () => {
     const t = await load({ RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "x", CASH_ON_DELIVERY: "off" });
     expect(t.faq).toMatch(/Razorpay/);

@@ -48,7 +48,7 @@ export default async function VendorProductsAdminPage({ searchParams }: { search
               aria-current={state === t.id ? "page" : undefined}
               className={`chip ${state === t.id ? "chip-active" : ""}`}
             >
-              {t.label} {t.count ? <span className="tnum opacity-80">{counts[t.count]}</span> : null}
+              {t.label} {t.count ? <span className="tnum">{counts[t.count]}</span> : null}
             </Link>
           ))}
         </nav>

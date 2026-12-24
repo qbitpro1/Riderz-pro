@@ -80,7 +80,7 @@ export default async function PendingPage() {
     .filter(Boolean);
 
   return (
-    <main className="shell max-w-3xl space-y-6 pb-16 pt-28 md:pb-24 md:pt-36">
+    <div className="shell max-w-3xl space-y-6 pb-16 pt-28 md:pb-24 md:pt-36">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="eyebrow">Seller application</p>
         <SignOutButton />
@@ -184,6 +184,6 @@ export default async function PendingPage() {
           {SITE.email}
         </a>
       </p>
-    </main>
+    </div>
   );
 }

@@ -359,6 +359,7 @@ export function CatalogBrowser({
           </p>
         )}
         {stale && problem}
+        <h2 className="sr-only">Products</h2>
         <div className={`mt-4 transition-opacity duration-150 ${stale ? "opacity-50" : ""}`} aria-busy={waiting}>
           {!stale && results.length === 0 && filters.oe && !view.hasOe ? (
             <Empty title="Original Equipment">

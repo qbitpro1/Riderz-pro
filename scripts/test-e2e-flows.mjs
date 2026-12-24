@@ -724,6 +724,25 @@ await step("admin: declines with a reason; seller signs in, sees it, stays locke
   assert.ok(JSON.stringify(queue).includes(ctx.vendorId), "resubmitted seller is back in the approval queue");
 });
 
+await step("kyc: tax sent back, and the new answer needs a document: the documents open too", async () => {
+  await admin.expect(200, "POST", `/api/admin/vendors/${ctx.vendorId}/decision`, { action: "start_review" });
+  await admin.expect(200, "POST", `/api/admin/vendors/${ctx.vendorId}/decision`, { action: "request_changes", sections: ["tax"], note: "Check your GST registration." });
+  const sent = async () => (await seller.expect(200, "GET", "/api/vendor/me")).vendor.changesRequested.sections;
+  const tax = (gstin) => seller.expect(200, "PUT", "/api/vendor/onboarding/tax", { gstExempt: !gstin, gstin, legalName: "Test Seller Traders", tradeName: null, pan: gstin ? null : "ABCPE1234F", idType: "PAN", idLast4: "234F" });
+  const files = [{ kind: "doc_pan", fileId: ctx.docIds[0], name: "pan.pdf" }, { kind: "doc_cheque", fileId: ctx.docIds[1], name: "cheque.png" }];
+  const documents = (list) => seller.call("PUT", "/api/vendor/onboarding/documents", { files: list, signatoryName: "Test Seller", acceptAgreement: true });
+  assert.equal((await documents(files)).status, 403, "only what was sent back can be changed");
+  // The 15th character of a GSTIN is a checksum of the first 14.
+  const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", first = "29ABCPE1234F1Z";
+  const sum = [...first].reduce((n, c, i) => { const p = chars.indexOf(c) * (i % 2 ? 2 : 1); return n + Math.floor(p / 36) + (p % 36); }, 0);
+  await tax(first + chars[(36 - (sum % 36)) % 36]);
+  assert.deepEqual(await sent(), ["tax", "documents"]);
+  assert.equal((await seller.call("POST", "/api/vendor/onboarding/submit")).status, 400, "the GST certificate is missing");
+  const gst = await seller.expect(201, "POST", "/api/vendor/files", undefined, { form: upload("doc_gst", PDF, "gst.pdf", "application/pdf") });
+  assert.equal((await documents([...files, { kind: "doc_gst", fileId: gst.file.id, name: "gst.pdf" }])).status, 200);
+  await seller.expect(200, "POST", "/api/vendor/onboarding/submit");
+});
+
 await step("admin: start review and approve the seller", async () => {
   await admin.expect(200, "POST", `/api/admin/vendors/${ctx.vendorId}/decision`, { action: "start_review" });
   const from = logLines();
@@ -999,6 +1018,17 @@ await step("admin: reports for all sellers and for one seller (dropdown)", async
   const page = await admin.call("GET", `/admin/reports?vendor=${ctx.vendorId}`);
   assert.equal(page.status, 200);
   assert.ok(page.text.includes(`E2E Store ${RUN}`), "reports page shows the chosen seller");
+  // An online order nobody paid is no sale.
+  const figures = async () => [...(await admin.call("GET", "/admin/reports")).text.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/₹[\d,]+/g)].map((m) => m[0]);
+  const before = await figures();
+  assert.ok(before.length > 3, "the report shows amounts");
+  const unpaid = client("report-unpaid");
+  const { order } = await unpaid.expect(201, "POST", "/api/orders", {
+    customer: { name: "Never Pays", mobile: mobile(47), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" },
+    lines: [{ id: "all-weather-body-cover", qty: 1, install: false }], paymentMethod: "online",
+  }, { headers: { "x-forwarded-for": "10.9.8.6" } });
+  assert.ok(order.number);
+  assert.deepEqual(await figures(), before);
 });
 
 /* ------------------------------------------------------- freeze and reply */

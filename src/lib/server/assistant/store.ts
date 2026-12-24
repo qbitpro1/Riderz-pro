@@ -134,7 +134,7 @@ export async function askStoreAssistant(
       run: async (i) => {
         const p = byId.get(String(i.id ?? ""));
         if (!p) return { error: "Not in this shop's stock." };
-        const qty = Math.max(1, Math.min(Number(i.qty ?? 1) || 1, 10));
+        const qty = Math.max(1, Math.min(Math.trunc(Number(i.qty ?? 1)) || 1, 10));
         const now = cart.get(p.id) ?? 0;
         if (now + qty > p.stock) return { error: `Only ${p.stock} in stock.` };
         cart.set(p.id, now + qty);

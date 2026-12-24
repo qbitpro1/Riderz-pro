@@ -25,7 +25,7 @@ export default async function SupportAdminPage({ searchParams }: { searchParams:
         <nav aria-label="Filter tickets" className="mt-6 flex flex-wrap gap-2">
           {TABS.map((t) => (
             <Link key={t} href={`/admin/support?status=${t}`} aria-current={filter === t ? "page" : undefined} className={`chip ${filter === t ? "chip-active" : ""}`}>
-              {t[0].toUpperCase() + t.slice(1)} {t !== "all" ? <span className="tnum opacity-80">{counts[t] ?? 0}</span> : null}
+              {t[0].toUpperCase() + t.slice(1)} {t !== "all" ? <span className="tnum">{counts[t] ?? 0}</span> : null}
             </Link>
           ))}
         </nav>

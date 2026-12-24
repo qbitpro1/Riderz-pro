@@ -72,7 +72,7 @@ export function CatalogCard({
         {item.seller && (
           <p className="mt-1 truncate text-[11px] text-dim">
             Sold by{" "}
-            <Link href={storeHref(item.seller.slug)} className="font-semibold text-ash underline-offset-2 hover:text-accent hover:underline">
+            <Link href={storeHref(item.seller.slug)} className="inline-block py-1.5 font-semibold text-ash underline-offset-2 hover:text-accent hover:underline">
               {item.seller.name}
             </Link>
           </p>

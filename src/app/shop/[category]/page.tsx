@@ -97,7 +97,7 @@ export default async function CategoryPage({
                   >
                     <Icon name="chevron" size={11} className="text-accent" />
                     {s.name}
-                    <span className="opacity-60 tnum">{s.count}</span>
+                    <span className="text-dim tnum">{s.count}</span>
                   </Link>
                 </li>
               ) : (

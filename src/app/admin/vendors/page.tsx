@@ -63,7 +63,7 @@ export default async function VendorsAdminPage({ searchParams }: { searchParams:
               aria-current={filter === t.id ? "page" : undefined}
               className={`chip ${filter === t.id ? "chip-active" : ""}`}
             >
-              {t.label} <span className="tnum opacity-80">{counts[t.id] ?? 0}</span>
+              {t.label} <span className="tnum">{counts[t.id] ?? 0}</span>
             </Link>
           ))}
         </nav>

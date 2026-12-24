@@ -53,9 +53,8 @@ export default async function CatalogAdminPage() {
             Dealer pricing is not rendered on this page
           </p>
           <p className="mt-2 text-xs leading-relaxed text-chalk/85">
-            DP is held in the generated catalogue server-side but is deliberately not displayed here,
-            because this route has no authentication yet. Put it behind a login before adding a cost
-            column.
+            Dealer prices stay on the server. Everyone with the Catalogue role can open this page, and none
+            of them needs our cost here.
           </p>
         </div>
 

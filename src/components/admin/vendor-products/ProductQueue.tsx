@@ -77,7 +77,7 @@ export default function ProductQueue({ items, canBulk }: { items: ProductListIte
                   />
                 </div>
               ) : null}
-              <Link href={`/admin/vendor-products/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+              <Link href={`/admin/vendor-products/${p.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-3 sm:flex-nowrap">
                 <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[2px] border border-tint/10 bg-steel">
                   {p.imageId ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -87,7 +87,7 @@ export default function ProductQueue({ items, canBulk }: { items: ProductListIte
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-chalk">{p.title}</span>
+                  <span className="block break-words font-semibold text-chalk max-sm:line-clamp-3 sm:truncate">{p.title}</span>
                   <span className="block truncate text-xs text-ash">{p.brand} · SKU {p.sku} · {p.storeName ?? "Unknown store"}</span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
                     <span className="tnum">{rupees(p.price)} <span className="line-through opacity-70">{rupees(p.mrp)}</span></span>
@@ -95,7 +95,7 @@ export default function ProductQueue({ items, canBulk }: { items: ProductListIte
                     {p.vendorStatus !== "approved" ? <span className="text-danger">seller {p.vendorStatus.replace(/_/g, " ")}</span> : null}
                   </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="flex shrink-0 gap-1 max-sm:w-full sm:flex-col sm:items-end">
                   <StatusBadge status={p.status} />
                   {p.hasRevision ? <StatusBadge status="pending" label="edit pending" /> : null}
                 </span>

@@ -20,7 +20,7 @@ export function HouseOrders({ initial }: { initial: HouseOrder[] }) {
       <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
         {TABS.map((id) => (
           <button key={id} type="button" aria-pressed={tab === id} className={`chip ${tab === id ? "chip-active" : ""}`} onClick={() => setTab(id)}>
-            {id === "all" ? "All" : LABEL[id]} <span className="ml-1 tnum opacity-70">{orders.filter((o) => id === "all" || o.step === id).length}</span>
+            {id === "all" ? "All" : LABEL[id]} <span className="ml-1 tnum">{orders.filter((o) => id === "all" || o.step === id).length}</span>
           </button>
         ))}
       </div>

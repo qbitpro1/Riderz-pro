@@ -97,7 +97,7 @@ export default async function RecoilCategoryPage({
             {cat.subcategories.map((s) => (
               <li key={s.slug} className="chip">
                 {s.name}
-                <span className="tnum opacity-60">{s.count}</span>
+                <span className="tnum text-dim">{s.count}</span>
               </li>
             ))}
           </ul>

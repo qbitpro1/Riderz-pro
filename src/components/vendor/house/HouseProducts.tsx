@@ -70,7 +70,7 @@ export function HouseProducts({ initial, initialState = "all" }: { initial: Hous
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Show">
         {STATES.map((s) => (
           <button key={s.id} type="button" aria-pressed={state === s.id} onClick={() => { setState(s.id); setShown(PAGE); }} className={`chip ${state === s.id ? "chip-active" : ""}`}>
-            {s.label} <span className="ml-1 tnum opacity-70">{matching.filter((p) => inState(p, s.id)).length}</span>
+            {s.label} <span className="ml-1 tnum">{matching.filter((p) => inState(p, s.id)).length}</span>
           </button>
         ))}
       </div>

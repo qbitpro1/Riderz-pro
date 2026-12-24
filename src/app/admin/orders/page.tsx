@@ -53,9 +53,9 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         </form>
 
         <nav aria-label="Filter by status" className="mt-4 flex flex-wrap gap-2">
-          <Link href={href()} className={`chip ${!status ? "chip-active" : ""}`}>All <span className="tnum opacity-80">{all}</span></Link>
+          <Link href={href()} className={`chip ${!status ? "chip-active" : ""}`}>All <span className="tnum">{all}</span></Link>
           {ORDER_STATUSES.map((s) => (
-            <Link key={s} href={href(s)} className={`chip ${status === s ? "chip-active" : ""}`}>{ORDER_STATUS_LABELS[s]} <span className="tnum opacity-80">{counts[s] ?? 0}</span></Link>
+            <Link key={s} href={href(s)} className={`chip ${status === s ? "chip-active" : ""}`}>{ORDER_STATUS_LABELS[s]} <span className="tnum">{counts[s] ?? 0}</span></Link>
           ))}
         </nav>
 

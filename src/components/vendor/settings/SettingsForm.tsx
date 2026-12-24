@@ -311,7 +311,7 @@ export default function SettingsForm({ initial, kyc }: { initial: VendorSettings
       </>}
 
       <Card id="identity" title={kyc ? "Your shop" : "Store identity & tax"} hint={kyc ? "The shop name can be changed in your KYC application." : "These need verification, so only our team can change them."}>
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        <ul className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           {(kyc ? ([
             ["Store name", ro.storeName],
             ["Offline Store screen", ro.slug ? offlineStoreHref(ro.slug) : null],
@@ -330,15 +330,15 @@ export default function SettingsForm({ initial, kyc }: { initial: VendorSettings
             ["Login email", ro.email],
             ["Login mobile", ro.mobile],
           ] as const)).map(([k, v]) => (
-            <div key={k} className="flex items-start gap-2">
+            <li key={k} className="flex items-start gap-2">
               <Lock size={12} className="mt-1 shrink-0 text-dim" aria-hidden />
               <div className="min-w-0">
-                <dt className="text-xs uppercase tracking-[0.08em] text-dim">{k}</dt>
-                <dd className="break-words text-chalk">{v || "—"}</dd>
+                <p className="text-xs uppercase tracking-[0.08em] text-dim">{k}</p>
+                <p className="break-words text-chalk">{v || "—"}</p>
               </div>
-            </div>
+            </li>
           ))}
-        </dl>
+        </ul>
         {kyc ? (
           <p className="mt-4 text-xs text-ash">To sell on the Riderzpro website and add your bank account for payouts, <Link href={kyc} className="text-accent hover:underline">continue your KYC</Link>.</p>
         ) : initial.house ? (

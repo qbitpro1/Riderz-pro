@@ -22,8 +22,7 @@ export default async function AdminLeadsPage({ searchParams }: { searchParams: P
         <p className="eyebrow mb-3 mt-4">Internal · not indexed</p>
         <h1 className="display-2">REQUESTS</h1>
         <p className="mt-3 text-sm text-ash">
-          Everything sent from the site&apos;s enquiry forms (installation and PPF quotes, product questions, sign-ups), saved before
-          WhatsApp opens, so none is lost if the message is never sent. Older requests may include forms that have since been removed.
+          Everything sent from the site&apos;s enquiry forms (installation and PPF quotes, product questions, sign-ups), each with what the shopper wrote. Older requests may include forms that have since been removed.
         </p>
         <form method="get" className="mt-5 flex flex-wrap items-center gap-4 text-sm">
           {TABS.map(([s, label]) => (

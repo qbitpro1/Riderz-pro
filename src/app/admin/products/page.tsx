@@ -79,7 +79,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
                 <th className="px-2 py-3 text-right font-bold">MRP</th>
                 <th className="px-2 py-3 text-right font-bold">Stock</th>
                 <th className="px-2 py-3 font-bold">Shown</th>
-                <th className="px-4 py-3" />
+                <th className="px-4 py-3"><span className="sr-only">Save</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-tint/10">

@@ -15,8 +15,8 @@ export default async function OnboardingPage() {
   const vendor = await vendorPage(CAN_EDIT_ONBOARDING, "/vendor/onboarding");
   const initial = await loadOnboarding(vendor.id);
   return (
-    <main className="shell max-w-5xl pb-16 pt-28 md:pb-24 md:pt-36">
+    <div className="shell max-w-5xl pb-16 pt-28 md:pb-24 md:pt-36">
       <OnboardingFlow initial={initial} />
-    </main>
+    </div>
   );
 }

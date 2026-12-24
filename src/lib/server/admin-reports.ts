@@ -12,7 +12,7 @@ import { billFor } from "@/lib/invoice/supplier";
  *
  * Reports: one date range (India time) over orders placed in it. Money is integer rupees, from the
  * orders as stored (server-priced), cancelled orders shown apart and left out of sales.
- *   sales          totals of orders not cancelled
+ *   sales          totals of orders not cancelled; online orders count once they are paid
  *   marketplace    seller parts: gross, and Riderzpro's commission on parts delivered in the range.
  *                  Shop-screen sales (channel 'store') carry no commission (0%), so they add to
  *                  gross but not to commission; counter-paid ones are reported apart.
@@ -145,7 +145,8 @@ export async function salesReport(range: ReportRange): Promise<SalesReport> {
   const to = `${range.to}T23:59:59.999+05:30`;
   const p = [from, to];
   const IN = "o.created_at BETWEEN $1 AND $2";
-  const LIVE = `${IN} AND o.status <> 'cancelled'`;
+  // An online order nobody paid (yet) is not a sale: it is paid within minutes or cancelled.
+  const LIVE = `${IN} AND o.status <> 'cancelled' AND NOT (o.payment_method = 'online' AND o.payment_status IN ('pending','failed'))`;
 
   const [own, status, method, sums, parts, delivered, online, refunds, riders, coupons, accounts, daily, top] = await Promise.all([
     sqlOne<{ amount: number }>(`SELECT COALESCE(sum(i.line_total),0)::int AS amount FROM order_items i JOIN orders o ON o.id = i.order_id WHERE ${LIVE} AND i.vendor_order_id IS NULL`, p),

@@ -22,12 +22,12 @@ export default async function RidersAdminPage({ searchParams }: { searchParams: 
         <h1 className="display-2">RIDERS</h1>
         <p className="mt-2 max-w-2xl text-sm text-ash">
           Applications from <span className="text-chalk">/rider</span>. Meet each rider and check their licence, RC and insurance before approving; no documents are uploaded.{" "}
-          <Link href="/admin/dispatch" className="text-accent hover:underline">Dispatch</Link> · <Link href="/admin/rider-payouts" className="text-accent hover:underline">Payouts</Link>
+          <Link href="/admin/dispatch" className="text-accent underline underline-offset-4">Dispatch</Link> · <Link href="/admin/rider-payouts" className="text-accent underline underline-offset-4">Payouts</Link>
         </p>
         <nav aria-label="Filter riders" className="mt-6 flex flex-wrap gap-2">
           {TABS.map((t) => (
             <Link key={t} href={`/admin/riders?status=${t}`} aria-current={filter === t ? "page" : undefined} className={`chip ${filter === t ? "chip-active" : ""}`}>
-              {t === "all" ? "All" : RIDER_STATUS_LABELS[t]} {t !== "all" ? <span className="tnum opacity-80">{counts[t] ?? 0}</span> : null}
+              {t === "all" ? "All" : RIDER_STATUS_LABELS[t]} {t !== "all" ? <span className="tnum">{counts[t] ?? 0}</span> : null}
             </Link>
           ))}
         </nav>

@@ -109,7 +109,7 @@ export function AssistantFab() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="assistant-window"
-        aria-label={open ? "Close the AI assistant" : "Ask our AI assistant"}
+        aria-label={open ? "Close the AI assistant" : "Ask AI, our shopping assistant"}
         className="fixed bottom-6 right-6 z-50 flex h-13 items-center gap-2 rounded-full bg-accent py-3 pl-3.5 pr-4 font-display text-xs font-bold uppercase tracking-[0.12em] text-on-accent shadow-[0_14px_40px_-12px_rgba(0,0,0,0.8)] transition-transform hover:-translate-y-0.5 max-lg:hidden"
       >
         <Icon name={open ? "close" : "spark"} size={19} />

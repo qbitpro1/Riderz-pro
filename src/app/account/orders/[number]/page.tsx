@@ -55,9 +55,7 @@ export default async function OrderPage({ params }: Params) {
               <Row label="Items" value={rupees(order.subtotal)} />
               <Row label="Shipping" value={order.shipping ? rupees(order.shipping) : "Free"} />
               {order.couponCode && <Row label={`Coupon ${order.couponCode}`} value={order.discount ? `−${rupees(order.discount)}` : "Free delivery"} />}
-              <div className="border-t border-tint/10 pt-1.5">
-                <Row label="Total" value={rupees(order.total)} strong />
-              </div>
+              <Row label="Total" value={rupees(order.total)} strong />
             </dl>
             {payment && <p className="mt-2 text-xs text-ash">{payment.label}</p>}
             {order.bill === "invoice" && <p className="mt-3 text-xs text-dim">Prices include GST.</p>}
@@ -94,7 +92,7 @@ export default async function OrderPage({ params }: Params) {
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex justify-between gap-4">
+    <div className={`flex justify-between gap-4 ${strong ? "border-t border-tint/10 pt-1.5" : ""}`}>
       <dt className={strong ? "font-semibold text-chalk" : "text-ash"}>{label}</dt>
       <dd className={`tnum ${strong ? "font-bold text-chalk" : "text-chalk"}`}>{value}</dd>
     </div>

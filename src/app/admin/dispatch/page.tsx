@@ -22,7 +22,7 @@ export default async function DispatchPage() {
         <h1 className="display-2">RIDER DISPATCH</h1>
         <p className="mt-2 max-w-2xl text-sm text-ash">
           Offer a seller&apos;s shipment in Delhi NCR to an approved rider. The rider collects it once the seller marks it packed, and finishes with the customer&apos;s 4-digit code.{" "}
-          <Link href="/admin/riders" className="text-accent hover:underline">Riders</Link> · <Link href="/admin/rider-payouts" className="text-accent hover:underline">Payouts</Link>
+          <Link href="/admin/riders" className="text-accent underline underline-offset-4">Riders</Link> · <Link href="/admin/rider-payouts" className="text-accent underline underline-offset-4">Payouts</Link>
         </p>
         <DispatchBoard candidates={candidates} riders={riders} live={live} recent={recent} />
       </div>

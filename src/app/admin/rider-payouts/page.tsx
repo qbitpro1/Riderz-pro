@@ -17,7 +17,7 @@ export default async function RiderPayoutsPage() {
         <h1 className="display-2">RIDER PAYOUTS</h1>
         <p className="mt-2 max-w-2xl text-sm text-ash">
           Pay the rider by bank transfer or UPI, then record it here with the reference. That marks every delivered, unpaid job as paid.{" "}
-          <Link href="/admin/dispatch" className="text-accent hover:underline">Dispatch</Link>
+          <Link href="/admin/dispatch" className="text-accent underline underline-offset-4">Dispatch</Link>
         </p>
         <RiderPayouts riders={items} />
       </div>

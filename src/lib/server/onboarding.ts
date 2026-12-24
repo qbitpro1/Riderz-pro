@@ -112,7 +112,15 @@ export function saveTax(vendorId: string, body: z.infer<typeof taxStepSchema>) {
     idType: body.idType,
     idLast4: body.idLast4.toUpperCase(),
   };
-  return saveSection(vendorId, "tax", value, async (q) => {
+  return saveSection(vendorId, "tax", value, async (q, row) => {
+    // Only the tax details were sent back, but the new answer needs a document that isn't there (GST
+    // registered after all): open the documents too, or the application could never be sent again.
+    const sections = row.changes_requested?.sections ?? [];
+    const have = new Set(row.onboarding?.documents?.files.map((f) => f.kind));
+    if (row.status === "changes_requested" && !sections.includes("documents") && requiredDocuments(body.gstExempt).some((k) => !have.has(k))) {
+      row.completed_steps = (row.completed_steps ?? []).filter((s) => s !== STEP_OF.documents);
+      await q("UPDATE vendors SET changes_requested = jsonb_set(changes_requested, '{sections}', (changes_requested->'sections') || '[\"documents\"]'::jsonb) WHERE id = $1", [vendorId]);
+    }
     await q(
       `INSERT INTO vendor_secrets (vendor_id, pan_sealed, pan_last4) VALUES ($1, $2, $3)
        ON CONFLICT (vendor_id) DO UPDATE SET pan_sealed = EXCLUDED.pan_sealed, pan_last4 = EXCLUDED.pan_last4, updated_at = now()`,
