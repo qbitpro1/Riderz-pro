@@ -183,13 +183,26 @@ version v8
 try "a test copy left over from a release that was cut off" "ok *" v8
 
 version v9
-echo 1024 > "$SIM/swap"; try "too little swap" "needs-3GB-swap (has 1024 MB)" v8; rm "$SIM/swap"
-echo 800 > "$SIM/disk"; try "too little disk" "needs-5GB-free-disk (has 800 MB)" v8; rm "$SIM/disk"
+echo 1024 > "$SIM/swap"; try "too little swap" "needs-3GB-swap-or-a-ready-build (has 1024 MB)" v8
+# A build made elsewhere needs no swap, and is used only for the version and address it was made for.
+ready() { # what BUILT_FROM says
+  rm -rf "$T/ready"; mkdir -p "$T/ready/.next/static"; cp VERSION "$T/ready/.next/BUILD"; echo script > "$T/ready/.next/static/$(cat VERSION).js"; echo elsewhere > "$T/ready/.next/MADE"
+  printf '%s' "$1" > "$T/ready/.next/BUILT_FROM"; tar -czf "$HOME/riderzpro-build-$(git rev-parse HEAD).tar.gz" -C "$T/ready" .next
+}
+echo 'NEXT_PUBLIC_SITE_URL="https://example.com"' >> "$HOME/riderzpro/.env"
+ready "$(git rev-parse HEAD~1) https://example.com"; try "a ready build of another version" "ready-build-is-for-another-version (nothing changed)" v8
+ready "$(git rev-parse HEAD) https://other.example"; try "a ready build for another address" "ready-build-is-for-another-version (nothing changed)" v8
+echo rubbish > "$HOME/riderzpro-build-$(git rev-parse HEAD).tar.gz"; try "a ready build that arrived damaged" "ready-build-unreadable (nothing changed)" v8
+ready "$(git rev-parse HEAD) https://example.com"; try "a ready build, on a server with little swap" "ok *" v9
+also "it was the ready build, and its file is gone" '[ "$(cat "$HOME/riderzpro/.next/MADE")" = elsewhere ] && ! ls "$HOME"/riderzpro-build-* 2>/dev/null'
+also "with the photos in place" '[ "$(cat "$HOME/riderzpro/.next/cache/images/one")" = photo ]'
+rm "$SIM/swap"; version v10
+echo 800 > "$SIM/disk"; try "too little disk" "needs-5GB-free-disk (has 800 MB)" v9; rm "$SIM/disk"
 perl -e 'open(F, ">>", "$ENV{HOME}/.release.lock"); flock(F, 2); sleep 60' & HOLD=$!; sleep 0.3
-try "two releases at once" "another-release-is-running" v8; kill $HOLD; wait $HOLD 2>/dev/null
+try "two releases at once" "another-release-is-running" v9; kill $HOLD; wait $HOLD 2>/dev/null
 sed -i.bak 's/^\( *\)server 127.0.0.1:3001 /\1# server 127.0.0.1:3001 /' "$T/nginx/nginx.conf"
-try "nginx was never prepared" "nginx-has-no-backup-line" v8; mv "$T/nginx/nginx.conf.bak" "$T/nginx/nginx.conf"
-try "and after all that, a normal release" "ok *" v9
+try "nginx was never prepared" "nginx-has-no-backup-line" v9; mv "$T/nginx/nginx.conf.bak" "$T/nginx/nginx.conf"
+try "and after all that, a normal release" "ok *" v10
 
 [ "$FAILED" = 0 ] && echo "All good." || echo "Something failed."
 exit "$FAILED"
