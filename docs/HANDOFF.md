@@ -61,7 +61,7 @@ products).
 - **Covers:** car body covers (silver, jungle camo, black, grey) and bike covers (2-in-1, silver, black) are one product per vehicle and colour,
   shown as two listings with pickers. SKUs start with `RZP-CAR-COVER-` and `RZP-BIKE-COVER-`; Admin → Bulk import updates them by SKU.
   Silver and black bike covers aren't counted (no stock limit). The home page and the app show them in a row right under the banner, not in
-  the banner itself (the owner's wish);
+  the banner itself (the owner's wish); the home page also has a section with one cover at a time (`CoverSpotlight`);
   Admin → App home can move or hide the app's row.
 - **Product photos:** checked against each product in December 2026. `src/lib/data/product-photos.json` names the corrected ones (brand site,
   brochure or Unsplash) and, with an empty list, the products no right photo was found for: they show "Photo coming soon" until the owner adds one.

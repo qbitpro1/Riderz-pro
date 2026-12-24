@@ -14,6 +14,8 @@ import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { ReviewCard } from "@/components/community/Cards";
 import { sortItems } from "@/lib/catalog";
 import { getCatalog } from "@/lib/server/catalog";
+import { CoverSpotlight } from "@/components/home/CoverSpotlight";
+import { coverLooks } from "@/lib/data/cover-looks";
 import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
 import { COLLECTIONS } from "@/lib/data/collections";
 import {
@@ -99,6 +101,7 @@ export default async function HomePage() {
   // What can be bought today (while only covers are on sale, the covers), at the top of the page.
   // Covers have their own row above it.
   const covers = coversOnSale(CATALOG);
+  const looks = coverLooks(covers);
   const onSale = sortItems(
     CATALOG.filter((i) => i.buyable && i.price !== null && !covers.includes(i)),
     "popular",
@@ -223,6 +226,14 @@ export default async function HomePage() {
           <SectionFootLink href="/shop" label="View all" />
         </div>
       </section>
+
+      {looks.length > 0 && (
+        <section className="section bg-void" aria-label="Riderzpro covers up close">
+          <div className="shell">
+            <CoverSpotlight looks={looks} />
+          </div>
+        </section>
+      )}
 
       {/* 4 — SHOP BY CAR --------------------------------------------------- */}
       <section className="section bg-carbon">
