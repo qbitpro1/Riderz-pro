@@ -1,6 +1,7 @@
 import { DISPATCH_PROMISE } from "@/lib/store/shipping";
 import { STUDIO_SERVICES_LIVE, withoutHiddenStudio } from "@/lib/data/studio";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { Photo } from "@/components/ui/Photo";
 import { Icon } from "@/components/ui/Icon";
@@ -13,8 +14,6 @@ import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { ReviewCard } from "@/components/community/Cards";
 import { sortItems } from "@/lib/catalog";
 import { getCatalog } from "@/lib/server/catalog";
-import { CoverSpotlight } from "@/components/home/CoverSpotlight";
-import { coverLooks } from "@/lib/data/cover-looks";
 import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
 import { COLLECTIONS } from "@/lib/data/collections";
 import {
@@ -100,7 +99,6 @@ export default async function HomePage() {
   // What can be bought today (while only covers are on sale, the covers), at the top of the page.
   // Covers have their own row above it.
   const covers = coversOnSale(CATALOG);
-  const looks = coverLooks(covers);
   const onSale = sortItems(
     CATALOG.filter((i) => i.buyable && i.price !== null && !covers.includes(i)),
     "popular",
@@ -164,6 +162,22 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {covers.length > 0 && (
+        <section className="covers-show section relative overflow-hidden bg-void" aria-label="Car and bike covers">
+          <span aria-hidden className="covers-glow" />
+          <div className="shell relative">
+            <SectionHead eyebrow="Riderzpro covers" title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={groupHref("covers-guards", "exterior")} hrefLabel="All covers" />
+            <ul className="rail -mx-4 px-4 py-3 md:mx-0 md:px-1">
+              {covers.map((item, n) => (
+                <li key={item.id} style={{ "--n": n } as CSSProperties} className="cover-card w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
+                  <CatalogCard item={item} sizes="(min-width:1024px) 22vw, (min-width:768px) 28vw, 62vw" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
       {/* 3 — SHOP BY DEPARTMENT ------------------------------------------- */}
       {onSale.length > 0 && (
         <section className="section bg-carbon">
@@ -209,24 +223,6 @@ export default async function HomePage() {
           <SectionFootLink href="/shop" label="View all" />
         </div>
       </section>
-
-      {covers.length > 0 && (
-        <section className="section bg-void" aria-label="Car and bike covers">
-          <div className="shell">
-            {looks.length > 0 && <CoverSpotlight looks={looks} />}
-            <div className={looks.length > 0 ? "mt-10 md:mt-14" : ""}>
-              <SectionHead title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={groupHref("covers-guards", "exterior")} hrefLabel="All covers" />
-            </div>
-            <ul className="rail -mx-4 px-4 pb-2 md:mx-0 md:px-0">
-              {covers.map((item) => (
-                <li key={item.id} className="w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
-                  <CatalogCard item={item} sizes="(min-width:1024px) 22vw, (min-width:768px) 28vw, 62vw" />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
 
       {/* 4 — SHOP BY CAR --------------------------------------------------- */}
       <section className="section bg-carbon">

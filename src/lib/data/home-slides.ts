@@ -65,5 +65,5 @@ export const coversOnSale = <T extends ShopItem>(items: T[]): T[] => {
   return Array.from({ length: Math.max(cars.length, bikes.length) }, (_, n) => [cars[n], bikes[n]]).flat().filter((i): i is T => i !== undefined);
 };
 
-/** The slides. Covers are not among them: the home page has a section of its own for those, and the app a row. */
+/** The slides. Covers are not among them: the home page and the app have a row of their own for those. */
 export const homeSlides = () => SLIDES.map((s) => ({ ...s, href: s.group ? groupHref(s.department, s.group) : departmentHref(s.department) }));
