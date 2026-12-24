@@ -1,7 +1,6 @@
 import { DISPATCH_PROMISE } from "@/lib/store/shipping";
 import { STUDIO_SERVICES_LIVE, withoutHiddenStudio } from "@/lib/data/studio";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { Photo } from "@/components/ui/Photo";
 import { Icon } from "@/components/ui/Icon";
@@ -163,13 +162,12 @@ export default async function HomePage() {
       </section>
 
       {covers.length > 0 && (
-        <section className="covers-show section relative overflow-hidden bg-void" aria-label="Car and bike covers">
-          <span aria-hidden className="covers-glow" />
-          <div className="shell relative">
+        <section className="section bg-void" aria-label="Car and bike covers">
+          <div className="shell">
             <SectionHead eyebrow="Riderzpro covers" title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={groupHref("covers-guards", "exterior")} hrefLabel="All covers" />
-            <ul className="rail -mx-4 px-4 py-3 md:mx-0 md:px-1">
-              {covers.map((item, n) => (
-                <li key={item.id} style={{ "--n": n } as CSSProperties} className="cover-card w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
+            <ul className="rail -mx-4 px-4 pb-2 md:mx-0 md:px-0">
+              {covers.map((item) => (
+                <li key={item.id} className="w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
                   <CatalogCard item={item} sizes="(min-width:1024px) 22vw, (min-width:768px) 28vw, 62vw" />
                 </li>
               ))}
