@@ -1,5 +1,6 @@
 "use client";
 
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -207,7 +208,7 @@ export function AutoformSelector({ designs }: { designs: DesignCard[] }) {
                       <span className="font-display text-lg font-extrabold tnum">{rupees(p.selling)}</span>
                       <span className="text-xs text-dim line-through tnum">{rupees(p.mrp)}</span>
                     </p>
-                    <p className="mt-1 text-[10px] text-dim">{rows}-row set · installation available</p>
+                    <p className="mt-1 text-[10px] text-dim">{rows}-row set · {STUDIO_SERVICES_LIVE ? "installation available" : "made to order"}</p>
                   </div>
                 </div>
               </article>
@@ -227,7 +228,7 @@ export function AutoformSelector({ designs }: { designs: DesignCard[] }) {
         <p className="text-sm text-ash">
           Not sure which design suits your interior? Send us a photo of your seats.
         </p>
-        <EnquiryButton topic="installation" message={`Hi Riderzpro, I want Autoform seat covers${vehicle ? ` for my ${vehicle}` : ""}. Seat layout: ${rows === 2 ? "5-seater" : "6/7-seater"}.`} className="btn btn-primary btn-sm">
+        <EnquiryButton topic={STUDIO_SERVICES_LIVE ? "installation" : "product"} message={`Hi Riderzpro, I want Autoform seat covers${vehicle ? ` for my ${vehicle}` : ""}. Seat layout: ${rows === 2 ? "5-seater" : "6/7-seater"}.`} className="btn btn-primary btn-sm">
           Help me choose
         </EnquiryButton>
       </div>

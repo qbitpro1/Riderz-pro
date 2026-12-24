@@ -28,7 +28,7 @@ export const GOALS: { value: Goal; label: string; blurb: string }[] = [
   { value: "bass", label: "Strong bass", blurb: "Add the bottom two octaves your doors can't reach." },
   { value: "loud", label: "Loud system", blurb: "High output that stays clean at volume." },
   { value: "premium", label: "Premium sound", blurb: "Balanced, processed, properly staged." },
-  { value: "audiophile", label: "Audiophile", blurb: "Accuracy first — measured and tuned." },
+  { value: "audiophile", label: "Audiophile", blurb: "Accuracy first, loudness second." },
   { value: "spl", label: "SPL", blurb: "Competition-grade output. Not a daily-driver build." },
   { value: "oem-plus", label: "OEM+ upgrade", blurb: "Keep the factory head unit and dashboard exactly as they are." },
 ];

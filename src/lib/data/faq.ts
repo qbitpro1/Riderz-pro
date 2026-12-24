@@ -44,7 +44,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "What does made to order mean?",
-        a: "Items such as Autoform seat covers, painted panels and custom audio enclosures are made for your car. They carry the lead time shown on the product page, and cannot be returned unless defective or not fitting as specified.",
+        a: `Items such as Autoform seat covers${STUDIO_SERVICES_LIVE ? ", painted panels and custom audio enclosures" : " and spoilers painted in your colour"} are made for your car. They carry the lead time shown on the product page, and cannot be returned unless defective or not fitting as specified.`,
         href: "/support/returns#made-to-order",
         hrefLabel: "Made-to-order items",
       },

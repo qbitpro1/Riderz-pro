@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { PRODUCTS, type CatalogProduct } from "./index";
 import type { Budget, Goal } from "./system-options";
 
@@ -169,11 +170,11 @@ export function buildSystem(budget: Budget, goal: Goal, vehicle: string | null =
 
   if (goal === "spl") {
     notes.push(
-      "An SPL build needs electrical work beyond the parts list — big-three upgrade, second battery and alternator capacity. We quote that after seeing the car.",
+      `An SPL build needs electrical work beyond the parts list — big-three upgrade, second battery and alternator capacity. ${STUDIO_SERVICES_LIVE ? "We quote that after seeing the car." : "Ask your installer about it before you buy."}`,
     );
   }
   if (slots.some((s) => s.key === "subwoofer" && s.product)) {
-    notes.push("Enclosure design is quoted separately: the box matters as much as the driver.");
+    notes.push(STUDIO_SERVICES_LIVE ? "Enclosure design is quoted separately: the box matters as much as the driver." : "The enclosure isn't part of this list: the box matters as much as the driver.");
   }
   if (finalTotal > budget) {
     notes.push(

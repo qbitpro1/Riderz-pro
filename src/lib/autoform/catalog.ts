@@ -1,6 +1,9 @@
 // Carries the dealer price (`dp`): importing this from a client component fails the build.
 import "server-only";
 
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
+import { gstRegistered } from "@/lib/invoice/supplier";
+
 /**
  * AUTOFORM SEAT COVER CATALOGUE
  *
@@ -114,8 +117,8 @@ export const CUSTOM_CHARGE = { amount: 895, note: "Custom charges applicable on 
 
 /** [PRICE] "PRICE WITH GS 99+GST Logistic Charges & Installation charges extra" */
 export const PRICE_NOTES = [
-  "Logistics charges and installation charges are extra, as stated on the price list.",
-  "Custom charges of ₹895 (incl. 18% GST) apply on all designs.",
+  `Logistics charges${STUDIO_SERVICES_LIVE ? " and installation charges" : ""} are extra, as stated on the price list.`,
+  `Custom charges of ₹895${gstRegistered() ? " (incl. 18% GST)" : ""} apply on all designs.`,
 ];
 
 /* --------------------------------------------------------------- designs */

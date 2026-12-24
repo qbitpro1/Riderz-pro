@@ -7,8 +7,9 @@ vi.mock("server-only", () => ({}));
 const load = async (on: boolean) => {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_STUDIO_SERVICES_LIVE", on ? "true" : "");
-  const [studio, { proxy, config }, nav, seo, policies, faq] = await Promise.all([
+  const [studio, { proxy, config }, nav, seo, policies, faq, autoform, audio] = await Promise.all([
     import("./studio"), import("@/proxy"), import("./nav"), import("./seo"), import("./policies"), import("./faq"),
+    import("@/lib/autoform/catalog"), import("./recoil/system-builder"),
   ]);
   // What a visitor gets: null where the page itself answers.
   const visit = (path: string) => {
@@ -18,7 +19,7 @@ const load = async (on: boolean) => {
     const to = res.headers.get("location");
     return to ? `${res.status} ${to.replace("https://riderzpro.com", "")}` : null;
   };
-  return { studio, visit, nav, seo, texts: JSON.stringify([policies.SUPPORT_POLICIES, policies.LEGAL_POLICIES, faq.FAQ_GROUPS]) };
+  return { studio, visit, nav, seo, texts: JSON.stringify([policies.SUPPORT_POLICIES, policies.LEGAL_POLICIES, faq.FAQ_GROUPS, autoform.PRICE_NOTES, audio.buildSystem(100_000, "spl").notes]) };
 };
 afterEach(() => void vi.unstubAllEnvs());
 
@@ -43,7 +44,7 @@ describe("workshop services, off", () => {
     expect(nav.SERVICES_NAV.links.map((l) => l.href)).toEqual(["/garage"]);
     expect(seo.SEO_LANDINGS.map((l) => l.slug)).toEqual(["car-accessories"]);
     for (const l of seo.SEO_LANDINGS) for (const x of [l.cta, l.secondary, ...l.links]) expect(x && studio.studioHidden(x.href)).toBe(false);
-    expect(texts).not.toMatch(/configurator|larger builds|deposit|modifications that/i);
+    expect(texts).not.toMatch(/configurator|larger builds|deposit|modifications that|custom audio|bespoke|installation charges|seeing the car|quoted separately: the box/i);
   });
 });
 
@@ -53,7 +54,7 @@ describe("workshop services, on", () => {
     for (const page of Object.keys(studio.STUDIO_PATHS)) expect(visit(page), page).toBeNull();
     expect(nav.SERVICES_NAV.links).toHaveLength(8);
     expect(seo.SEO_LANDINGS).toHaveLength(3);
-    expect(texts).toMatch(/configurator/);
+    for (const back of [/configurator/, /bespoke interiors/, /installation charges/, /after seeing the car/]) expect(texts).toMatch(back);
     expect(studio.studioProduct("stage-1-ecu-remap")).toBe(false);
   });
 });

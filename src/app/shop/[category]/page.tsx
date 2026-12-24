@@ -1,3 +1,4 @@
+import { STUDIO_WORK, STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,7 +56,7 @@ export default async function CategoryPage({
       .sort((a, b) => b[1] - a[1])
       .map(([name, count]) => ({ name, count, listed: true })),
     ...cat.subcategories
-      .filter((s) => !counts.has(s))
+      .filter((s) => !counts.has(s) && (STUDIO_SERVICES_LIVE || !STUDIO_WORK.has(s)))
       .map((name) => ({ name, count: 0, listed: false })),
   ];
 

@@ -28,6 +28,9 @@ export const STUDIO_PATHS: Record<string, string> = {
 /** Products that are workshop work with a price. Off the shop with the rest. */
 const STUDIO_PRODUCTS = new Set(["stage-1-ecu-remap"]);
 
+/** Kinds of "product" that are workshop work: no shelf label for them while it is off. */
+export const STUDIO_WORK: ReadonlySet<string> = new Set(["ECU tuning"]);
+
 /** Where a link to a workshop page leads while those pages are off; null for every other link. */
 export function studioRedirect(href: string): string | null {
   if (STUDIO_SERVICES_LIVE) return null;

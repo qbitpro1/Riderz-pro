@@ -29,7 +29,7 @@ import { EnquiryButton } from "@/components/enquiry/Enquiry";
 export const metadata: Metadata = pageMeta({
   title: "Autoform Seat Covers — Car-Specific Designs & Prices",
   description:
-    "Genuine Autoform seat covers at Riderzpro. 20 designs across the Eco and Signature series, priced for 5-seater and 7-seater cars, with fitting available.",
+    "Genuine Autoform seat covers at Riderzpro. 20 designs across the Eco and Signature series, priced for 5-seater and 7-seater cars" + (STUDIO_SERVICES_LIVE ? ", with fitting available." : "."),
   path: "/autoform",
 });
 
@@ -59,7 +59,7 @@ export default function AutoformPage() {
       <PageHero
         eyebrow="Genuine Autoform · Authorised Autoform reseller"
         title="Seats that look built in"
-        blurb={`Twenty Autoform designs across the Eco and Signature series, cut to your car rather than pulled over it. From ${rupees(cheapest)} for a 5-seater set, with fitting available.`}
+        blurb={`Twenty Autoform designs across the Eco and Signature series, cut to your car rather than pulled over it. From ${rupees(cheapest)} for a 5-seater set${STUDIO_SERVICES_LIVE ? ", with fitting available" : ""}.`}
         media="cockpitScreen"
         actions={[
           { href: "#designs", label: "Browse designs", variant: "primary" },

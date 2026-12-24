@@ -91,7 +91,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         heading: "Dispatch times",
         body: [
           "Every in-stock order is dispatched within 24 hours of being placed, whether it is a Riderzpro product or a seller's. My orders shows when it ships, with the courier and tracking number where there is one.",
-          "Made-to-order items — seat covers, painted spoilers, custom audio enclosures — carry the lead time shown on the product page. They follow the made-to-order terms on the Returns page.",
+          "Made-to-order items — seat covers, painted spoilers" + (STUDIO_SERVICES_LIVE ? ", custom audio enclosures" : "") + " — carry the lead time shown on the product page. They follow the made-to-order terms on the Returns page.",
         ],
       },
       {
@@ -155,7 +155,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "made-to-order",
         heading: "Made-to-order items",
         body: [
-          "Made-to-order items — custom-cut seat covers (including Autoform sets), painted panels, custom audio enclosures, bespoke interiors — cannot be returned unless they are defective or do not fit as specified.",
+          "Made-to-order items — custom-cut seat covers (including Autoform sets), " + (STUDIO_SERVICES_LIVE ? "painted panels, custom audio enclosures, bespoke interiors" : "painted spoilers") + " — cannot be returned unless they are defective or do not fit as specified.",
           "Made-to-order items can be cancelled until production starts — usually within 24 hours of ordering.",
         ],
       },

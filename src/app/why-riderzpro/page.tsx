@@ -1,3 +1,4 @@
+import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
@@ -37,10 +38,9 @@ const PRINCIPLES = [
     title: "A bill with every order",
     body: "It is in My orders once your order is confirmed, ready to print or save.",
   },
-  {
-    title: "Within the law",
-    body: "We work within the Central Motor Vehicles Rules and turn down work that cannot be made road-legal.",
-  },
+  STUDIO_SERVICES_LIVE
+    ? { title: "Within the law", body: "We work within the Central Motor Vehicles Rules and turn down work that cannot be made road-legal." }
+    : { title: "Returns within 7 days", body: "Unused items in their original packaging can come back within 7 days of delivery. Made-to-order items only if they are defective or don't fit as specified." },
 ];
 
 export default async function WhyPage() {
