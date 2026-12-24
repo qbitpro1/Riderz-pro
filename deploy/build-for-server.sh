@@ -30,7 +30,8 @@ while IFS= read -r line; do FIXED+=("$line"); done < <(env | grep -E '^(CSP_MODE
 [ ${#FIXED[@]} -eq 0 ] || printf 'with %s\n' "${FIXED[@]}"
 env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-en_US.UTF-8}" CI=1 NEXT_TELEMETRY_DISABLED=1 ${FIXED[@]+"${FIXED[@]}"} NEXT_PUBLIC_SITE_URL="$SITE_URL" npm run build
 printf '%s %s' "$COMMIT" "$SITE_URL" > .next/BUILT_FROM
-COPYFILE_DISABLE=1 tar --exclude '.next/cache' -czf "$WORK/$FILE" .next
+# Without the Mac's own file labels: the server's tar would warn about every file.
+COPYFILE_DISABLE=1 tar --no-xattrs --exclude '.next/cache' -czf "$WORK/$FILE" .next
 if [ "$1" = --only-build ]; then
   mkdir -p "$2" && mv "$WORK/$FILE" "$2/" && echo "RESULT built $2/$FILE"
   exit

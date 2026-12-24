@@ -10,7 +10,7 @@ the main checkout, never committed).
 Riderzpro (https://riderzpro.com) sells car and bike accessories in India. One Next.js app serves the website, the
 seller, admin and rider panels, and the API of the Android app in `mobile/`.
 
-- **Live:** what `main` holds. afc7b87 was live before the release described in section 4.
+- **Live:** 68042b9, what `main` holds: the release described in section 4.
 - **On `stage`:** the same, plus whatever came after the last release (`git log origin/main..origin/stage`).
 - **Android app:** 1.0.0 was built before the audit and its texts are out of date. The code is at 1.0.1 and waits for a
   build (section 5B). Nothing is on Google Play yet. The iPhone app was never built.
@@ -100,15 +100,16 @@ The seller page that was too wide at 320 pixels, bare button names, afc7b87 on a
 30 unused exports, `tooltip`, `label` and `toggle` with their two libraries, and `src/lib/client/leads.ts`.
 `framer-motion` stays: a workshop page uses it.
 
-### F. Release, with the owner's OK
+### F. Release: 68042b9 is live since 24 December 2026
+Done without downtime. Afterwards every product, listing, seller, order and customer was compared with the backup: only
+the descriptions of the nine products of migration 040 had changed. The next one, with the owner's OK:
+
 1. All checks green, `stage` pushed, GitHub's checks green, then `main`.
-2. Back up the live database and prove that the backup can be read.
-3. Prepare the server once: `docs/DEPLOY.md`, "Without downtime" and section 7 (nginx: `proxy.conf`,
-   `locations.conf`, `http.conf` together, and the `backup max_fails=0` line). Keep copies of the old files,
-   `nginx -t` before every reload.
-4. Build on another computer with **the server's Node version (22)**, copy, and run the new `release.sh`. The server's
-   own copy of the script is the old one until this version is live. If anything looks wrong, the older way in
-   `docs/DEPLOY.md` still works, with some minutes of maintenance page.
+2. Back up the live database and prove that the backup can be read. Count first: the shop is in use.
+3. The server is prepared (nginx, pm2, `docs/DEPLOY.md`, section 6). When `deploy/nginx` changed, install the files again:
+   keep copies of the old ones, `nginx -t` before every reload.
+4. `npx -y -p node@22 bash deploy/build-for-server.sh ...` on another computer, then `release.sh` on the server. If
+   anything looks wrong, the older way in `docs/DEPLOY.md` still works, with some minutes of maintenance page.
 5. Check: health, main pages, prices, cart, coupon, both seller panels, admin, app API with an installed app's
    requests, old photo sizes, workshop addresses, logs. Compare counts of products, sellers, orders and customers
    with the numbers from before.

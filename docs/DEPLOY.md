@@ -118,9 +118,9 @@ and `main` is moved up to `stage` when they are ready.
 ### Without downtime: `deploy/release.sh`
 
 It builds the new version in its own folder, tries it on port 3001, and only then moves port 3000 to it while
-nginx sends visitors to 3001. If anything fails the old version stays, or comes back by itself. It has been
-rehearsed with `bash scripts/test-release.sh` (on a computer with nginx, never on the server); it has not yet
-run on the real server.
+nginx sends visitors to 3001. If anything fails the old version stays, or comes back by itself. Changes to it are
+rehearsed with `bash scripts/test-release.sh` (on a computer with nginx, never on the server). First used on the live
+server on 24 December 2026 (68042b9): one minute, and not one of 170 pages loaded meanwhile failed.
 
 **Build on another computer.** The live server is small, and building there takes 5 to 15 minutes and slows the
 site. So make the build on your own computer (the same Node major version as the server) and copy it over; it is
@@ -134,7 +134,8 @@ It builds a clean copy of `origin/main`, without any `.env`. `release.sh` uses t
 exactly the version being released and for the address in the server's `NEXT_PUBLIC_SITE_URL`. Without the file it
 builds on the server, which needs 3 GB of swap.
 
-**Prepare the server once**, at a quiet hour:
+**Prepare the server once**, at a quiet hour (the live server is prepared since 24 December 2026; it has 1.5 GB of swap, so
+always send it a ready build):
 
 1. Only if you build on the server: swap of 3 GB or more, because the build shares its memory with the running site. If `free -m` shows less and there is
    no `/swapfile` yet:

@@ -23,7 +23,7 @@ const HERO: Record<string, { media: MediaKey; line: string }> = {
   wiring: { media: "engineBay", line: "THE HALF NOBODY SEES." },
   power: { media: "engineBay", line: "VOLTAGE THAT HOLDS." },
   signal: { media: "studioMonitors", line: "A CLEAN SIGNAL TO START WITH." },
-  installation: { media: "mechanicEngine", line: "FITTED PROPERLY." },
+  installation: { media: "mechanicEngine", line: "FIT IT PROPERLY." },
   tools: { media: "mechanicEngine", line: "THE RIGHT TOOL." },
   electrical: { media: "engineBay", line: "SWITCHED, FUSED, SAFE." },
   marine: { media: "defenderSaltFlat", line: "BUILT TO GET WET." },

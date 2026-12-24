@@ -31,7 +31,7 @@ import { rupees } from "@/lib/format";
 import { pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Riderzpro — Car Accessories, Fitted Right",
+  title: "Riderzpro — Car Accessories That Fit Your Car",
   description:
     "Seat covers, floor mats, multimedia, lighting, covers and guards, and off-roading gear for your car, from Riderzpro's own range, known brands and approved sellers.",
   path: "/",
@@ -119,7 +119,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <h1 className="sr-only">Riderzpro — car accessories, fitted right</h1>
+      <h1 className="sr-only">Riderzpro — car accessories that fit your car</h1>
 
       {/* 1 — HERO CAROUSEL ------------------------------------------------ */}
       <HeroCarousel labels={SLIDES.map((s) => s.eyebrow)}>
