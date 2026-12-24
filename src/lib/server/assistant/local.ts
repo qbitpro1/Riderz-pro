@@ -2,7 +2,7 @@ import "server-only";
 
 import { ALL_MODELS } from "@/lib/data/vehicles";
 import { norm } from "@/lib/search/match";
-import { fits, modelLabel, words } from "./search";
+import { fits, words } from "./search";
 import type { AssistantMessage } from "@/lib/assistant/types";
 
 /**
@@ -388,5 +388,3 @@ const ACRONYMS = new Set(["led", "drl", "drls", "7d", "9d", "5d", "tpe", "pu", "
 
 /** Detects text with no Latin letters at all (Devanagari and other scripts aren't understood yet). */
 export const noLatin = (text: string) => !/[a-z]/i.test(text) && /\p{L}/u.test(text);
-
-export const modelName = (slug: string | null) => (slug ? modelLabel(slug) : null);

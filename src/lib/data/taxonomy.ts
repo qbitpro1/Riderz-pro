@@ -261,11 +261,3 @@ export function groupHref(slug: DepartmentSlug, group: string): string {
 export function oeHref(slug: DepartmentSlug): string {
   return `/shop/${slug}?oe=1`;
 }
-
-/** Pre-taxonomy shop URLs, for redirects. */
-export const LEGACY_DEPARTMENT_SLUGS: Record<string, string> = {
-  audio: "/shop/multimedia",
-  "off-road": "/shop/off-roading",
-  performance: "/shop/accessories?group=performance",
-  protection: "/shop/covers-guards",
-};

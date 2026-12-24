@@ -106,8 +106,6 @@ export const LIVE_JOB: JobStatus[] = ["offered", "accepted", "picked_up"];
 export const RIDER_DEFAULT_PAY = 60;
 export const RIDER_PAY_MAX = 2000;
 
-export const deliveryCodeSchema = z.object({ code: z.string().trim().regex(/^\d{4}$/, "Enter the customer's 4-digit code") });
-
 /** What the rider sees of a job. The customer's phone and full address only once accepted. */
 export type RiderJobView = {
   id: string;

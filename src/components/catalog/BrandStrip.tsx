@@ -63,17 +63,3 @@ export async function BrandStrip({ exclude = [] as string[] }) {
     </ul>
   );
 }
-
-/** Compact chip rail — used in search and under the shop hero. */
-export function BrandChips({ className = "" }: { className?: string }) {
-  return (
-    <div className={`flex flex-wrap gap-2 ${className}`}>
-      {BRANDS.map((b) => (
-        <Link key={b.slug} href={`/brands/${b.slug}`} className="chip hover:border-accent hover:text-accent">
-          <Icon name="chevron" size={11} className="text-accent" />
-          {b.name}
-        </Link>
-      ))}
-    </div>
-  );
-}

@@ -54,12 +54,6 @@ export function emi(principal: number, annualRatePct: number, months: number): n
   return (principal * r * f) / (f - 1);
 }
 
-/** Headline "EMI from ₹XX,XXX/mo" used on cards. */
-export function emiFrom(price: number, downPct = 20, rate = 9.5, months = 60): string {
-  const value = emi(price * (1 - downPct / 100), rate, months);
-  return `${rupees(Math.ceil(value / 100) * 100)}/mo`;
-}
-
 export function slugify(input: string): string {
   return input
     .toLowerCase()

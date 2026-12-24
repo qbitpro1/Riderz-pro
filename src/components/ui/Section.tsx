@@ -69,7 +69,3 @@ export function Stars({ rating, size = 13, className = "text-accent" }: { rating
     </span>
   );
 }
-
-export function Divider() {
-  return <div className="hairline" />;
-}

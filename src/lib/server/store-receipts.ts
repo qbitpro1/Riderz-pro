@@ -27,8 +27,10 @@ import { audit } from "./vendors";
 
 export const RECEIPT_WINDOW_MINUTES = 30;
 
-/** The DLT wording for MSG91 (variables filled in order, at most 30 characters each). */
-export const RECEIPT_SMS_TEMPLATE = "{#var#} receipt: order {#var#}, Rs {#var#}, {#var#}. Thank you for shopping with us.";
+/*
+ * The wording to register with DLT for MSG91 (variables filled in order, at most 30 characters each):
+ *   {#var#} receipt: order {#var#}, Rs {#var#}, {#var#}. Thank you for shopping with us.
+ */
 
 type ReceiptOrder = {
   id: string;

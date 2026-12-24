@@ -122,14 +122,6 @@ const pointOf = (o: OrderPoint): (LatLng & { precise: boolean }) | null =>
   o.delivery_lat !== null && o.delivery_lng !== null ? { lat: o.delivery_lat, lng: o.delivery_lng, precise: PRECISE.includes(o.delivery_geo ?? "") } : null;
 
 /**
- * Stores the delivery point given at checkout ("Detect my location" or a saved address with a
- * point). Call it after the order row exists. Source "device" is trusted for the geofence.
- */
-export async function setOrderDeliveryPoint(orderId: string, p: LatLng, source: "device" | "address" = "device"): Promise<void> {
-  await sql("UPDATE orders SET delivery_lat = $2, delivery_lng = $3, delivery_geo = $4, delivery_geo_at = now() WHERE id = $1", [orderId, p.lat, p.lng, source]);
-}
-
-/**
  * The order's delivery point, geocoding the address the first time it is needed. One caller claims
  * the geocode (delivery_geo = 'pending'); others see null until it is done. A failure is recorded
  * and not retried, so the order page just shows status. Never throws.

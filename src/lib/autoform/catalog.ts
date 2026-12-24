@@ -259,23 +259,6 @@ export function toPublicPrice(p: DesignPrice): PublicPrice {
   return rest;
 }
 
-/**
- * [PRICE] The list distinguishes only 2-row and 3-row, so seat count maps to a
- * row count and nothing finer. This is the whole of the vehicle-specific
- * pricing the source supports.
- */
-export function rowsForSeats(seats: number): SeatRows {
-  return seats >= 6 ? 3 : 2;
-}
-
-export function getDesign(slug: string): AutoformDesign | undefined {
-  return DESIGNS.find((d) => d.slug === slug);
-}
-
-export function designsInBand(bandId: string): AutoformDesign[] {
-  return DESIGNS.filter((d) => d.bandId === bandId);
-}
-
 /* ------------------------------------------------------------------ mats */
 
 /**
@@ -410,21 +393,6 @@ export function accessoryPublishable(row: AccessoryRow): boolean {
 /* ------------------------------------------------------- verification */
 
 export type VerificationStatus = "READY" | "REVIEW" | "VERIFICATION_REQUIRED" | "COMING_SOON";
-
-export function designStatus(design: AutoformDesign): { status: VerificationStatus; reasons: string[] } {
-  const reasons: string[] = [];
-  const band = bandFor(design);
-
-  if (!band.designsListed.some((n) => n.toUpperCase() === design.listedAs.toUpperCase())) {
-    reasons.push("Design name does not match any price-list row");
-  }
-  // Every design is missing the same manufacturer fields, so this is a review
-  // flag rather than a blocker — the design, price and image are all confirmed.
-  reasons.push("Material, colour, stitching, airbag compatibility and warranty not stated in either document");
-
-  const status: VerificationStatus = reasons.length > 1 ? "VERIFICATION_REQUIRED" : "REVIEW";
-  return { status, reasons };
-}
 
 export const CATALOGUE_SUMMARY = {
   designsFromCatalogue: DESIGNS.length,

@@ -16,4 +16,3 @@ export const assistantRequestSchema = z.object({
   /** The shopper's saved car (garage) or the car picked on the store screen: a model slug. */
   car: z.string().regex(/^[a-z0-9-]{1,80}$/).optional(),
 });
-export type AssistantRequest = z.infer<typeof assistantRequestSchema>;

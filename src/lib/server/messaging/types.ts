@@ -7,8 +7,6 @@ export type ProviderAnswer = {
   id: string | null;
 };
 
-export type SmsMessageType = "otp" | "transactional";
-
 /** Modular SMS provider interface to allow swapping or mocking SMS providers. */
 export interface SmsProvider {
   readonly name: "msg91" | "twilio";
@@ -23,4 +21,3 @@ export interface EmailProvider {
   isReady(from: string): boolean;
   sendEmail(opts: { from: string; to: string; subject: string; text: string; html?: string; replyTo?: string }): Promise<ProviderAnswer>;
 }
-

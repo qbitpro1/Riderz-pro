@@ -78,13 +78,6 @@ export async function vendorById(id: string, q: Query = sql): Promise<VendorRow 
   return (await q<VendorRow>("SELECT * FROM vendors WHERE id = $1", [id]))[0] ?? null;
 }
 
-/** An approved store by its slug. */
-export async function publicVendorBySlug(slug: string): Promise<VendorRow | null> {
-  return (
-    (await sql<VendorRow>("SELECT * FROM vendors WHERE slug = $1 AND status = 'approved'", [slug]))[0] ?? null
-  );
-}
-
 /* ------------------------------------------------------------------ audit */
 
 export type Actor = { type: "vendor" | "admin" | "system" | "customer"; id: string };

@@ -93,10 +93,6 @@ export function toVendorProduct(r: VendorProductRow): VendorProduct {
 /** SQL condition for "on sale to shoppers". Requires aliases p (vendor_products) and v (vendors). */
 export const LIVE_PRODUCT_WHERE = "p.status = 'live' AND v.status = 'approved'";
 
-export function isOnSale(product: { status: string }, vendor: { status: string }) {
-  return product.status === "live" && vendor.status === "approved";
-}
-
 /** A vendor's own product (any status), or null if it is not theirs. */
 export async function ownProduct(vendorId: string, productId: string, q: Query = sql): Promise<VendorProductRow | null> {
   return (

@@ -64,7 +64,7 @@
   --color-cl-bar-fit: var(--cl-bar-fit);
   --color-cl-bar-fit-bg: var(--cl-bar-fit-bg);
 
-  /* shadcn/ui names (src/components/ui/{slider,tooltip,button,toggle,label,badge,card-22}.tsx), pointed at the
+  /* shadcn/ui names (src/components/ui/{slider,button,badge,card-22}.tsx), pointed at the
      catalogue palette so those components follow both themes. "accent" is NOT remapped: here it is
      the brand red, so shadcn's ghost/outline button hover and toggle "on" state show red. */
   --color-background: var(--cl-surface);

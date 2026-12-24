@@ -237,11 +237,6 @@ function driver(): Promise<Driver> {
   return store.__rzpDb;
 }
 
-/** True when the marketplace can run here (a database is reachable or can be created). */
-export function databaseAvailable(): boolean {
-  return Boolean(process.env.DATABASE_URL) || process.env.NODE_ENV !== "production";
-}
-
 /** Run one parameterised statement; returns the rows. */
 export async function sql<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
   return (await driver()).query<T>(text, params);

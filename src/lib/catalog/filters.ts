@@ -301,8 +301,6 @@ function parseMax(v: string | string[] | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 
-export const priceCeilingLabel = (n: number): string => `Under ₹${n.toLocaleString("en-IN")}`;
-
 export function filtersFromQuery(query: CatalogQuery): CatalogFilters {
   const brandSlugs = new Set(BRANDS.map((b) => b.slug as string));
   const categorySlugs = new Set(DEPARTMENTS.map((d) => d.slug as string));

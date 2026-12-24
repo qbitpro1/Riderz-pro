@@ -1282,16 +1282,8 @@ export function getCategory(slug: string): Category | undefined {
   return CATEGORIES.find((c) => c.slug === slug);
 }
 
-export function productsIn(category: CategorySlug): Product[] {
-  return PRODUCTS.filter((p) => p.category === category);
-}
-
 export function fitsModel(product: Product, modelSlug: string): boolean {
   return product.fitment.includes("universal") || product.fitment.includes(modelSlug);
-}
-
-export function productsForModel(modelSlug: string): Product[] {
-  return PRODUCTS.filter((p) => fitsModel(p, modelSlug));
 }
 
 export function relatedProducts(product: Product, limit = 4): Product[] {
@@ -1303,8 +1295,6 @@ export function relatedProducts(product: Product, limit = 4): Product[] {
     })
     .slice(0, limit);
 }
-
-export const BESTSELLERS = PRODUCTS.filter((p) => p.bestseller);
 
 export const PRICE_BANDS = [
   {

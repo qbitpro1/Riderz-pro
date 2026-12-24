@@ -568,8 +568,6 @@ const CONTENT_FIELDS: { key: keyof VendorProductContent; label: string }[] = [
   { key: "variant", label: "Options" },
   { key: "images", label: "Photos" },
 ];
-export const REVIEW_FIELD_LABELS = CONTENT_FIELDS.map((f) => f.label);
-
 function contentOf(p: VendorProduct): VendorProductContent {
   return {
     title: p.title,

@@ -29,10 +29,3 @@ export type Location = {
   bays: number;
   flagship?: boolean;
 };
-
-/**
- * Walk-in garages. Empty: the earlier Bengaluru, Hyderabad and Pune entries were demo content. Pages
- * that list garages hide that section while this is empty. Add a real garage here to show it again.
- */
-export const LOCATIONS: Location[] = [];
-
