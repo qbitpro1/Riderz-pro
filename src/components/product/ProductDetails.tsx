@@ -78,7 +78,7 @@ export function ProductDetails({ detail }: { detail: ProductDetail }) {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-6 py-3">
-      <dt className="shrink-0 text-sm text-dim">{label}</dt>
+      <dt className="max-w-[45%] shrink-0 break-words text-sm text-dim">{label}</dt>
       <dd className="min-w-0 break-words text-right text-sm">{value}</dd>
     </div>
   );

@@ -234,7 +234,7 @@ function Chat({ initialQuestion, compact }: { initialQuestion?: string; compact:
           autoComplete="off"
           disabled={enabled === null}
         />
-        <button type="submit" className="fs-btn h-12 w-12 shrink-0 px-0" disabled={busy || !text.trim()} aria-label="Ask">
+        <button type="submit" className="fs-btn h-12 w-12 shrink-0 px-0" disabled={busy || !text.trim()} aria-label="Send your question">
           <Icon name="arrow" size={17} className="-rotate-90" />
         </button>
       </form>

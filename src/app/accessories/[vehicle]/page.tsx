@@ -228,7 +228,7 @@ export default async function VehicleAccessoriesPage({
               three options at different budgets — not a catalogue dump.
             </p>
             <EnquiryButton topic="fitment" message={`Hi Riderzpro, I drive a ${model.brand} ${model.name}. I'm looking for: `} className="btn btn-primary btn-block mt-5">
-              Ask
+              Ask about your {model.name}
             </EnquiryButton>
             <Link href="/garage" className="btn btn-outline btn-block mt-3">
               {STUDIO_SERVICES_LIVE ? "Ask about installation" : "How installation works"}

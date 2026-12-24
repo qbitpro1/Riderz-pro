@@ -242,7 +242,7 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
     <dl className="mt-3 divide-y divide-tint/8 border-y border-tint/8">
       {rows.map((r) => (
         <div key={r.label} className="flex justify-between gap-6 py-3">
-          <dt className="shrink-0 text-sm text-dim">{r.label}</dt>
+          <dt className="max-w-[45%] shrink-0 break-words text-sm text-dim">{r.label}</dt>
           <dd className="min-w-0 break-words text-right text-sm">{r.value}</dd>
         </div>
       ))}
