@@ -7,7 +7,7 @@ import { ADDRESS_MAX } from "@/lib/account/types";
 import { suggestionsFor } from "@/lib/catalog/car-search";
 import { itemFits, sortItems } from "@/lib/catalog/filters";
 import { couponOffer } from "@/lib/coupons/types";
-import { homeSlides } from "@/lib/data/home-slides";
+import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
 import { SITE } from "@/lib/data/site";
 import { findModelBySlug } from "@/lib/data/vehicles";
 import { codEnabled, codMaxTotal } from "@/lib/server/cod";
@@ -34,6 +34,9 @@ export async function homeSections(car: string | null): Promise<HomeSection[]> {
   const cards = (list: typeof items) => list.slice(0, RAIL).map((i) => toCard(i, car, snap));
   const popular = sortItems(items, "popular");
 
+  // They have a row of their own, unless the owner switched it off.
+  const covers = new Set(sections.some((s) => s.id === "covers" && s.on) ? coversOnSale(items).map((i) => i.id) : []);
+
   const build: Record<AppHomeSectionId, () => HomeSection | null> = {
     banners: () => ({
       type: "banners",
@@ -43,9 +46,13 @@ export async function homeSections(car: string | null): Promise<HomeSection[]> {
         text: s.copy,
         button: s.cta,
         image: mediaImage(s.image),
-        link: { to: "category", category: s.department, ...(s.group ? { group: s.group } : {}) },
+        link: s.search ? { to: "search", q: s.search } : { to: "category", category: s.department, ...(s.group ? { group: s.group } : {}) },
       })),
     }),
+    covers: () => {
+      const products = cards(coversOnSale(items));
+      return products.length ? { type: "products", id: "covers", title: "Car & bike covers", products, more: { to: "category", category: "covers-guards", group: "exterior" } } : null;
+    },
     categories: () => {
       const categories = categoriesOf(items);
       return categories.length ? { type: "categories", title: "Shop by category", categories } : null;
@@ -59,7 +66,7 @@ export async function homeSections(car: string | null): Promise<HomeSection[]> {
       return products.length ? { type: "products", id: "fits", title: `For your ${model.name}`, products, more: null } : null;
     },
     ready: () => {
-      const products = cards(popular.filter((i) => i.buyable));
+      const products = cards(popular.filter((i) => i.buyable && !covers.has(i.id)));
       return products.length ? { type: "products", id: "ready", title: "Ready to order", products, more: null } : null;
     },
     offers: () => (coupons.length ? { type: "offers", title: "Offers", offers: coupons } : null),

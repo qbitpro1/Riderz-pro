@@ -4,14 +4,15 @@ import { hasOe } from "./nav";
 
 vi.mock("server-only", () => ({}));
 
-const item = (title: string, buyable: boolean) => ({ title, sub: "Body covers", buyable });
+const item = (title: string, buyable: boolean) => ({ title, sub: "Body covers", category: "covers-guards" as const, group: "exterior", price: 999, buyable });
 
 describe("texts that depend on what is in the shop", () => {
   it("names bike covers only while one can be bought", () => {
-    const first = (items: Parameters<typeof homeSlides>[0]) => JSON.stringify(homeSlides(items)[0]);
-    expect(first([item("All-Weather Body Cover", true)])).not.toMatch(/bike/i);
-    expect(first([item("Waterproof Bike Cover", false)])).not.toMatch(/bike/i);
-    expect(first([item("Waterproof Bike Cover", true)])).toMatch(/bike covers/i);
+    const all = (items: Parameters<typeof homeSlides>[0]) => JSON.stringify(homeSlides(items));
+    expect(all([item("All-Weather Body Cover", true)])).toMatch(/Car Covers.*from ₹999/);
+    expect(all([item("All-Weather Body Cover", true)])).not.toMatch(/bike/i);
+    expect(all([item("Waterproof Bike Cover", false)])).not.toMatch(/bike|Car Covers/i);
+    expect(all([item("Waterproof Bike Cover", true)])).toMatch(/bike covers/i);
   });
   it("shows an OE link only where there are OE parts", () => {
     expect(hasOe(undefined)).toBe(false);

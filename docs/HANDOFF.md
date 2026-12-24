@@ -60,7 +60,10 @@ products).
 - **Shopping:** new search, true texts, Ask AI no longer covers prices on phones, cash limit after the coupon.
 - **Covers:** car body covers (silver, jungle camo, black, grey) and bike covers (2-in-1, silver, black) are one product per vehicle and colour,
   shown as two listings with pickers. SKUs start with `RZP-CAR-COVER-` and `RZP-BIKE-COVER-`; Admin → Bulk import updates them by SKU.
-  2-in-1 bike covers have stock 0, so they show "Out of stock" until the owner sets a count; silver and black bike covers aren't counted.
+  Silver and black bike covers aren't counted (no stock limit). Covers lead the home page and the app's home screen (`home-slides.ts`);
+  Admin → App home can move or hide the app's row.
+- **Product photos:** checked against each product in December 2026. `src/lib/data/product-photos.json` names the corrected ones (brand site,
+  brochure or Unsplash) and, with an empty list, the products no right photo was found for: they show "Photo coming soon" until the owner adds one.
 - **Panels:** password links, no approval of an edit that changed meanwhile, correct sales reports, seller application
   that could get stuck, readable colours, keyboard use, form errors.
 - **Workshop pages hidden,** and since the last crawl also every text that still promised such work.

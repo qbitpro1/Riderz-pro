@@ -13,7 +13,7 @@ import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { ReviewCard } from "@/components/community/Cards";
 import { sortItems } from "@/lib/catalog";
 import { getCatalog } from "@/lib/server/catalog";
-import { homeSlides } from "@/lib/data/home-slides";
+import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
 import { COLLECTIONS } from "@/lib/data/collections";
 import {
   DEPARTMENTS,
@@ -96,8 +96,10 @@ export default async function HomePage() {
     .slice(0, 8);
 
   // What can be bought today (while only covers are on sale, the covers), at the top of the page.
+  // Covers have their own row above it.
+  const covers = coversOnSale(CATALOG);
   const onSale = sortItems(
-    CATALOG.filter((i) => i.buyable && i.price !== null),
+    CATALOG.filter((i) => i.buyable && i.price !== null && !covers.includes(i)),
     "popular",
   ).slice(0, 12);
 
@@ -125,7 +127,7 @@ export default async function HomePage() {
       <HeroCarousel labels={SLIDES.map((s) => s.eyebrow)}>
         {SLIDES.map((s, i) => (
           <div key={s.eyebrow} className="relative flex min-h-[80svh] flex-col justify-end overflow-hidden bg-void md:min-h-[88svh]">
-            <Photo media={s.image} sizes="100vw" priority={i === 0} className="opacity-90" />
+            <Photo media={s.image} sizes="100vw" priority={i === 0} position={s.position} className="opacity-90" />
             <div className="absolute inset-0 scrim" />
             <div className="shell relative pb-24 pt-28 md:pb-32">
               <p className="eyebrow mb-3 text-accent">{s.eyebrow}</p>
@@ -159,11 +161,26 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {covers.length > 0 && (
+        <section className="section bg-void" aria-label="Car and bike covers">
+          <div className="shell">
+            <SectionHead eyebrow="Riderzpro covers" title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={groupHref("covers-guards", "exterior")} hrefLabel="All covers" />
+            <ul className="rail -mx-4 px-4 pb-2 md:mx-0 md:px-0">
+              {covers.map((item) => (
+                <li key={item.id} className="w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
+                  <CatalogCard item={item} sizes="(min-width:1024px) 22vw, (min-width:768px) 28vw, 62vw" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
       {/* 3 — SHOP BY DEPARTMENT ------------------------------------------- */}
       {onSale.length > 0 && (
         <section className="section bg-carbon">
           <div className="shell">
-            <SectionHead eyebrow="In stock now" title="Ready to order" href={departmentHref("covers-guards")} hrefLabel="View all" />
+            <SectionHead eyebrow="In stock now" title="Ready to order" href="/shop" hrefLabel="View all" />
             <ul className="rail -mx-4 px-4 pb-2 md:mx-0 md:px-0">
               {onSale.map((item) => (
                 <li key={item.id} className="w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">

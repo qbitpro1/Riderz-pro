@@ -35,6 +35,7 @@ import {
   type AutoformDesign,
   type MatProduct,
 } from "@/lib/autoform/catalog";
+import PHOTOS from "@/lib/data/product-photos.json";
 import { PRODUCTS as BLAUPUNKT_PRODUCTS, type BlaupunktProduct } from "@/lib/data/blaupunkt";
 import type { ProductDetail, ProductImage, ProductOption } from "./types";
 import { storeSlug } from "./slugs";
@@ -381,6 +382,17 @@ function blaupunktDetail(p: BlaupunktProduct): ProductDetail {
 /* ------------------------------------------------------------- the lot */
 
 /**
+ * The photos of products whose price list or brochure has none, or a wrong one: from the brand's own site or
+ * brochure, or Unsplash for a generic part ("generic-…"). An empty list: no right photo is known, so none is shown.
+ */
+function withCheckedPhotos(detail: ProductDetail, item: CatalogItem | null): { detail: ProductDetail; item: CatalogItem | null } {
+  const photos = (PHOTOS as Record<string, { src: string; fit: string; tone: string }[]>)[detail.slug];
+  if (!photos) return { detail, item };
+  const images = photos.map((p) => ({ kind: "remote" as const, src: p.src, alt: detail.title, fit: p.fit as "contain" | "cover", tone: p.tone as "light" | "dark" }));
+  return { detail: { ...detail, images }, item: item && { ...item, image: images[0] ?? { kind: "none" } } };
+}
+
+/**
  * Every product with the catalogue item it was built from (null for a held-back RECOIL row, which
  * keeps a page but is not listed). In file order, which becomes the database's sort order.
  */
@@ -402,5 +414,5 @@ export function fileProducts(): { detail: ProductDetail; item: CatalogItem | nul
     if (seen.has(b.detail.slug)) throw new Error(`store/file-source: duplicate product slug "${b.detail.slug}"`);
     seen.add(b.detail.slug);
   }
-  return built.map((b) => ({ detail: b.detail, item: ITEM_BY_ID.get(b.itemId) ?? null }));
+  return built.map((b) => withCheckedPhotos(b.detail, ITEM_BY_ID.get(b.itemId) ?? null));
 }

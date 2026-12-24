@@ -2298,7 +2298,7 @@ await step("app: coupons; the home screen follows Admin → App home", async () 
 
   const types = async (path = "/home") => (await app.expect(200, "GET", path)).sections.map((s) => s.id ?? s.type);
   const usual = await types("/home?car=thar");
-  assert.ok(["banners", "categories", "fits", "ready", "offers"].every((t) => usual.includes(t)), usual.join(", "));
+  assert.ok(["banners", "covers", "categories", "fits", "ready", "offers"].every((t) => usual.includes(t)), usual.join(", "));
   assert.ok(!(await types()).includes("fits"), "no car, no row for it");
   const put = (body) => admin.expect(200, "PUT", "/api/admin/settings/app-home", body);
   try {

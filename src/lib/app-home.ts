@@ -6,6 +6,7 @@
 
 export const APP_HOME_SECTIONS = [
   { id: "banners", name: "Banners", text: "The same slides as the website's home page." },
+  { id: "covers", name: "Car & bike covers", text: "Every body cover on sale, one card per colour. Shows while there are any." },
   { id: "categories", name: "Categories", text: "Every department that has products." },
   { id: "fits", name: "Fits your car", text: "Products for the shopper's saved car, ready to order first. Shows once a car is chosen." },
   { id: "ready", name: "Ready to order", text: "What can be bought today." },
