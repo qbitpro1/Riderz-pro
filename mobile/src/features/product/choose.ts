@@ -33,3 +33,6 @@ export function priced(p: Pick<ProductDetail, "price" | "mrp" | "buyable" | "opt
     label: picked.flatMap((v) => (v ? [v.label] : [])).join(" · ") || null,
   };
 }
+
+/** What a listing is made for, going by its name: "Bike Cover for Honda Shine" → "bike". */
+export const vehicleOf = (p: Pick<ProductDetail, "title">): "bike" | "car" => (/\b(bike|scooter|scooty)s?\b/i.test(p.title) ? "bike" : "car");

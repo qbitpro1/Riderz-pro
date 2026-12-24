@@ -1,18 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { homeSlides } from "./home-slides";
+import type { ShopItem } from "@/lib/catalog/types";
+import { coversOnSale } from "./home-slides";
 import { hasOe } from "./nav";
 
 vi.mock("server-only", () => ({}));
 
-const item = (title: string, buyable: boolean) => ({ title, sub: "Body covers", category: "covers-guards" as const, group: "exterior", price: 999, buyable });
+const item = (title: string, buyable: boolean) => ({ title, sub: "", category: "covers-guards" as const, group: "exterior", price: 999, buyable });
 
 describe("texts that depend on what is in the shop", () => {
-  it("names bike covers only while one can be bought", () => {
-    const all = (items: Parameters<typeof homeSlides>[0]) => JSON.stringify(homeSlides(items));
-    expect(all([item("All-Weather Body Cover", true)])).toMatch(/Car Covers.*from ₹999/);
-    expect(all([item("All-Weather Body Cover", true)])).not.toMatch(/bike/i);
-    expect(all([item("Waterproof Bike Cover", false)])).not.toMatch(/bike|Car Covers/i);
-    expect(all([item("Waterproof Bike Cover", true)])).toMatch(/bike covers/i);
+  it("promotes the covers that can be bought, car and bike in turns, and no others", () => {
+    const names = (items: ReturnType<typeof item>[]) => coversOnSale(items as unknown as ShopItem[]).map((i) => i.title);
+    expect(names([item("Waterproof Bike Cover", false), item("Door Guards", true)])).toEqual([]);
+    expect(names([item("Bike Cover", true), item("Car Cover A", true), item("Car Cover B", true)])).toEqual(["Car Cover A", "Bike Cover", "Car Cover B"]);
   });
   it("shows an OE link only where there are OE parts", () => {
     expect(hasOe(undefined)).toBe(false);

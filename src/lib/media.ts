@@ -8,7 +8,6 @@
  * Source and licence: every photo is from Unsplash and used under the Unsplash License
  * (https://unsplash.com/license: free for commercial use, no permission or credit needed; not to be
  * sold on unaltered). The id beside each one is its Unsplash file, https://images.unsplash.com/<id>.
- * The ones in OWN are Riderzpro's: made from its own product photos.
  */
 
 export type Photo = { src: string; alt: string };
@@ -204,18 +203,11 @@ const RETIRED = {
   wrapHeatGun: { id: "photo-1558618666-fcd25c85cd64", now: "detailingPolish" },
 } satisfies Record<string, { id: string; now: keyof typeof PHOTOS }>;
 
-/** Riderzpro's own pictures, not from Unsplash. */
-const OWN = {
-  coversLineup: "Riderzpro car body covers in jungle camo, silver, black and grey",
-  bikeCoversPair: "Riderzpro bike covers in silver and black",
-};
-
-export type MediaKey = keyof typeof PHOTOS | keyof typeof OWN | keyof typeof RETIRED;
+export type MediaKey = keyof typeof PHOTOS | keyof typeof RETIRED;
 
 const own = (key: keyof typeof PHOTOS): Photo => ({ src: `/media/${key}.webp`, alt: PHOTOS[key].alt });
 export const MEDIA = Object.fromEntries([
   ...Object.keys(PHOTOS).map((key) => [key, own(key as keyof typeof PHOTOS)]),
-  ...Object.entries(OWN).map(([key, alt]) => [key, { src: `/media/${key}.webp`, alt }]),
   ...Object.entries(RETIRED).map(([key, { now }]) => [key, own(now)]),
 ]) as Record<MediaKey, Photo>;
 

@@ -1,7 +1,6 @@
 import { isCarCover } from "@/lib/catalog/on-sale";
 import { sortItems } from "@/lib/catalog/filters";
 import type { ShopItem } from "@/lib/catalog/types";
-import { rupees } from "@/lib/format";
 import type { MediaKey } from "@/lib/media";
 import { departmentHref, groupHref, type DepartmentSlug } from "./taxonomy";
 
@@ -14,11 +13,7 @@ type Slide = {
   cta: string;
   department: DepartmentSlug;
   group?: string;
-  /** Opens this search instead of a department. */
-  search?: string;
   image: MediaKey;
-  /** What stays in view when a phone shows only a part of the picture (CSS object-position). */
-  position?: string;
 };
 
 const SLIDES: Slide[] = [
@@ -70,19 +65,5 @@ export const coversOnSale = <T extends ShopItem>(items: T[]): T[] => {
   return Array.from({ length: Math.max(cars.length, bikes.length) }, (_, n) => [cars[n], bikes[n]]).flat().filter((i): i is T => i !== undefined);
 };
 
-/** "Silver, Black and Grey. Pick your car model, from ₹873." from what is in the shop. */
-function offer(covers: Cover[], vehicle: "car" | "bike"): string {
-  const colours = [...new Set(covers.map((i) => i.family?.colour).filter((c): c is string => !!c))];
-  const list = colours.length > 1 ? `${colours.slice(0, -1).join(", ")} and ${colours.at(-1)}. ` : "";
-  return `${list}Pick your ${vehicle} model, from ${rupees(Math.min(...covers.map((i) => i.price!)))}.`;
-}
-
-/** The slides, true to what is in the shop: covers lead, and each kind is named only while one can be bought. */
-export function homeSlides(items: Cover[]) {
-  const covers = forSale(items);
-  const [cars, bikes] = [covers.filter((i) => !isBike(i)), covers.filter(isBike)];
-  const lead: Slide[] = [];
-  if (cars.length) lead.push({ eyebrow: "Car Covers", title: "A cover made for your car", copy: offer(cars, "car"), cta: "Shop car covers", department: "covers-guards", group: "exterior", image: "coversLineup", position: "41% center" });
-  if (bikes.length) lead.push({ eyebrow: "Bike Covers", title: "A cover for your bike too", copy: offer(bikes, "bike"), cta: "Shop bike covers", department: "covers-guards", group: "exterior", search: "bike cover", image: "bikeCoversPair", position: "38% center" });
-  return [...lead, ...SLIDES].map((s) => ({ ...s, href: s.search ? `/shop?q=${encodeURIComponent(s.search)}` : s.group ? groupHref(s.department, s.group) : departmentHref(s.department) }));
-}
+/** The slides. Covers are not among them: the home page has a section of its own for those, and the app a row. */
+export const homeSlides = () => SLIDES.map((s) => ({ ...s, href: s.group ? groupHref(s.department, s.group) : departmentHref(s.department) }));

@@ -5,7 +5,7 @@ import { Platform, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig, useProduct } from "@/api/queries";
 import { Choices } from "@/features/product/Choices";
-import { firstChoices, priced } from "@/features/product/choose";
+import { firstChoices, priced, vehicleOf } from "@/features/product/choose";
 import { InstallChoice } from "@/features/product/InstallChoice";
 import { FitCheck } from "@/features/product/FitCheck";
 import { Gallery } from "@/features/product/Gallery";
@@ -139,7 +139,8 @@ export default function Product() {
                   }}
                 />
               )}
-              <FitCheck fitment={p.fitment} car={car} />
+              {/* A bike cover names its bike above; a car says nothing about it. */}
+              {vehicleOf(p) === "car" && <FitCheck fitment={p.fitment} car={car} />}
               <Facts product={p} />
               <About product={p} />
             </>

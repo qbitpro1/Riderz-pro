@@ -13,6 +13,8 @@ import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { ReviewCard } from "@/components/community/Cards";
 import { sortItems } from "@/lib/catalog";
 import { getCatalog } from "@/lib/server/catalog";
+import { CoverSpotlight } from "@/components/home/CoverSpotlight";
+import { coverLooks } from "@/lib/data/cover-looks";
 import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
 import { COLLECTIONS } from "@/lib/data/collections";
 import {
@@ -98,6 +100,7 @@ export default async function HomePage() {
   // What can be bought today (while only covers are on sale, the covers), at the top of the page.
   // Covers have their own row above it.
   const covers = coversOnSale(CATALOG);
+  const looks = coverLooks(covers);
   const onSale = sortItems(
     CATALOG.filter((i) => i.buyable && i.price !== null && !covers.includes(i)),
     "popular",
@@ -108,7 +111,7 @@ export default async function HomePage() {
     "popular",
   ).slice(0, 12);
 
-  const SLIDES = homeSlides([...CATALOG, ...SELLER_ITEMS]);
+  const SLIDES = homeSlides();
   // Said only while it is true: installation where a product offers it, OE parts where there are any.
   const fitted = CATALOG.some((i) => i.installation && i.buyable);
   const oe = DEPARTMENTS.filter((d) => [...CATALOG, ...SELLER_ITEMS].some((i) => i.oe && i.category === d.slug));
@@ -127,7 +130,7 @@ export default async function HomePage() {
       <HeroCarousel labels={SLIDES.map((s) => s.eyebrow)}>
         {SLIDES.map((s, i) => (
           <div key={s.eyebrow} className="relative flex min-h-[80svh] flex-col justify-end overflow-hidden bg-void md:min-h-[88svh]">
-            <Photo media={s.image} sizes="100vw" priority={i === 0} position={s.position} className="opacity-90" />
+            <Photo media={s.image} sizes="100vw" priority={i === 0} className="opacity-90" />
             <div className="absolute inset-0 scrim" />
             <div className="shell relative pb-24 pt-28 md:pb-32">
               <p className="eyebrow mb-3 text-accent">{s.eyebrow}</p>
@@ -160,21 +163,6 @@ export default async function HomePage() {
           </ul>
         </div>
       </section>
-
-      {covers.length > 0 && (
-        <section className="section bg-void" aria-label="Car and bike covers">
-          <div className="shell">
-            <SectionHead eyebrow="Riderzpro covers" title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={groupHref("covers-guards", "exterior")} hrefLabel="All covers" />
-            <ul className="rail -mx-4 px-4 pb-2 md:mx-0 md:px-0">
-              {covers.map((item) => (
-                <li key={item.id} className="w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
-                  <CatalogCard item={item} sizes="(min-width:1024px) 22vw, (min-width:768px) 28vw, 62vw" />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
 
       {/* 3 — SHOP BY DEPARTMENT ------------------------------------------- */}
       {onSale.length > 0 && (
@@ -221,6 +209,24 @@ export default async function HomePage() {
           <SectionFootLink href="/shop" label="View all" />
         </div>
       </section>
+
+      {covers.length > 0 && (
+        <section className="section bg-void" aria-label="Car and bike covers">
+          <div className="shell">
+            {looks.length > 0 && <CoverSpotlight looks={looks} />}
+            <div className={looks.length > 0 ? "mt-10 md:mt-14" : ""}>
+              <SectionHead title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={groupHref("covers-guards", "exterior")} hrefLabel="All covers" />
+            </div>
+            <ul className="rail -mx-4 px-4 pb-2 md:mx-0 md:px-0">
+              {covers.map((item) => (
+                <li key={item.id} className="w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
+                  <CatalogCard item={item} sizes="(min-width:1024px) 22vw, (min-width:768px) 28vw, 62vw" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* 4 — SHOP BY CAR --------------------------------------------------- */}
       <section className="section bg-carbon">

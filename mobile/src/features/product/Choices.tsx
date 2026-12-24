@@ -5,7 +5,7 @@ import { rupees } from "@/lib/money";
 import { radius, space, useColors } from "@/theme";
 import { Chip, Pressable, Sheet, Text, type SheetRef } from "@/ui";
 import { Car, Check, ChevronDown } from "@/ui/icons";
-import { choicesFor, type Variant } from "./choose";
+import { choicesFor, vehicleOf, type Variant } from "./choose";
 
 /** Colour, size and car of a listing, and the options that change the price. */
 export function Choices({ product: p, choices, onVariant, onOption }: { product: ProductDetail; choices: Record<string, string>; onVariant: (v: Variant) => void; onOption: (option: string, value: string) => void }) {
@@ -16,7 +16,7 @@ export function Choices({ product: p, choices, onVariant, onOption }: { product:
     <>
       {colours.length > 0 && <Row title="Colour" now={colours.find((x) => x.on)?.label} list={colours} onPick={onVariant} />}
       {sizes.length > 0 && <Row title="Size" now={sizes.find((x) => x.on)?.label} list={sizes} onPick={onVariant} />}
-      {cars.length > 0 && <CarChoice cars={cars} what={/\b(bike|scooter|scooty)s?\b/i.test(p.title) ? "bike" : "car"} onPick={onVariant} />}
+      {cars.length > 0 && <CarChoice cars={cars} what={vehicleOf(p)} onPick={onVariant} />}
       {p.options.map((o) => (
         <View key={o.id} style={styles.group}>
           <Text variant="smallStrong" color="muted">

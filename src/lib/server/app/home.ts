@@ -41,12 +41,12 @@ export async function homeSections(car: string | null): Promise<HomeSection[]> {
     banners: () => ({
       type: "banners",
       title: "",
-      banners: homeSlides(items).map((s) => ({
+      banners: homeSlides().map((s) => ({
         title: s.title,
         text: s.copy,
         button: s.cta,
         image: mediaImage(s.image),
-        link: s.search ? { to: "search", q: s.search } : { to: "category", category: s.department, ...(s.group ? { group: s.group } : {}) },
+        link: { to: "category", category: s.department, ...(s.group ? { group: s.group } : {}) },
       })),
     }),
     covers: () => {
