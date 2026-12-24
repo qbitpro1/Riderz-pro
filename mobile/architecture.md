@@ -115,7 +115,7 @@ return the shape in `shared/app-contract`.
 | `GET /offers`, `POST /coupons/check` | Public coupons; what a code takes off this cart | `coupons.ts` |
 | `POST /orders` | Places the order once per `Idempotency-Key`; starts Razorpay when paying online | `placeOrder` |
 | `POST /payments/verify` | Confirms a payment | `verifyCheckoutPayment` |
-| `GET /me/orders`, `/me/orders/{number}`, `/tracking`, `/invoice` | Orders, live map, GST invoice | `customers.ts`, `tracking.ts`, `customer-invoice.ts` |
+| `GET /me/orders`, `/me/orders/{number}`, `/tracking`, `/invoice` | Orders, live map, order receipt (a tax invoice once registered for GST) | `customers.ts`, `tracking.ts`, `customer-invoice.ts` |
 | `PUT /me/push-token`, `DELETE` | Turns this phone's notifications on or off | `app/push.ts` |
 
 Answers keep the website's format: `{ ok: true, ... }` or `{ ok: false, error, message, fields? }`.
@@ -194,7 +194,8 @@ reason, never at first launch. The text has the order number and status, not the
 server say so and offer Try again. A 503 `maintenance` answer shows "Back in a few minutes" and the app
 checks again by itself.
 
-**Links.** `https://riderzpro.com/products/...` opens the app when it is installed. This needs two small
+**Links.** `https://riderzpro.com/products/...` and `/sellers/<seller>/<product>` open the app when it is installed;
+a seller's shop page has no page in the app and stays in the browser. A link the app doesn't know goes home. This needs two small
 files on the website and HTTPS.
 
 ## Look and motion

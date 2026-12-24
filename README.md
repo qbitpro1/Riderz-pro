@@ -8,8 +8,8 @@ an Offline Store: a screen for their own shop where walk-in customers browse, as
 place an order. The Offline Store works from the day a seller signs up. Until their KYC is approved,
 customers pay at the counter.
 
-The website isn't open to customers yet. Right now only car and bike covers can be bought, and
-everything else shows "Coming soon".
+Our own products can be ordered with cash on delivery; online payment starts once the Razorpay keys are set.
+Other sellers' products follow the "Covers only" switch in Admin.
 
 What is finished, what comes next and how to test it: [docs/HANDOFF.md](docs/HANDOFF.md).
 
@@ -79,7 +79,7 @@ Riderzpro's own products are put on sale, or shown as coming soon, one by one in
 - [ ] Switch on email and SMS codes, and add the Google keys (the sign-in button is built and appears once they're set)
 - [ ] Import the covers and check their prices, photos and stock
 - [ ] Once registered for GST: set the company's name, GSTIN and address (tax invoices then start), with the right HSN and GST rates
-- [ ] Name the grievance officer for the policy pages. PPF, audio and interiors stay out of the menus until the studio takes bookings
+- [ ] Name the grievance officer for the policy pages. The workshop pages (PPF, audio, interiors, body kits, tuning, builds) stay hidden while Riderzpro does no workshop work
 - [ ] Set up the hourly job, daily backups, an uptime check and the error-alert email
 - [ ] Try a full customer order and a full seller sign-up on the live site
 

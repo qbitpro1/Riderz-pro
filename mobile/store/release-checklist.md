@@ -8,7 +8,9 @@
 - [ ] **Owner:** agree that `mobile-app` goes to `stage`, then `main`; then a release of the website
 - [ ] **Owner:** products people can order, with our own photos. An app full of "Coming soon" may be refused
 - [ ] **Owner:** live Razorpay keys on the server (typed there, never sent in chat), or launch with cash on delivery
-- [ ] **Owner:** company name, GSTIN, address and Grievance Officer on the server (`INVOICE_*`, `GRIEVANCE_OFFICER_*`)
+- [ ] **Owner:** Grievance Officer on the server (`GRIEVANCE_OFFICER_*`). Company name, GSTIN and address (`INVOICE_*`) only once
+      registered for GST; until then customers get an order receipt
+- [ ] The texts in `listing.md` still match what the shop sells and how it can be paid
 - [ ] `node scripts/check-app-release.mjs https://riderzpro.com` says READY
 - [ ] Every "(phone)" item in `../implementation.md` phase 6 is done
 

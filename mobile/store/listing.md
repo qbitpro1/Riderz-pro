@@ -4,29 +4,38 @@ Copy each block into the store as it is. `node scripts/check-app-release.mjs --t
 Everything here must stay true: don't add "fastest", "No. 1", delivery times or product types that can't be
 ordered yet.
 
+Checked against the live shop on 24 December 2026: car accessories only, cash on delivery only. Change the texts
+in the stores and here when that changes:
+
+- **Online payment is on** (`/api/app/v1/config` says `payments.online: true`): the payment line becomes "Pay by UPI,
+  card or netbanking through Razorpay, or in cash on delivery for orders up to ₹10,000".
+- **Bike products are on sale:** name "Riderzpro: Car & Bike Parts", "for cars and bikes" in the description, and
+  "bike cover" back among the keywords.
+
 ## Google Play
 
 ### App name (30)
 ```
-Riderzpro: Car & Bike Parts
+Riderzpro: Car Accessories
 ```
 
 ### Short description (80)
 ```
-Covers and accessories checked for your car. Cash on delivery and live tracking.
+Accessories listed for your car. Cash on delivery and step-by-step tracking.
 ```
 
 ### Full description (4000)
 ```
 Tell Riderzpro what you drive, and see what fits.
 
-Riderzpro makes and sells accessories for cars and bikes in India. Pick your make, model and year once. From then on, parts that fit come first, each product tells you which cars it is made for, and searches like "Swift car cover" find covers made for a Swift.
+Riderzpro sells car accessories in India: our own range, known brands and approved sellers. Pick your make, model and year once. From then on, parts that fit come first, each product tells you which cars it is made for, and searches like "Swift seat cover" find what is listed for a Swift.
 
 WHAT YOU CAN DO
 • Browse by category or search by your car's name
 • See price, MRP, photos, details and customer reviews
 • Add to your cart in one tap; the cart is shared with riderzpro.com
-• Pay by UPI, card or netbanking through Razorpay, or in cash on delivery for orders up to ₹10,000
+• Pay in cash on delivery for orders up to ₹10,000, after signing in
+• Add installation where a product offers it, at the price shown
 • Follow your order step by step, and see your rider on the map where a Riderzpro rider delivers
 • See the bill of every order, order again, and write reviews
 • Save products for later
@@ -56,7 +65,7 @@ Questions? Open Help in the app, or write to admin@riderzpro.com.
 
 ### Name (30)
 ```
-Riderzpro: Car & Bike Parts
+Riderzpro: Car Accessories
 ```
 
 ### Subtitle (30)
@@ -66,12 +75,12 @@ Accessories that fit your car
 
 ### Promotional text (170)
 ```
-Pick your car once and see what fits: covers and accessories, with cash on delivery, and step-by-step order tracking.
+Pick your car once and see what fits: seat covers, mats, lighting and audio, with cash on delivery and step-by-step order tracking.
 ```
 
 ### Keywords (100 bytes, no spaces after commas)
 ```
-car cover,bike cover,car accessories,seat cover,floor mats,thar,swift,creta,auto parts,led,speaker
+car cover,car accessories,seat cover,floor mats,thar,swift,creta,auto parts,led light,speaker
 ```
 
 ### Description (4000)

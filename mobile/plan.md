@@ -50,7 +50,7 @@ General shopping apps can't do this well, and it is the main reason to install o
 | Checkout | One screen: address, location detect, payment method, place order |
 | Payment | Cash on delivery first, then online payment through Razorpay |
 | Account | Sign in (code, password, Google on Android), addresses, my car, wishlist, password, delete account |
-| Orders | List, status steps, live rider map where a Riderzpro rider delivers, invoice, reorder, review |
+| Orders | List, status steps, live rider map where a Riderzpro rider delivers, receipt (tax invoice once registered for GST), reorder, review |
 | Notifications | Order confirmed, shipped, rider arriving, delivered, cancelled, refunded |
 | Help | FAQ, policies, message to support, call and WhatsApp |
 

@@ -16,7 +16,7 @@ removed.
 | Email address | Yes: typed in, or from Google with "Continue with Google" | No (service providers only) | Account, order messages | Optional |
 | Phone number | Yes | Yes: seller and courier | Account, delivery | Needed to order |
 | Address | Yes | Yes: seller and courier | Delivery | Needed to order |
-| Purchase history | Yes | Yes: the seller, for their own items | Orders, invoices | Needed to order |
+| Purchase history | Yes | Yes: the seller, for their own items | Orders and their receipts | Needed to order |
 | Payment info | **No**. Typed into Razorpay's own screen; we never receive it | | | |
 | Precise location | Yes, only when "Use my current location" is tapped; turned into an address, then not stored | No (OpenStreetMap turns it into an address for us) | Filling in an address | Optional |
 | Product reviews, messages to support | Yes | Reviews are public after approval | App functionality | Optional |

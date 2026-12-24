@@ -41,7 +41,7 @@ and the database is Postgres on RDS. Port 3000 is closed to the internet; nginx 
 | `ALERT_EMAIL` | strongly: who is emailed about server errors (one email, then a summary every 15 minutes at most). Needs Resend | Owner |
 | `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | **yes** before opening: shown on the Privacy and Terms pages with the company details from `INVOICE_*`; build time | Owner |
 | `GEO_CONTACT_EMAIL` | yes: the contact OpenStreetMap's map services ask for | Owner |
-| `NEXT_PUBLIC_STUDIO_SERVICES_LIVE` | `true` only once the studio takes PPF, audio and interiors bookings; until then those pages are left out of menus, search and the sitemap; build time | Owner |
+| `NEXT_PUBLIC_STUDIO_SERVICES_LIVE` | `true` only once Riderzpro does workshop work (PPF, audio, interiors, body kits, tuning, builds); until then those pages lead to the shop (307) and nothing links to them; build time | Owner |
 
 `NEXT_PUBLIC_*` values are built into the site: after changing one, run `npm run build` again, a
 restart alone isn't enough.
