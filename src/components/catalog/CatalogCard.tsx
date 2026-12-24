@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { Stars } from "@/components/ui/Section";
 import { rupees } from "@/lib/format";
+import { vehicleWord } from "@/lib/catalog/family";
 import { storeHref } from "@/lib/vendor/types";
 import type { ShopItem } from "@/lib/catalog/types";
 import { CatalogQuickAction } from "./CatalogQuickAction";
@@ -84,7 +85,7 @@ export function CatalogCard({
             <span className="text-[11px] text-dim tnum">({item.reviews ?? 0})</span>
           </div>
         ) : (
-          <p className="mt-2 truncate text-[11px] text-dim">{item.family ? familyLine(item.family) : item.sub}</p>
+          <p className="mt-2 truncate text-[11px] text-dim">{item.family ? familyLine(item.family, item.sub) : item.sub}</p>
         )}
 
         <div className="mt-auto pt-3">
@@ -173,8 +174,8 @@ export function CardImage({ item, sizes }: { item: ShopItem; sizes: string }) {
   );
 }
 
-/** "Fits 54 car models · 4 colours" on a listing family's card. */
-export function familyLine(f: { cars: number; colours: number }): string {
-  const parts = [f.cars > 1 ? `Fits ${f.cars} car models` : null, f.colours > 1 ? `${f.colours} colours` : null].filter(Boolean);
+/** "Fits 54 car models · 4 colours" on a listing family's card; bike covers count bike models. */
+export function familyLine(f: { cars: number; colours: number }, sub: string): string {
+  const parts = [f.cars > 1 ? `Fits ${f.cars} ${vehicleWord(sub)} models` : null, f.colours > 1 ? `${f.colours} colours` : null].filter(Boolean);
   return parts.join(" · ");
 }

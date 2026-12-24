@@ -1,5 +1,8 @@
 import { tierFor, type FamilyMember } from "./types";
 
+/** What a listing's models are, going by its name or shop group: "Bike covers" → "bike", anything else → "car". */
+export const vehicleWord = (text: string): "bike" | "car" => (/\b(bike|scooter|scooty|two[\s-]*wheeler|motorcycle)s?\b/i.test(text) ? "bike" : "car");
+
 /**
  * A listing family's shop card (one per family and colour, src/lib/server/catalog.ts) links to its
  * first member. Where the shopper has chosen a car (its accessories page, or the shop with "Fits my

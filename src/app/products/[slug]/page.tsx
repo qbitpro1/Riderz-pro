@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CatalogCard } from "@/components/catalog/CatalogCard";
 import { Breadcrumbs } from "@/components/layout/PageHero";
 import { BuyBox } from "@/components/product/BuyBox";
+import { vehicleWord } from "@/lib/catalog/family";
 import { FitsYourCar } from "@/components/product/FitsYourCar";
 import { ProductDetails } from "@/components/product/ProductDetails";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -36,12 +37,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const d = await getProductDetail(slug);
   if (!d) return {};
-  const title = d.code && !d.title.includes(d.code) ? `${d.title} (${d.code})` : d.title;
+  // One of a listing's many cars and colours: its name says which, and the long SKU would push that out of the title.
+  const code = d.variant?.car ? null : d.code;
+  const title = code && !d.title.includes(code) ? `${d.title} (${code})` : d.title;
   const description =
     d.summary ??
     `${d.title} by ${d.brandName}${d.code ? `, model ${d.code}` : ""}. Available from Riderzpro${d.installation ? " with installation" : ""}.`;
   return {
-    title: pageTitle(d.title, d.code),
+    title: pageTitle(d.variant?.car ? d.title.replace(/^Riderzpro\s+/i, "") : d.title, code),
     description,
     alternates: { canonical: productHref(slug) },
     openGraph: {
@@ -155,7 +158,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </p>
               )}
               <div className="mt-6">
-                <FitsYourCar fitment={detail.fitment} title={detail.title} code={detail.code} />
+                <FitsYourCar fitment={detail.fitment} title={detail.title} code={detail.code} madeFor={detail.variant?.car ? { name: detail.variant.car, vehicle: vehicleWord(detail.variant.familyName) } : null} />
               </div>
             </div>
           </div>

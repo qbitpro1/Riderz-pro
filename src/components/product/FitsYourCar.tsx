@@ -5,8 +5,11 @@ import { Icon } from "@/components/ui/Icon";
 import { findModelBySlug } from "@/lib/data/vehicles";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 
-/** Fitment as the data states it: universal, a model list, or "confirmed with you before dispatch". */
-export function FitsYourCar({ fitment, title, code }: { fitment: string[]; title: string; code: string | null }) {
+/**
+ * Fitment as the data states it: universal, a model list, or "confirmed with you before dispatch". `madeFor` is the
+ * vehicle one member of a listing is made for (a bike, or a car the vehicle catalogue doesn't have).
+ */
+export function FitsYourCar({ fitment, title, code, madeFor = null }: { fitment: string[]; title: string; code: string | null; madeFor?: { name: string; vehicle: "bike" | "car" } | null }) {
   const garage = useGarage();
 
   const universal = fitment.includes("universal");
@@ -22,10 +25,15 @@ export function FitsYourCar({ fitment, title, code }: { fitment: string[]; title
     <section className="border border-tint/8 bg-tint/2 p-4 md:p-5">
       <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.08em]">
         <Icon name="car" size={16} className="text-accent" />
-        Fits your car?
+        Fits your {madeFor?.vehicle ?? "car"}?
       </h2>
 
-      {fitment.length === 0 ? (
+      {fitment.length === 0 && madeFor ? (
+        <>
+          <p className="mt-2 text-sm text-ash">Listed for:</p>
+          <p className="chip mt-2">{madeFor.name}</p>
+        </>
+      ) : fitment.length === 0 ? (
         <p className="mt-2 text-sm text-ash">
           Fitment for this product is confirmed with you before we dispatch it.{" "}
           <EnquiryButton topic="fitment" title="Will it fit my car?" message={ask} className={link}>

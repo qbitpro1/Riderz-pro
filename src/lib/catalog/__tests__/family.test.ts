@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forCar } from "../family";
+import { forCar, vehicleWord } from "../family";
 import type { FamilyMember } from "../types";
 
 const swift: FamilyMember = { slug: "cover-swift-black", href: "/products/cover-swift-black", price: 873, mrp: 1860, image: { kind: "none" }, buyable: true, availability: "in-stock" };
@@ -32,5 +32,12 @@ describe("forCar", () => {
   it("leaves the card alone without a car, or for a car the family doesn't cover", () => {
     expect(forCar(card, null)).toBe(card);
     expect(forCar(card, "thar")).toBe(card);
+  });
+});
+
+describe("vehicleWord", () => {
+  it("tells bike listings from car ones", () => {
+    expect(["Bike covers", "Riderzpro Bike Cover", "Two Wheeler", "Scooty cover"].map(vehicleWord)).toEqual(["bike", "bike", "bike", "bike"]);
+    expect(["Car covers", "Riderzpro Car Body Cover", "Speakers"].map(vehicleWord)).toEqual(["car", "car", "car"]);
   });
 });

@@ -58,6 +58,9 @@ products).
 - **Speed:** lighter pages and scripts, WebP photos with fewer sizes, own copies of the stock photos, shared
   catalogue check, progress bar, steady cart page.
 - **Shopping:** new search, true texts, Ask AI no longer covers prices on phones, cash limit after the coupon.
+- **Covers:** car body covers (silver, jungle camo, black, grey) and bike covers (2-in-1, silver, black) are one product per vehicle and colour,
+  shown as two listings with pickers. SKUs start with `RZP-CAR-COVER-` and `RZP-BIKE-COVER-`; Admin → Bulk import updates them by SKU.
+  Silver and black bike covers have no price yet, and 2-in-1 covers no stock: both can't be ordered until the owner sets them.
 - **Panels:** password links, no approval of an edit that changed meanwhile, correct sales reports, seller application
   that could get stuck, readable colours, keyboard use, form errors.
 - **Workshop pages hidden,** and since the last crawl also every text that still promised such work.

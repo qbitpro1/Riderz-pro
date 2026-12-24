@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { vehicleWord } from "@/lib/catalog/family";
 import { rupees } from "@/lib/format";
 import { productHref, type ProductDetail } from "@/lib/store/types";
 
@@ -54,7 +55,7 @@ export function VariantPicker({ detail, members }: { detail: ProductDetail; memb
       {cars.length > 1 && (
         <fieldset>
           <legend className="label">
-            Car model <span className="ml-2 normal-case tracking-normal text-ash">{me.car}</span>
+            {vehicleWord(me.familyName) === "bike" ? "Bike model" : "Car model"} <span className="ml-2 normal-case tracking-normal text-ash">{me.car}</span>
           </legend>
           <ul className="mt-2 grid max-h-[26rem] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
             {cars.map(({ car, member }) => {

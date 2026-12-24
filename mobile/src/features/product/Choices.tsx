@@ -16,7 +16,7 @@ export function Choices({ product: p, choices, onVariant, onOption }: { product:
     <>
       {colours.length > 0 && <Row title="Colour" now={colours.find((x) => x.on)?.label} list={colours} onPick={onVariant} />}
       {sizes.length > 0 && <Row title="Size" now={sizes.find((x) => x.on)?.label} list={sizes} onPick={onVariant} />}
-      {cars.length > 0 && <CarChoice cars={cars} onPick={onVariant} />}
+      {cars.length > 0 && <CarChoice cars={cars} what={/\b(bike|scooter|scooty)s?\b/i.test(p.title) ? "bike" : "car"} onPick={onVariant} />}
       {p.options.map((o) => (
         <View key={o.id} style={styles.group}>
           <Text variant="smallStrong" color="muted">
@@ -57,7 +57,7 @@ function Row({ title, now, list, onPick }: { title: string; now?: string; list: 
 }
 
 /** Dozens of cars don't fit as chips, so they open in a sheet. */
-function CarChoice({ cars, onPick }: { cars: List; onPick: (v: Variant) => void }) {
+function CarChoice({ cars, what, onPick }: { cars: List; what: "car" | "bike"; onPick: (v: Variant) => void }) {
   const c = useColors();
   const sheet = useRef<SheetRef>(null);
   const now = cars.find((x) => x.on);
@@ -66,14 +66,14 @@ function CarChoice({ cars, onPick }: { cars: List; onPick: (v: Variant) => void 
       <Text variant="smallStrong" color="muted">
         Made for
       </Text>
-      <Pressable onPress={() => sheet.current?.present()} accessibilityLabel={`Made for ${now?.label ?? "a car"}. Change`} style={[styles.car, { borderColor: c.line, backgroundColor: c.surface }]}>
+      <Pressable onPress={() => sheet.current?.present()} accessibilityLabel={`Made for ${now?.label ?? `a ${what}`}. Change`} style={[styles.car, { borderColor: c.line, backgroundColor: c.surface }]}>
         <Car size={19} color={c.muted} />
         <Text variant="strong" style={styles.grow}>
-          {now?.label ?? "Pick your car"}
+          {now?.label ?? `Pick your ${what}`}
         </Text>
         <ChevronDown size={18} color={c.dim} />
       </Pressable>
-      <Sheet ref={sheet} title="Pick your car" long>
+      <Sheet ref={sheet} title={`Pick your ${what}`} long>
         <View>
           {cars.map((x) => (
             <Pressable
