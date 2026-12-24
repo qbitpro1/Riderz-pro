@@ -11,6 +11,7 @@ import { CATEGORIES } from "@/lib/data/products";
 import { studioProduct } from "@/lib/data/studio";
 import type { ProductDetail, ProductVariant } from "@/lib/store/types";
 import { gstRegistered } from "@/lib/invoice/supplier";
+import { offeredInstallation } from "@/lib/store/install";
 import { ApiError } from "./http";
 import { audit } from "./vendors";
 
@@ -186,9 +187,11 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
     const src = i.kind === "media" ? MEDIA[i.key]?.src : i.src;
     return src !== undefined && !seen.has(src) && Boolean(seen.add(src));
   });
+  const installation = offeredInstallation(r.detail);
   const detail: ProductDetail = {
     ...(gstRegistered() ? r.detail : withoutGst(r.detail)),
     images,
+    installation,
     price: r.price,
     mrp: r.mrp,
     stock: r.stock,
@@ -207,6 +210,7 @@ function present(r: Row, rating: { rating: number; count: number } | undefined):
     tier: r.price === base.price ? base.tier : tierFor(r.price),
     availability,
     buyable: r.price !== null && !comingSoon && !soldOut && indexable,
+    installation: installation !== null,
     rating: stars,
     reviews: rating?.count ?? null,
     badges: held

@@ -1630,6 +1630,27 @@ await step("riderzpro store: installation on, self or not required shows on the 
   }
 });
 
+await step("riderzpro store: a product from a maker's price list says self installation until it gets an installation price", async () => {
+  const slug = "spl4200-4";
+  const see = async () => {
+    await sleep(1100);
+    const items = (await (await fetch(`${BASE}/api/catalog/list?list=shop`)).json()).items;
+    return { page: (await cust.call("GET", `/products/${slug}`)).text, app: (await appProduct(slug)).product, item: items.find((i) => i.slug === slug), marked: items.filter((i) => i.installation) };
+  };
+  const listed = await see();
+  assert.ok(listed.page.includes("you fit it yourself") && !/Ask us for the price|With installation|with installation/.test(listed.page), "the page doesn't offer it");
+  assert.deepEqual([listed.app.installChoice, listed.app.installation, listed.item.installation], ["self", null, false]);
+  assert.ok(listed.marked.length > 0 && listed.marked.every((i) => i.brand === "riderzpro"), "the filter and \"Fitted by us\" hold only products with a price");
+  assert.deepEqual((await house.expect(200, "GET", housePath(slug))).product.install, { mode: "self", price: null }, "the seller panel says the same");
+  try {
+    await house.expect(200, "PATCH", housePath(slug), { install: { mode: "offered", price: 900 } });
+    const on = await see();
+    assert.ok(on.page.includes("With installation") && on.item.installation, "a price switches it on");
+  } finally {
+    await house.expect(200, "PATCH", housePath(slug), { install: { mode: "self", price: null } });
+  }
+});
+
 await step("riderzpro store: a product with only a page has a shop card while it is sold", async () => {
   const slug = "manl100-2";
   const shopHas = async () => JSON.stringify(await cust.expect(200, "GET", "/search-index.json")).includes(`/products/${slug}"`);

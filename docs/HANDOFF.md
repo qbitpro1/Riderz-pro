@@ -41,7 +41,7 @@ The goal is a shop as fast, clear and dependable as the big ones, without known 
 | Own shipping and returns | `moveOwnPart` in `orders.ts`, `src/lib/orders/own-part.ts` | New, to ship, shipped, delivered, returned (stock back) |
 | Payments | `payments.ts`, `payments-razorpay.ts` | Only captured money counts. Money to give back is on Admin → Refunds, never automatic |
 | Receipt or tax invoice | `src/lib/invoice/supplier.ts` | The single place that decides. Without `INVOICE_*` settings customers get an order receipt and the site doesn't mention GST |
-| Installation | `src/lib/store/install.ts` | Per product: on (with a price), self, or not required |
+| Installation | `src/lib/store/install.ts` | Per product: on (with a price), self, or not required. Without a price it is self installation, whatever a maker's price list says (the owner's choice, 24 December 2026) |
 | Workshop services | `src/lib/data/studio.ts`, `NEXT_PUBLIC_STUDIO_SERVICES_LIVE` (fixed at build time) | Off: the owner does no workshop work. Pages redirect (307) and nothing links to them. Hidden, not dead: don't delete |
 | Search | `src/lib/search/engine.ts` | Shared by shop, search panel and app |
 | Shop lists | first 24 products in the page, the rest on demand | Back returns to the same place |

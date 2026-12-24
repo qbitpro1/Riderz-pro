@@ -300,7 +300,6 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
         <TrustItem icon="check" text={`Free shipping on orders over ${rupees(FREE_SHIPPING_OVER)}`} />
         {detail.delivery && <TrustItem icon="arrow" label="Delivery" text={detail.delivery} />}
         {detail.warranty && detail.warranty !== "—" && <TrustItem icon="shield" label="Warranty" text={detail.warranty} />}
-        {mode === "offered" && installPrice === null && <TrustItem icon="wrench" text="Installation available. Ask us for the price" />}
         {mode === "self" && <TrustItem icon="wrench" text="Self installation: you fit it yourself" />}
         {mode === "none" && <TrustItem icon="check" text="No installation required" />}
       </ul>

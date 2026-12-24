@@ -204,8 +204,10 @@ function Round({ icon: Icon, label, onPress, filled = false }: { icon: LucideIco
 function installFact(p: ProductDetail): string | null {
   if (p.installChoice === "none") return "No installation required";
   if (p.installChoice === "self") return "Self installation: you fit it yourself";
-  if (!p.installation || (p.installation.price && p.buyable)) return null;
-  return p.installation.price === 0 ? "Installation included" : "Installation available. Ask us for the price";
+  const price = p.installation?.price;
+  if (price === 0) return "Installation included";
+  // InstallChoice asks where the product can be bought. A server from before 24 December 2026 may give no price.
+  return price && !p.buyable ? `Installation available for ${rupees(price)}` : null;
 }
 
 function Facts({ product: p }: { product: ProductDetail }) {
