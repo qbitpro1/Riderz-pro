@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Notice, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
+import { Notice, TextField, validate, type FieldErrors, focusFirstInvalid } from "@/components/vendor/auth/fields";
 import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
 import { useBrowserValue } from "@/lib/client/hooks";
 import { SITE } from "@/lib/data/site";
@@ -24,6 +24,7 @@ export function NewPasswordForm() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget;
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -33,7 +34,9 @@ export function NewPasswordForm() {
       setBusy(false);
       if (!checked) return setError(NO_CONNECTION);
       if (checked.fields.token) return setGone(true);
-      return setFields(checked.fields);
+      setFields(checked.fields);
+      focusFirstInvalid(form);
+      return;
     }
     setFields({});
     try {

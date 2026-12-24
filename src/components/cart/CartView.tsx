@@ -199,9 +199,9 @@ export function CartView() {
           <Row label={`Subtotal (${count} item${count === 1 ? "" : "s"})`} value={rupees(subtotal)} />
           {installTotal > 0 && <Row label="Installation" value={rupees(installTotal)} />}
           <Row label="Shipping" value={shipping === 0 ? "Free" : rupees(shipping)} />
-          <p className="text-[11px] text-ash">{DISPATCH_PROMISE}, with tracking in My orders.</p>
           {discount > 0 && <Row label={`Coupon ${coupon?.code}`} value={`−${rupees(discount)}`} />}
         </dl>
+        <p className="mt-2 text-[11px] text-ash">{DISPATCH_PROMISE}, with tracking in My orders.</p>
         <div className="mt-4 flex items-baseline justify-between border-t border-tint/8 pt-4">
           <span className="font-display text-sm font-bold uppercase tracking-[0.14em]">Total</span>
           <span className="font-display text-2xl font-extrabold tnum">{rupees(total)}</span>

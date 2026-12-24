@@ -7,7 +7,7 @@ import { useHydrated } from "@/lib/client/hooks";
 import { ApiFailure, api } from "@/lib/vendor/client";
 import type { TicketTopic } from "@/lib/account/topics";
 import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
-import { Notice, TextAreaField, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
+import { Notice, TextAreaField, TextField, validate, type FieldErrors, focusFirstInvalid } from "@/components/vendor/auth/fields";
 import { useAccount } from "@/components/account/AccountContext";
 
 /**
@@ -144,6 +144,7 @@ export function EnquiryButton({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget;
     if (busy) return;
     const body = fitBody(v.body);
     setBusy(true);
@@ -153,6 +154,7 @@ export function EnquiryButton({
     const r = validate(checks.ticketSchema, { name: v.name, mobile: v.mobile, email: v.email, topic, body });
     if (!r.ok) {
       setErrors(r.fields);
+      focusFirstInvalid(form);
       return;
     }
     setBusy(true);

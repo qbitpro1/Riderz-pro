@@ -51,8 +51,8 @@ export function AssistantFab() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // The full-page assistant is already on screen there.
-  if (pathname === "/assistant") return null;
+  // The full-page assistant is already on screen there, and staff pages are not for shopping.
+  if (pathname === "/assistant" || pathname.startsWith("/admin")) return null;
 
   return (
     <>

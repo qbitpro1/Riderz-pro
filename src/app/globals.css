@@ -257,6 +257,8 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    /* What gets the focus, or a link to a place on the page, stops below the fixed header. */
+    scroll-padding-top: 6rem;
   }
 
   body {
@@ -695,7 +697,8 @@
     }
   }
   .field:focus {
-    border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
     background: color-mix(in oklab, var(--accent) 5%, transparent);
   }
   select.field,

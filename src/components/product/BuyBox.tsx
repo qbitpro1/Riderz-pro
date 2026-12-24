@@ -277,7 +277,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
       {/* Desktop has the floating button. */}
       <Link
         href={`/assistant?q=${encodeURIComponent(`Tell me about ${detail.title}`)}`}
-        className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ash underline underline-offset-4 hover:text-accent lg:hidden"
+        className="mt-1 flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-ash underline underline-offset-4 hover:text-accent lg:hidden"
       >
         <Icon name="spark" size={15} />
         Ask AI about this product

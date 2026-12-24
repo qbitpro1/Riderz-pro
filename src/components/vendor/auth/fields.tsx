@@ -20,6 +20,10 @@ export function validate<S extends z.ZodTypeAny>(
   return { ok: false, fields };
 }
 
+/** After a refused form: to the first field that needs fixing, once its error is on the page. */
+export const focusFirstInvalid = (form: EventTarget | null) =>
+  requestAnimationFrame(() => (form as HTMLElement | null)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+
 /** Move focus to the first invalid control inside `root` once React has rendered the errors. */
 export function useFocusFirstInvalid(root: { current: HTMLElement | null }) {
   return useCallback(() => {

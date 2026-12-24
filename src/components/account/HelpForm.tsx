@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ApiFailure, api } from "@/lib/vendor/client";
 import { TICKET_TOPICS } from "@/lib/account/topics";
 import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
-import { Notice, SelectField, TextAreaField, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
+import { Notice, SelectField, TextAreaField, TextField, validate, type FieldErrors, focusFirstInvalid } from "@/components/vendor/auth/fields";
 import { useAccount } from "./AccountContext";
 
 type Values = { name: string; mobile: string; email: string; orderNumber: string; topic: string; body: string };
@@ -42,6 +42,7 @@ export function HelpForm({ orderNumber = "", compact = false }: { orderNumber?: 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget;
     if (busy) return;
     setBusy(true);
     const checks = await accountChecks.get();
@@ -50,6 +51,7 @@ export function HelpForm({ orderNumber = "", compact = false }: { orderNumber?: 
     const r = validate(checks.ticketSchema, v);
     if (!r.ok) {
       setErrors(r.fields);
+      focusFirstInvalid(form);
       return;
     }
     setBusy(true);

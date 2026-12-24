@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { RemoteImage } from "./RemoteImage";
 import { MEDIA, type MediaKey } from "@/lib/media";
 
 type Props = {
@@ -25,7 +25,8 @@ export function Photo({
 }: Props) {
   const asset = MEDIA[media];
   return (
-    <Image
+    <RemoteImage
+      quiet
       src={asset.src}
       alt={alt ?? asset.alt}
       fill

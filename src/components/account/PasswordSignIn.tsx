@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ApiFailure, api } from "@/lib/vendor/client";
 import { accountChecks, NO_CONNECTION } from "@/lib/client/checks";
-import { Notice, TextField, validate, type FieldErrors } from "@/components/vendor/auth/fields";
+import { Notice, TextField, validate, type FieldErrors, focusFirstInvalid } from "@/components/vendor/auth/fields";
 import { SITE } from "@/lib/data/site";
 
 /**
@@ -23,6 +23,7 @@ export function PasswordSignIn({ canCreate, onSignedIn }: { /** Accounts can be 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget;
     const body = create ? { name, identifier, password } : { identifier, password };
     if (busy) return;
     setBusy(true);
@@ -31,7 +32,11 @@ export function PasswordSignIn({ canCreate, onSignedIn }: { /** Accounts can be 
     if (!checks) return setError(NO_CONNECTION);
     const checked = validate(create ? checks.passwordSignUpSchema : checks.passwordSignInSchema, body);
     setError(null);
-    if (!checked.ok) return setFields(checked.fields);
+    if (!checked.ok) {
+      setFields(checked.fields);
+      focusFirstInvalid(form);
+      return;
+    }
     setFields({});
     setBusy(true);
     try {
