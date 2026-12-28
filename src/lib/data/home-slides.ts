@@ -2,7 +2,8 @@ import { isCarCover } from "@/lib/catalog/on-sale";
 import { sortItems } from "@/lib/catalog/filters";
 import type { ShopItem } from "@/lib/catalog/types";
 import type { MediaKey } from "@/lib/media";
-import { departmentHref, groupHref, type DepartmentSlug } from "./taxonomy";
+import { groupPageHref } from "./shelves";
+import { departmentHref, type DepartmentSlug } from "./taxonomy";
 
 /** The big slides at the top of the website's home page and the buyer app's home screen (homeSlides), and the covers they promote. */
 
@@ -66,4 +67,4 @@ export const coversOnSale = <T extends ShopItem>(items: T[]): T[] => {
 };
 
 /** The slides. Covers are not among them: the home page and the app have a row of their own for those. */
-export const homeSlides = () => SLIDES.map((s) => ({ ...s, href: s.group ? groupHref(s.department, s.group) : departmentHref(s.department) }));
+export const homeSlides = () => SLIDES.map((s) => ({ ...s, href: s.group ? groupPageHref(s.department, s.group) : departmentHref(s.department) }));

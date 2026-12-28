@@ -4,6 +4,7 @@ import type { CategorySlug } from "@/lib/data/products";
 import { getCategory } from "@/lib/data/products";
 import { getCategory as recoilCategory, productsInCategory } from "@/lib/data/recoil";
 import { COLLECTION_BY_SLUG } from "@/lib/data/collections";
+import { findShelf, onShelf } from "@/lib/data/shelves";
 import { findModelBySlug } from "@/lib/data/vehicles";
 import { getBrand } from "@/lib/catalog";
 import type { ShopItem } from "@/lib/catalog/types";
@@ -26,7 +27,7 @@ export async function menuGroups(): Promise<Record<string, string[]>> {
 }
 
 /**
- * The products of one listing page, by name: "shop", "department:interior", "brand:recoil",
+ * The products of one listing page, by name: "shop", "department:interior", "shelf:interior/floor-mats", "brand:recoil",
  * "collection:…", "car:thar", "recoil:amplifiers", "store:…". The page and /api/catalog/list both
  * read them here, so the rest of a list always belongs to its first page. Null for an unknown name.
  */
@@ -40,6 +41,10 @@ export async function listingItems(list: string): Promise<ShopItem[] | null> {
       if (!getCategory(slug)) return null;
       const department = slug as CategorySlug;
       return [...(await getCatalog()).filter((i) => i.category === department), ...(await liveVendorItems({ department }))];
+    }
+    case "shelf": {
+      const shelf = findShelf(slug.split("/")[0], slug.split("/")[1] ?? "");
+      return shelf ? [...(await getCatalog()), ...(await liveVendorItems({ department: shelf.department }))].filter((i) => onShelf(shelf, i)) : null;
     }
     case "brand": {
       const brand = getBrand(slug);

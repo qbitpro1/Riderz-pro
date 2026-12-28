@@ -4,7 +4,7 @@ import { z } from "@/lib/zod";
 import { sql, sqlSlow, type Query } from "@/lib/db/client";
 import { productHref } from "@/lib/store/types";
 import { BRANDS, LIVE_BRANDS, itemFits, tierFor, type BrandSlug, type CatalogItem } from "@/lib/catalog";
-import { forCar } from "@/lib/catalog/family";
+import { forCar, leadSlug, modelTitle, vehicleWord } from "@/lib/catalog/family";
 import type { FamilyMember, ShopItem } from "@/lib/catalog/types";
 import { MEDIA } from "@/lib/media";
 import { CATEGORIES } from "@/lib/data/products";
@@ -548,4 +548,17 @@ export async function departmentsFor(slugs: string[], q: Query = sql): Promise<M
     [[...new Set(slugs)]],
   );
   return new Map(rows.map((r) => [r.slug, r.department]));
+}
+
+/** The cars or bikes that have a cover of their own, by name, each with the page that stands for it (leadSlug). */
+export async function coverModels(vehicle: "car" | "bike"): Promise<{ car: string; slug: string; title: string }[]> {
+  const found = new Map<string, { car: string; slug: string; title: string }>();
+  for (const members of (await catalogSnapshot()).families.values()) {
+    for (const m of members) {
+      const v = m.variant;
+      if (!v?.car || !m.indexable || found.has(v.car) || !/\bcovers?\b/i.test(v.familyName) || vehicleWord(v.familyName) !== vehicle || m.department !== "covers-guards") continue;
+      found.set(v.car, { car: v.car, slug: leadSlug(members, m), title: modelTitle(v) });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.car.localeCompare(b.car));
 }

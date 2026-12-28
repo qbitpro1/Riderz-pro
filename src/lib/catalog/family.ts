@@ -28,3 +28,23 @@ export function forCar<T extends { slug: string; href: string; price: number | n
     availability: m.availability,
   };
 }
+
+type Member = { slug: string; indexable: boolean; variant?: { car: string | null; colour?: string | null } | null };
+
+/** The other colours of a listing family for the same car or bike, itself included, in catalogue order. */
+export const sameCar = <T extends Member>(members: T[], of: Member): T[] => members.filter((m) => (m.variant?.car ?? null) === (of.variant?.car ?? null));
+
+/**
+ * The one page search engines are asked to show for a car: one cover in four colours is one product to
+ * somebody searching "Creta car cover", and four nearly equal pages would compete with each other. It is the silver
+ * one, the plain cover most models have, else the first in catalogue order. (Not the cheapest or the one in stock:
+ * those change, and this address should not.) The other colours stay open to shoppers and name this one as their canonical page.
+ */
+export function leadSlug(members: Member[], of: Member): string {
+  if (!of.variant || !of.indexable) return of.slug;
+  const open = sameCar(members, of).filter((m) => m.indexable);
+  return (open.find((m) => m.variant?.colour === "Silver") ?? open[0])?.slug ?? of.slug;
+}
+
+/** A family's product for one car without its colour: "Riderzpro Car Body Cover for Hyundai Creta". */
+export const modelTitle = (v: { familyName: string; car: string | null }): string => (v.car ? `${v.familyName} for ${v.car}` : v.familyName);

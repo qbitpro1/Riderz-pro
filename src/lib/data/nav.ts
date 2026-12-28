@@ -10,7 +10,8 @@
 
 import { withoutHiddenStudio } from "./studio";
 import { BRANDS } from "@/lib/catalog/brands";
-import { DEPARTMENTS, departmentHref, groupHref, oeHref, type Department, type DepartmentSlug } from "@/lib/data/taxonomy";
+import { SHELVES, groupPageHref, shelfHref } from "@/lib/data/shelves";
+import { DEPARTMENTS, departmentHref, oeHref, type Department, type DepartmentSlug } from "@/lib/data/taxonomy";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
 import type { IconName } from "@/components/ui/Icon";
 
@@ -41,7 +42,11 @@ function toMenu(d: Department): DepartmentMenu {
     href: departmentHref(d.slug),
     groups: d.groups
       .filter((g) => !HIDDEN_GROUPS.has(g.slug))
-      .map((g) => ({ slug: g.slug, label: g.name, href: groupHref(d.slug, g.slug) })),
+      .flatMap((g) => [
+        // Covers are two different searches, so car and bike covers each have a link.
+        ...(d.slug === "covers-guards" ? SHELVES.filter((s) => s.department === d.slug && s.group === g.slug).map((s) => ({ slug: g.slug, label: s.name, href: shelfHref(s) })) : []),
+        { slug: g.slug, label: g.name, href: groupPageHref(d.slug, g.slug) },
+      ]),
     oe: { label: "OE — Original Equipment", href: oeHref(d.slug) },
     all: { label: `Shop all ${d.name}`, href: departmentHref(d.slug) },
   };
