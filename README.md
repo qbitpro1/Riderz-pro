@@ -11,8 +11,6 @@ customers pay at the counter.
 Our own products can be ordered with cash on delivery; online payment starts once the Razorpay keys are set.
 Other sellers' products follow the "Covers only" switch in Admin.
 
-What is finished, what comes next and how to test it: [docs/HANDOFF.md](docs/HANDOFF.md).
-
 ## What's in here
 
 | Part of the site | Where |
