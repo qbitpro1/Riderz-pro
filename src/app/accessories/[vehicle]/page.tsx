@@ -29,15 +29,30 @@ export async function generateMetadata({
   const { vehicle } = await params;
   const model = findModelBySlug(vehicle);
   if (!model) return {};
-  const title = `${model.name} Accessories${STUDIO_SERVICES_LIVE ? " & Modification" : ""} — ${model.brand} ${model.name}`;
+  // Named after what is really listed for this car, the made-for-it kinds first.
+  const kinds = kindsFor((await listingItems(`car:${model.slug}`).catch(() => null)) ?? [], model.offroad);
+  const title = `${model.brand} ${model.name} Accessories${STUDIO_SERVICES_LIVE ? " & Modification" : ""}${kinds.length > 1 ? `: ${kinds[0]} & ${kinds[1]}` : ""}`;
   return pageMeta({
     title,
-    description: `Accessories, lighting, audio, interior, covers and ${
-      model.offroad ? "off-road gear" : "performance parts"
-    } for the ${model.brand} ${model.name}. Every part here is listed for this car.`,
+    description: `${model.brand} ${model.name} accessories online${kinds.length ? `: ${kinds.map((k) => k.toLowerCase()).join(", ")}` : ""}. See what is listed for your ${model.name}, with prices and delivery across India.`,
     path: `/accessories/${model.slug}`,
   });
 }
+
+const KINDS: [string, string][] = [
+  ["Car covers", "Car Covers"],
+  ["7D mats", "Floor Mats"],
+  ["9D mats", "Floor Mats"],
+  ["Seat covers", "Seat Covers"],
+  ["Projector headlamps", "Lights"],
+  ["Component speakers", "Speakers"],
+  ["Side steps", "Side Steps"],
+  ["Recovery boards", "Off-Road Gear"],
+];
+const kindsFor = (items: { sub: string; buyable: boolean }[], offroad = false): string[] => {
+  const here = new Set(items.filter((i) => i.buyable).map((i) => i.sub));
+  return [...new Set(KINDS.filter(([sub]) => here.has(sub) && (offroad || sub !== "Recovery boards")).map(([, name]) => name))];
+};
 
 const HERO_MEDIA: Record<string, MediaKey> = {
   thar: "suvDesertRocks",

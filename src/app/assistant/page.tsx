@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/data/seo";
 import { AssistantChat } from "@/components/assistant/AssistantChat";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "AI shopping assistant",
   description: "Ask Riderzpro's AI assistant for car accessories that fit your car, within your budget.",
-  alternates: { canonical: "/assistant" },
-};
+  path: "/assistant",
+});
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const q = (await searchParams).q?.slice(0, 600);

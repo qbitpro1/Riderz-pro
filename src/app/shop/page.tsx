@@ -17,9 +17,9 @@ import { listingItems } from "@/lib/server/listing";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Car Accessories Online India: Interior, Exterior, Audio, Lighting & Off-Road",
+  title: "Shop All Car & Bike Accessories by Type, Brand and Price",
   description:
-    "Shop car accessories across eight departments and every brand we stock. Filter by brand, department, price and fitment.",
+    "The whole Riderzpro shop: covers, seat covers, mats, car audio, lighting and off-roading. Filter by your car, brand, type and price.",
   path: "/shop",
 });
 

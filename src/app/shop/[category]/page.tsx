@@ -11,6 +11,18 @@ import { listingOf } from "@/lib/catalog/listing";
 import { listingItems } from "@/lib/server/listing";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 
+/** What a department is in search results. The page itself keeps its own name and line. */
+const SEARCH: Record<string, { title: string; description: string }> = {
+  interior: { title: "Car Interior Accessories: Seat Covers, Mats & More", description: "Car interior accessories online: seat covers and floor mats by car model, steering covers, neck cushions, sunshades and ambient lighting. Delivery across India." },
+  exterior: { title: "Car Exterior Accessories: Side Steps, Visors, Spoilers", description: "Car exterior accessories online: side steps, door visors, roof rails, spoilers and number plate frames. Check what is listed for your car and see the price." },
+  multimedia: { title: "Car Audio & Multimedia: Speakers, Amplifiers, Stereos", description: "Car speakers, subwoofers, amplifiers, Android stereos, dash cams and wiring from RECOIL, Blaupunkt and Riderzpro. Filter by speaker size, brand and price." },
+  "covers-guards": { title: "Car Covers & Bike Covers Online, by Model", description: "Car body covers and bike covers made for your model: water-resistant, UV protection, in silver, black, grey, camouflage and 2-in-1. Pick your car or bike." },
+  utilities: { title: "Car Utility Accessories: Organisers, Holders, Care", description: "Useful car accessories online: phone holders, boot organisers, tyre inflators, dusters, microfibre cloths and air purifiers, with prices and delivery across India." },
+  "off-roading": { title: "Off-Road Accessories: Recovery, Winch, Lift Kits", description: "Off-road accessories for 4x4s and SUVs in India: recovery boards, winches, rock sliders, snorkels, roof racks and lift kits. See which car each one is listed for." },
+  lighting: { title: "Car Lights: LED Bulbs, Fog Lamps, Projectors & Bars", description: "Car lighting online: projector headlamps, fog lamps, DRL and indicator strips, LED bulbs and light bars, with prices and the cars they are listed for." },
+  accessories: { title: "Performance Parts & More Car Accessories", description: "Air filters, intakes, exhausts, brakes and suspension parts, plus travel add-ons for your car. Prices and the cars each part is listed for." },
+};
+
 export function generateStaticParams() {
   return CATEGORIES.map((c) => ({ category: c.slug }));
 }
@@ -25,8 +37,7 @@ export async function generateMetadata({
   if (!cat) return {};
   // Canonical ignores ?group= / ?oe= / ?max= / ?sort= so every filtered view consolidates here.
   return pageMeta({
-    title: `${cat.name} Car Accessories: ${cat.tagline}`,
-    description: cat.blurb,
+    ...(SEARCH[cat.slug] ?? { title: `${cat.name}: Car Accessories Online`, description: cat.blurb }),
     path: `/shop/${cat.slug}`,
   });
 }

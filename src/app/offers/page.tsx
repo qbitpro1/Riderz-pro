@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/data/seo";
 import Link from "next/link";
 import { CopyCode } from "@/components/offers/CopyCode";
 import { publicCoupons } from "@/lib/server/coupons";
@@ -6,11 +7,11 @@ import { couponOffer, type PublicCoupon } from "@/lib/coupons/types";
 import { rupees } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Offers and coupon codes",
   description: "Current Riderzpro coupon codes for car accessories, installation and delivery.",
-  alternates: { canonical: "/offers" },
-};
+  path: "/offers",
+});
 
 const endDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 

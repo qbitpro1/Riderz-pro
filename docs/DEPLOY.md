@@ -38,6 +38,7 @@ and the database is Postgres on RDS. Port 3000 is closed to the internet; nginx 
 | `SPEECH_TO_TEXT_PROVIDER`, `SARVAM_API_KEY` | optional: mic on shop screens whose browser has no speech recognition (see `.env.example`) | Owner |
 | `CSP_MODE` | optional: `report-only` (default), `enforce` after the week of checking, `off`; build time (section 11) | Sathwik |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional: "Continue with Google" on customer sign-in, on the website and in the Android app (steps: `mobile/store/google-sign-in-setup.md`). A Web OAuth client whose redirect URI is `https://riderzpro.com/api/auth/google/callback` | Owner |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | optional: proves to Google Search Console and Bing that the site is ours, when that is done with a meta tag (steps: `docs/SEO_GUIDE.md`). Restart after setting one | Owner |
 | `ALERT_EMAIL` | strongly: who is emailed about server errors (one email, then a summary every 15 minutes at most). Needs Resend | Owner |
 | `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | **yes** before opening: shown on the Privacy and Terms pages with the company details from `INVOICE_*`; build time | Owner |
 | `GEO_CONTACT_EMAIL` | yes: the contact OpenStreetMap's map services ask for | Owner |

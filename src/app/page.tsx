@@ -18,11 +18,11 @@ import { CoverSpotlight } from "@/components/home/CoverSpotlight";
 import { coverLooks } from "@/lib/data/cover-looks";
 import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
 import { COLLECTIONS } from "@/lib/data/collections";
+import { groupPageHref } from "@/lib/data/shelves";
 import {
   DEPARTMENTS,
   DEPARTMENT_BY_SLUG,
   departmentHref,
-  groupHref,
   oeHref,
   type DepartmentSlug,
 } from "@/lib/data/taxonomy";
@@ -30,13 +30,16 @@ import { approvedReviews, siteStats } from "@/lib/server/reviews";
 import { liveVendorItems } from "@/lib/server/marketplace";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
 import { SITE } from "@/lib/data/site";
+import { paysCash } from "@/lib/payments/ways";
+import { GuideLinks } from "@/components/blog/GuideLinks";
 import { rupees } from "@/lib/format";
 import { pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Riderzpro — Car Accessories That Fit Your Car",
+  title: "Riderzpro: Car & Bike Accessories, Covers, Mats & Audio",
   description:
-    "Seat covers, floor mats, multimedia, lighting, covers and guards, and off-roading gear for your car, from Riderzpro's own range, known brands and approved sellers.",
+    "Car covers and bike covers made for your model, seat covers, floor mats, car audio and lighting. " +
+    (paysCash() ? "Cash on delivery, and free delivery over ₹2,000 in India." : "Free delivery over ₹2,000 in India."),
   path: "/",
 });
 
@@ -125,7 +128,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <h1 className="sr-only">Riderzpro — car accessories that fit your car</h1>
+      <h1 className="sr-only">Riderzpro: car and bike accessories that fit your vehicle</h1>
 
       {/* 1 — HERO CAROUSEL ------------------------------------------------ */}
       <HeroCarousel labels={SLIDES.map((s) => s.eyebrow)}>
@@ -169,7 +172,7 @@ export default async function HomePage() {
         <section className="covers-show section relative overflow-hidden bg-void" aria-label="Car and bike covers">
           <span aria-hidden className="covers-glow" />
           <div className="shell relative">
-            <SectionHead eyebrow="Riderzpro covers" title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={groupHref("covers-guards", "exterior")} hrefLabel="All covers" />
+            <SectionHead eyebrow="Riderzpro covers" title="Car & bike covers" blurb="Made for your model. Pick a colour, then your car or bike." href={departmentHref("covers-guards")} hrefLabel="All covers" />
             <ul className="rail -mx-4 px-4 py-3 md:mx-0 md:px-1">
               {covers.map((item, n) => (
                 <li key={item.id} style={{ "--n": n } as CSSProperties} className="cover-card w-[62%] sm:w-[36%] md:w-[28%] lg:w-[22%]">
@@ -274,7 +277,7 @@ export default async function HomePage() {
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {needs.map(({ d, g, n }) => (
               <li key={`${d.slug}/${g.slug}`}>
-                <Link href={groupHref(d.slug, g.slug)} className="card card-hover flex h-full min-h-[88px] flex-col justify-between p-4">
+                <Link href={groupPageHref(d.slug, g.slug)} className="card card-hover flex h-full min-h-[88px] flex-col justify-between p-4">
                   <span className="text-[10px] uppercase tracking-[0.14em] text-dim">{d.name}</span>
                   <span className="mt-2 block font-display text-base font-bold leading-snug">{g.name}</span>
                   <span className="mt-2 text-xs text-accent tnum">{n} products</span>
@@ -421,6 +424,18 @@ export default async function HomePage() {
         </div>
       </section>
       )}
+
+      {/* GUIDES, as text --------------------------------------------------- */}
+      <section className="section bg-void">
+        <div className="shell grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+          <div>
+            <h2 className="display-2">Know before you buy</h2>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-ash md:text-base">Short guides on covers, mats, seat covers and car audio.</p>
+            <Link href="/blog" className="mt-3 inline-flex min-h-11 items-center font-semibold underline decoration-accent decoration-2 underline-offset-4">All guides</Link>
+          </div>
+          <GuideLinks slugs={["how-to-choose-car-cover-india", "bike-cover-size-guide", "3d-5d-7d-9d-car-mats-difference", "car-seat-cover-materials"]} title="Popular questions" />
+        </div>
+      </section>
 
       {/* 11 — WHY RIDERZPRO ------------------------------------------------ */}
       <section className="section bg-void">

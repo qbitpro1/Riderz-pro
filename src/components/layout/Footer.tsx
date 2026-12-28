@@ -21,6 +21,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
     links: [
       { label: "Contact", href: "/contact" },
       { label: "FAQ", href: "/faq" },
+      { label: "Blog & guides", href: "/blog" },
       { label: "Track Order", href: "/track-order" },
       { label: "Shipping", href: "/support/shipping" },
       { label: "Returns", href: "/support/returns" },
@@ -41,7 +42,7 @@ export function Footer({ liveGroups }: { liveGroups?: LiveGroups }) {
           <div>
             <Logo className="h-28" of="riderzpro-logo" />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-ash">
-              Car accessories from our own range, known brands and approved sellers.
+              Car and bike accessories from our own range, known brands and approved sellers.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
