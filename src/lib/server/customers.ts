@@ -96,9 +96,9 @@ async function sessionToken(): Promise<string | null> {
 export type SessionKind = "web" | "app";
 
 /** Opens a session. Answers the token for the app, null for the website (its cookie is set). */
-async function startSession(customerId: string, userAgent: string | null, kind: SessionKind): Promise<string | null> {
+async function startSession(customerId: string, userAgent: string | null, kind: SessionKind, q: Query = sql): Promise<string | null> {
   const token = newToken();
-  await sql(
+  await q(
     `INSERT INTO customer_sessions (token_hash, customer_id, expires_at, user_agent, kind)
      VALUES ($1, $2, now() + make_interval(days => $3), $4, $5)`,
     [sha256(token), customerId, SESSION_DAYS, (userAgent ?? "").slice(0, 200), kind],
@@ -114,8 +114,8 @@ async function startSession(customerId: string, userAgent: string | null, kind: 
   return null;
 }
 
-/** Signs this browser in as a customer who has just proved who they are (password-links.ts). */
-export const startCustomerSession = (customerId: string, userAgent: string | null) => startSession(customerId, userAgent, "web");
+/** Signs this browser in as a customer who has just proved who they are (password-links.ts), in the same transaction. */
+export const startCustomerSession = (customerId: string, userAgent: string | null, q: Query) => startSession(customerId, userAgent, "web", q);
 
 export async function endCustomerSession(): Promise<void> {
   const jar = await cookies();
@@ -185,7 +185,7 @@ export async function customerPage(here: string): Promise<CustomerSelf> {
  * The account of someone who just proved they own `target` (a code or Google), or null to open a new
  * one. A contact that was never proved before may have been typed by somebody else at a password
  * sign-up, so proof beats it: if the account proved another contact, this one is taken off it; if it
- * proved nothing, the account goes to the owner and its old password and sessions are dropped.
+ * proved nothing, the account goes to the owner and its old password, password links and sessions are dropped.
  */
 async function accountForProvenContact(q: Query, column: "mobile" | "email", target: string): Promise<string | null> {
   const where = column === "mobile" ? "mobile = $1" : "lower(email) = $1";
@@ -204,6 +204,7 @@ async function accountForProvenContact(q: Query, column: "mobile" | "email", tar
   }
   if (!c.proved) {
     await q("UPDATE customers SET password_hash = NULL WHERE id = $1", [c.id]);
+    await q("UPDATE customer_password_links SET revoked_at = now() WHERE customer_id = $1 AND used_at IS NULL AND revoked_at IS NULL", [c.id]);
     await q("DELETE FROM customer_sessions WHERE customer_id = $1", [c.id]);
   }
   await q(
@@ -277,8 +278,12 @@ export async function signInWithPassword(id: Identifier, password: string, userA
   const row = await sqlOne<{ id: string; password_hash: string | null }>(`SELECT id, password_hash FROM customers WHERE ${where}`, [id.target]);
   const okPassword = await verifyPassword(password, row?.password_hash ?? (await decoyHash()));
   if (!row?.password_hash || !okPassword) throw WRONG_LOGIN();
-  await sql("UPDATE customers SET last_login_at = now(), updated_at = now() WHERE id = $1", [row.id]);
-  const token = await startSession(row.id, userAgent, kind);
+  const token = await transaction(async (q) => {
+    // Checking takes a moment: the password must still be this one (accountForProvenContact may have dropped it).
+    const same = await q("UPDATE customers SET last_login_at = now(), updated_at = now() WHERE id = $1 AND password_hash = $2 RETURNING id", [row.id, row.password_hash]);
+    if (!same[0]) throw WRONG_LOGIN();
+    return startSession(row.id, userAgent, kind, q);
+  });
   await audit(actor(row.id), "customer.signin", { detail: { channel: "password", ...(kind === "app" ? { app: true } : {}) } }).catch(() => {});
   return token;
 }
@@ -311,9 +316,13 @@ export async function setCustomerPassword(customerId: string, current: string | 
   if (row.password_hash && !(await verifyPassword(current ?? "", row.password_hash))) {
     throw new ApiError(400, "invalid", "That is not your current password.", { current: "That is not your current password." });
   }
-  await sql("UPDATE customers SET password_hash = $2, updated_at = now() WHERE id = $1", [customerId, await hashPassword(next)]);
-  await sql("DELETE FROM customer_sessions WHERE customer_id = $1", [customerId]);
-  const token = await startSession(customerId, userAgent, kind);
+  const hash = await hashPassword(next);
+  const token = await transaction(async (q) => {
+    const same = await q("UPDATE customers SET password_hash = $2, updated_at = now() WHERE id = $1 AND password_hash IS NOT DISTINCT FROM $3 RETURNING id", [customerId, hash, row.password_hash]);
+    if (!same[0]) throw new ApiError(401, "signed_out", "Please sign in again.");
+    await q("DELETE FROM customer_sessions WHERE customer_id = $1", [customerId]);
+    return startSession(customerId, userAgent, kind, q);
+  });
   await audit(actor(customerId), "customer.password_set").catch(() => {});
   return token;
 }

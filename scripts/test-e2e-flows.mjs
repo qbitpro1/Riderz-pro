@@ -1202,10 +1202,15 @@ await step("google sign-in: the website's button, there and back; redirects stay
   assert.equal(google.origin, "https://accounts.google.com");
   const q = google.searchParams;
   assert.equal(q.get("redirect_uri"), `${BASE}/api/auth/google/callback`);
-  assert.equal(await go("/api/auth/google/callback?code=x&state=made-up"), "/account/sign-in?error=google_expired", "an answer nobody asked for");
+  assert.equal(await go("/api/auth/google/callback?code=x&state=made-up"), "/account/sign-in?error=google_expired&next=%2Fcart", "an answer nobody asked for; the cart is still next");
+  await go("/api/auth/google?next=/cart");
+  assert.equal(await go("/api/auth/google/callback?error=access_denied&state=x"), "/account/sign-in?error=google_cancelled&next=%2Fcart", "Cancel at Google");
+  await go("/api/auth/google?next=/%09/evil.example");
+  assert.equal(await go("/api/auth/google/callback?error=server_error&state=x"), "/account/sign-in?error=google_failed", "a fault at Google; never another site");
   const again = new URL(await go("/api/auth/google?next=/cart")).searchParams;
   mock.googleCodes.good = { challenge: again.get("code_challenge"), redirect: again.get("redirect_uri"), claims: { email: `Web.${RUN}@Example.test`, name: "Web Google" } };
   assert.equal(await go(`/api/auth/google/callback?code=good&state=${again.get("state")}`), "/cart");
+  assert.equal(await go(`/api/auth/google/callback?code=good&state=${again.get("state")}`), "/account/sign-in?error=google_expired", "the same answer a second time");
   const me = (await who.expect(200, "GET", "/api/account/me")).customer;
   assert.deepEqual([me.email, me.emailVerified, me.name], [`web.${RUN}@example.test`, true, "Web Google"]);
   ctx.googleWeb = me;
@@ -1925,6 +1930,7 @@ await step("app: Continue with Google opens or joins the account, once per token
   const squatter = client("google-squatter");
   await squatter.expect(201, "POST", "/api/account/password/sign-up", { name: "Not Them", identifier: email, password: "first-pass-1" });
   const theirs = (await squatter.expect(200, "GET", "/api/account/me")).customer.id;
+  const { link } = await admin.expect(201, "POST", `/api/admin/customers/${theirs}/password-link`, { checked: true });
 
   const nonce = await start();
   const stranger = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
@@ -1952,6 +1958,7 @@ await step("app: Continue with Google opens or joins the account, once per token
   assert.deepEqual([r.json.created, r.json.customer.id, r.json.customer.emailVerified, r.json.customer.hasPassword], [false, theirs, true, false]);
   assert.equal((await squatter.expect(200, "GET", "/api/account/me")).customer, null, "the first session is signed out");
   assert.equal((await client("google-sq2").call("POST", "/api/account/password/sign-in", { identifier: email, password: "first-pass-1" })).status, 401, "the old password is gone");
+  assert.equal((await client("google-sq3").call("POST", "/api/account/password/link", { token: link.split("#")[1], password: "second-pass-1" })).status, 410, "a password link made before is gone");
   assert.equal((await send(good, nonce)).status, 400, "the same token a second time");
 
   // The account made on the website, and a new one.

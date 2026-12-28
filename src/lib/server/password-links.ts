@@ -49,7 +49,7 @@ export async function redeemPasswordLink(token: string, password: string, userAg
   // Before the slow password hash: a made-up link costs nothing.
   if (!(await sqlOne("SELECT 1 AS ok FROM customer_password_links WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()", [sha256(token)]))) throw gone();
   const hash = await hashPassword(password);
-  const customerId = await transaction(async (q) => {
+  await transaction(async (q) => {
     const l = (
       await q<{ id: string; customer_id: string }>(
         "UPDATE customer_password_links SET used_at = now() WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING id, customer_id",
@@ -60,7 +60,6 @@ export async function redeemPasswordLink(token: string, password: string, userAg
     await q("UPDATE customers SET password_hash = $2, updated_at = now() WHERE id = $1", [l.customer_id, hash]);
     await q("DELETE FROM customer_sessions WHERE customer_id = $1", [l.customer_id]);
     await audit({ type: "customer", id: l.customer_id }, "customer.password_reset", { detail: { link: l.id }, ip }, q);
-    return l.customer_id;
+    await startCustomerSession(l.customer_id, userAgent, q);
   });
-  await startCustomerSession(customerId, userAgent);
 }
