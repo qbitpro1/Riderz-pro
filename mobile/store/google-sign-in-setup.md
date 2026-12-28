@@ -1,7 +1,10 @@
 # Switching on "Continue with Google"
 
-For the owner. No programming needed; allow about 45 minutes. Until this is done the button stays hidden, on the
-website and in the app, and everyone signs in as today.
+For the owner. No programming needed. Until this is done the button stays hidden, on the website and in the app, and
+everyone signs in as today.
+
+- **The website:** steps 1 to 4, about 30 minutes.
+- **The Android app as well:** step 5, about 15 minutes. It works only after the website does.
 
 **Two rules**
 
@@ -20,14 +23,14 @@ Google renames its menus now and then. If a name below has moved, use the search
 
 ## 2. What shoppers see (the consent screen)
 
-1. Menu → **APIs & Services** → **OAuth consent screen** (also called **Google Auth Platform**) → **Get started**.
+1. Search for **Google Auth Platform** (older menus say **OAuth consent screen**) → **Get started**.
 2. App name `Riderzpro`, and the company's support email.
 3. Audience: **External**.
 4. Contact: an email somebody reads. Accept Google's terms, **Create**.
 5. **Branding**: home page `https://riderzpro.com`, privacy policy `https://riderzpro.com/legal/privacy`, terms
    `https://riderzpro.com/legal/terms`, authorised domain `riderzpro.com`. Leave the logo out at first.
-   Until Google has checked the branding, people see `riderzpro.com` instead of the name on Google's screen. Signing
-   in works all the same. For the name (and a logo) press **Verify branding** there later.
+   **Save**. Until Google has checked the branding, people see `riderzpro.com` instead of the name on Google's
+   screen. Signing in works all the same; the name can come later (step 7).
 6. **Data access**: nothing to add. We only ask for name and email, which need no special approval.
 7. **Audience** → **Publish app**. While it says "Testing", only people you list can sign in.
 
@@ -42,7 +45,7 @@ Google renames its menus now and then. If a name below has moved, use the search
 
 3. Leave "Authorised JavaScript origins" empty. **Create**.
 4. Keep the window open: it shows the client ID and the client secret. Google shows the secret only now. If you
-   lose it, open the client later and press **Add secret**.
+   lose it, open the client later and press **Add secret**: that makes a new one.
 5. A new client or address can take from 5 minutes to a few hours to work. Google deletes clients nobody has used for
    six months, and writes to the contact email 30 days before.
 
@@ -64,14 +67,15 @@ site must be built again.
 
 **Check:** https://riderzpro.com/account/sign-in shows "Continue with Google". Sign in with it once.
 
-The website is now done. The app also needs step 5, and a build that contains Google sign-in.
+The website is now done. The app also needs step 5.
 
 ## 5. The Android app's clients
 
 Google also wants to know each app that may ask. An app is known by its **package name** and the **SHA-1** of the
 key that signed it: 20 pairs of letters and numbers, like `A1:B2:...`. Not the SHA-256, which is longer.
 
-Make one client for each row you use: **Clients** → **Create client** → type **Android**.
+Make one client for each row you use, in the same Google project: **Clients** → **Create client** → type **Android** →
+package name and SHA-1 → **Create**. For the app file installed by hand (the APK), the second row is enough.
 
 | Name | Package name | Where its SHA-1 is |
 |---|---|---|
@@ -91,13 +95,32 @@ production.
 **These IDs are not pasted anywhere.** Google only needs them to exist, in the same project as the web client.
 The app gets the web client's ID from our server.
 
-## 6. A new app build
+## 6. The app on a phone
 
-Google sign-in uses a part of Android that older builds don't contain. They keep working, without the button. Make
-a new build of each version you use; a small update over the air is not enough.
+App 1.0.1 already contains Google sign-in, so step 5 needs **no new build**: the button appears by itself once the keys
+are on the server (open the app again after a minute). Builds made before 23 December 2026 don't contain it. They keep
+working, without the button, and an update over the air can't add it.
 
 **Check on a phone with a Google account:** sign in; press back on Google's screen (nothing should happen); try
 with the internet off (it should say so).
+
+## 7. Later: the name Riderzpro on Google's screen
+
+1. https://search.google.com/search-console → **Add property** → **Domain** → `riderzpro.com`, with the same Google
+   account. It shows a line of text to add where the domain is managed (a DNS record of type TXT). Then **Verify**.
+2. Google Auth Platform → **Branding** → **Verify branding**. It usually answers in minutes; if a person at Google has
+   to look, in 2 to 3 working days.
+3. When it says "Ready to publish", press **Publish branding** within 7 days, or the check starts again.
+
+## What customers notice
+
+- Google opens an account for somebody new, and finds the account of somebody whose email is already here.
+- An email typed at a password sign-up was never checked. The first time its owner comes in with Google, the account is
+  theirs: the old password stops working and other devices are signed out. They can choose a new password in
+  Account → Settings.
+- An account opened with a mobile number has no email, so Google opens a second one. Orders stay in the first.
+- Google gives no mobile number. Checkout asks for it, as it does for everyone.
+- Google sign-in is for customers only. It never opens the seller, rider or admin area, whatever the email.
 
 ## If something is wrong
 
@@ -107,11 +130,13 @@ with the internet off (it should say so).
 | No button in the app | The same, or an older app build. The app may take a minute and a reopen to notice. On iPhones it is hidden on purpose |
 | Google says `redirect_uri_mismatch` | The address in step 3 differs by a letter, a slash, `http` or `www`; or `NEXT_PUBLIC_SITE_URL` is wrong |
 | Google says access is blocked, or only testers may sign in | Step 2.7: publish the app |
+| Google says `disallowed_useragent` or "this browser may not be secure" | The page was opened inside another app, such as Instagram or Facebook. Google refuses those: open riderzpro.com in Chrome or Safari |
 | In the app you choose an account and nothing happens, or it "didn't work" | The SHA-1 or package name in step 5 is missing or wrong, or in another Google project. New clients can take from minutes to a few hours to work |
 | Works in tests, not from the Play Store | The first row of step 5 is missing |
 
-**To switch it off,** run `bash ~/riderzpro/deploy/google-keys.sh --off` on the server. Accounts stay; people sign in with a code sent to the same email,
-or a password if they set one.
+**To switch it off,** run `bash ~/riderzpro/deploy/google-keys.sh --off` on the server. Accounts stay; people sign in with a
+code sent to the same email, or a password if they set one. While we can't send codes by email, those without a password
+need a link from us (Admin → Customers), so don't leave Google off for long.
 
 ## iPhones
 
