@@ -191,13 +191,14 @@ export function SignInForm({
 
           {step.kind === "ask" && usePassword && (
             <div className="space-y-4">
-              <PasswordSignIn canCreate={!codes.mobile || !codes.email || process.env.NODE_ENV !== "production"} onSignedIn={finish} />
+              {/* Above the long form: below it, a phone shows it only after scrolling. */}
+              {google && <GoogleButton next={next} first />}
+              <PasswordSignIn canCreate={!codes.mobile || !codes.email || process.env.NODE_ENV !== "production"} google={google} onSignedIn={finish} />
               {anyCode && (
                 <button type="button" className="min-h-9 text-sm font-semibold text-accent" onClick={() => setUsePassword(false)}>
                   Get a code instead
                 </button>
               )}
-              {google && <GoogleButton next={next} />}
             </div>
           )}
 
@@ -302,12 +303,15 @@ export function SignInForm({
   );
 }
 
-function GoogleButton({ next }: { next: string }) {
+function GoogleButton({ next, first = false }: { next: string; /** The other ways to sign in come after it, not before. */ first?: boolean }) {
+  const or = (
+    <div className="flex items-center gap-3 text-xs text-dim" aria-hidden="true">
+      <span className="h-px flex-1 bg-tint/10" /> or <span className="h-px flex-1 bg-tint/10" />
+    </div>
+  );
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 text-xs text-dim" aria-hidden="true">
-        <span className="h-px flex-1 bg-tint/10" /> or <span className="h-px flex-1 bg-tint/10" />
-      </div>
+      {!first && or}
       {/* A plain link: the server sends the browser to Google and back. */}
       <a href={`/api/auth/google?next=${encodeURIComponent(next)}`} className="btn btn-google btn-block">
         {/* Google's own "G", as in its branding guidelines: size and colours stay as they are. */}
@@ -319,6 +323,8 @@ function GoogleButton({ next }: { next: string }) {
         </svg>
         Continue with Google
       </a>
+      <p className="text-center text-xs text-dim">New here? This opens your account too.</p>
+      {first && or}
     </div>
   );
 }

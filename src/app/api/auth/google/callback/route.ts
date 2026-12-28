@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { safeNext } from "@/lib/account/types";
+import { safeNext, signInAgain } from "@/lib/account/types";
 import { signInWithGoogle } from "@/lib/server/customers";
 import { GOOGLE_COOKIE, GoogleSignInError, finishGoogle, googleEnabled, redirectOnSite } from "@/lib/server/google-auth";
 import { fail as logFailure } from "@/lib/server/http";
@@ -14,15 +14,16 @@ export async function GET(req: Request) {
   const saved = jar.get(GOOGLE_COOKIE)?.value;
   jar.delete({ name: GOOGLE_COOKIE, path: "/api/auth/google" });
 
-  const fail = (reason: string) => redirectOnSite(`/account/sign-in?error=${reason}`);
-  if (!googleEnabled()) return fail("google_off");
-  // The person pressed Cancel on Google's page.
-  if (params.get("error")) return fail("google_cancelled");
-
   let pending: { state?: string; verifier?: string; next?: string } = {};
   try {
-    pending = JSON.parse(saved ?? "{}");
+    pending = JSON.parse(saved ?? "{}") ?? {};
   } catch {}
+  const fail = (reason: string) => redirectOnSite(signInAgain(reason, pending.next));
+  if (!googleEnabled()) return fail("google_off");
+  // "access_denied": the person pressed Cancel on Google's page. Anything else is a fault.
+  const refused = params.get("error");
+  if (refused) return fail(refused === "access_denied" ? "google_cancelled" : "google_failed");
+
   const state = params.get("state") ?? "";
   const code = params.get("code") ?? "";
   if (!pending.state || !pending.verifier || !code || state.length !== pending.state.length || !sameHash(state, pending.state)) {

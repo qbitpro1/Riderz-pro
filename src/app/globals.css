@@ -439,6 +439,8 @@
     --btn-bg: #131314;
     --btn-fg: #e3e3e3;
     border: 1px solid #8e918f;
+    padding: 0 0.75rem;
+    gap: 0.625rem;
     font-family: "Google Sans", Roboto, var(--font-sans), sans-serif;
     font-size: 0.875rem;
     font-weight: 500;

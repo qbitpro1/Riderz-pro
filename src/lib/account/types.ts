@@ -115,9 +115,19 @@ export function maskContact(value: string): string {
 
 /** Where to go after signing in: a page on this site only, never the API or another site. */
 export function safeNext(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\") || next.startsWith("/api")) return "/account";
-  if (next.startsWith("/account/sign-in")) return "/account";
-  return next;
+  // Read the way a browser reads it: it drops tabs and line breaks, and works out "/x/../".
+  const base = "http://site.invalid";
+  if (!next?.startsWith("/") || !URL.canParse(next, base)) return "/account";
+  const url = new URL(next, base);
+  const path = url.pathname;
+  if (url.origin !== base || path.startsWith("//") || /^\/api(\/|$)/.test(path) || path.startsWith("/account/sign-in")) return "/account";
+  return path + url.search + url.hash;
+}
+
+/** The sign-in page, saying what went wrong with Google and still going to `next` afterwards. */
+export function signInAgain(error: string, next?: string | null): string {
+  const to = safeNext(next);
+  return `/account/sign-in?error=${error}${to === "/account" ? "" : `&next=${encodeURIComponent(to)}`}`;
 }
 
 /** What a shopper sees for each stage (worded for them, not the seller). */

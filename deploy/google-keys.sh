@@ -13,6 +13,7 @@ umask 077
 cd "$(dirname "$0")/.."
 [ -f .env ] || { echo "There is no .env here: run this on the server."; exit 1; }
 SITE=$(sed -n 's/^NEXT_PUBLIC_SITE_URL=//p' .env | tail -1 | tr -d "\"'\r")
+SITE=${SITE%/} # as the site itself does
 TOKEN_URL="${GOOGLE_TOKEN_URL:-https://oauth2.googleapis.com/token}" # another address only in a rehearsal
 ID='' SECRET=''
 
