@@ -70,7 +70,7 @@ export const coverCare: Article = {
         "There is grit in the inside that no longer washes out.",
       ],
     },
-    { products: { shelf: "covers-guards/bike-covers", title: "Bike and scooter covers", limit: 3 } },
+    { products: { shelf: "covers-guards/bike-covers", title: "Bike and scooter covers" } },
   ],
   faq: [
     { q: "Is a car cover washable?", a: "Yes, nearly all of them, by hand with cool water and mild soap. Check the label before you use a machine." },

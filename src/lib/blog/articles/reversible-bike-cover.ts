@@ -40,7 +40,7 @@ export const reversibleCover: Article = {
         "**Two bikes of the same model at home:** two single-colour covers may be better value than one 2-in-1.",
       ],
     },
-    { products: { shelf: "covers-guards/bike-covers", title: "All three bike covers", limit: 3 } },
+    { products: { shelf: "covers-guards/bike-covers", title: "All three bike covers" } },
     { p: "Whichever you choose, the size matters more than the colour. Pick your model from the list, or [measure your bike](/blog/bike-cover-size-guide) if it is not there." },
   ],
   faq: [

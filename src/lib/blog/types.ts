@@ -20,7 +20,7 @@ export type Block =
   | { note: string }
   /** A sentence with {price}: the lowest price on that shelf now. Not shown while nothing there is on sale. */
   | { from: { shelf: ShelfKey; text: string } }
-  /** Live product cards. `slugs` first, then the shelf's most popular, up to `limit` (4). Nothing on sale, no row. */
+  /** Live product cards. `slugs` first, then the shelf's most popular, up to `limit` (3). Nothing on sale, no row. */
   | { products: { shelf: ShelfKey; title: string; slugs?: string[]; limit?: number } };
 
 export type Topic = "covers" | "interior" | "audio";

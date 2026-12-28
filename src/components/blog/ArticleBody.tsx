@@ -113,7 +113,7 @@ async function FromPrice({ shelf, text }: { shelf: ShelfKey; text: string }) {
   return <p><Rich text={text.replace("{price}", `**${rupees(Math.min(...prices))}**`)} /></p>;
 }
 
-async function Products({ shelf, title, slugs = [], limit = 4 }: { shelf: ShelfKey; title: string; slugs?: string[]; limit?: number }) {
+async function Products({ shelf, title, slugs = [], limit = 3 }: { shelf: ShelfKey; title: string; slugs?: string[]; limit?: number }) {
   const all = await onSale(shelf);
   const first = slugs.flatMap((s) => all.find((i) => i.slug === s) ?? []);
   const items = [...first, ...all.filter((i) => !first.includes(i))].slice(0, limit);
@@ -124,9 +124,10 @@ async function Products({ shelf, title, slugs = [], limit = 4 }: { shelf: ShelfK
         <p className="font-display text-lg font-bold text-chalk">{title}</p>
         <Link href={`/shop/${shelf}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4">See all</Link>
       </div>
-      <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* A row to swipe on a phone: two cards side by side are too narrow for their prices and buttons at 320 px. */}
+      <ul className="rail -mx-[1.125rem] mt-3 scroll-pl-[1.125rem] px-[1.125rem] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:px-0">
         {items.map((i) => (
-          <li key={i.id} className="min-w-0"><CatalogCard item={i} sizes="(min-width:1024px) 170px, (min-width:640px) 22vw, 46vw" /></li>
+          <li key={i.id} className="w-[64%] max-w-[15rem] sm:w-auto sm:max-w-none"><CatalogCard item={i} sizes="(min-width:1024px) 236px, (min-width:640px) 30vw, 64vw" /></li>
         ))}
       </ul>
     </aside>

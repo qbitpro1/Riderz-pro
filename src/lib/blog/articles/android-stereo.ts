@@ -64,7 +64,7 @@ export const androidStereo: Article = {
   faq: [
     { q: "Is 2 GB RAM enough for a car stereo?", a: "For radio, music, calls and maps one at a time, yes. If you plan to keep the stereo for years or run two apps together, choose 4 GB." },
     { q: "9 inch or 10 inch, which is better?", a: "The one your car's frame takes. The larger screen is easier to read, but it must not block the air vents or the hazard switch." },
-    { q: "Can I add an amplifier to an Android stereo later?", a: "Yes, if it has pre-amp outputs. Most units in the 9 inch class do; check the product page for \"pre amp output\"." },
+    { q: "Can I add an amplifier to an Android stereo later?", a: "Yes, if it has pre-amp outputs. Many do; check the product page for \"pre amp output\"." },
   ],
   related: ["component-vs-coaxial-car-speakers", "match-car-amplifier-to-speakers"],
   shop: [{ label: "Android car stereos", href: "/shop/multimedia/android-stereos" }, { label: "Car amplifiers", href: "/shop/multimedia/amplifiers" }],

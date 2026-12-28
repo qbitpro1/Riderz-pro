@@ -44,7 +44,7 @@ export const matchAmplifier: Article = {
       },
     },
     { p: "So a dual 2 ohm subwoofer can be 4 ohm or 1 ohm. Choose the one your amplifier is made for, then read its RMS power at that number." },
-    { products: { shelf: "multimedia/amplifiers", title: "Amplifiers in the shop", slugs: ["blaupunkt-tha-485", "rl680-4", "rl1100-5", "rl680-1"] } },
+    { products: { shelf: "multimedia/amplifiers", title: "Amplifiers in the shop", slugs: ["blaupunkt-tha-485", "rl1100-5", "rl680-1"] } },
     { h2: "Step 4: plan the wiring" },
     {
       ul: [
