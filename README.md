@@ -96,4 +96,4 @@ A few things to keep in mind:
 - Next.js 16 changed a lot. If something looks odd, check `node_modules/next/dist/docs/`.
 
 Deployment steps are in [docs/DEPLOY.md](docs/DEPLOY.md), and the seller side is explained in
-[docs/VENDOR_PORTAL.md](docs/VENDOR_PORTAL.md).
+[docs/VENDOR_PORTAL.md](docs/VENDOR_PORTAL.md). Putting the app on Google Play: [docs/PLAYSTORE_SETUP.md](docs/PLAYSTORE_SETUP.md).

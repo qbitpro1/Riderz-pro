@@ -4,31 +4,30 @@ Copy each block into the store as it is. `node scripts/check-app-release.mjs --t
 Everything here must stay true: don't add "fastest", "No. 1", delivery times or product types that can't be
 ordered yet.
 
-Checked against the live shop on 24 December 2026: car accessories only, cash on delivery only. Change the texts
-in the stores and here when that changes:
+Checked against the live shop on 28 December 2026: car accessories and bike covers, cash on delivery only. Change the
+texts in the stores and here when that changes:
 
 - **Online payment is on** (`/api/app/v1/config` says `payments.online: true`): the payment line becomes "Pay by UPI,
   card or netbanking through Razorpay, or in cash on delivery for orders up to ₹10,000".
-- **Bike products are on sale:** name "Riderzpro: Car & Bike Parts", "for cars and bikes" in the description, and
-  "bike cover" back among the keywords.
+- **Bike covers are no longer on sale:** take the bike out of the name, descriptions and keywords again.
 
 ## Google Play
 
 ### App name (30)
 ```
-Riderzpro: Car Accessories
+Riderzpro: Car & Bike Parts
 ```
 
 ### Short description (80)
 ```
-Accessories listed for your car. Cash on delivery and step-by-step tracking.
+Car accessories and bike covers for your model. Cash on delivery and tracking.
 ```
 
 ### Full description (4000)
 ```
 Tell Riderzpro what you drive, and see what fits.
 
-Riderzpro sells car accessories in India: our own range, known brands and approved sellers. Pick your make, model and year once. From then on, parts that fit come first, each product tells you which cars it is made for, and searches like "Swift seat cover" find what is listed for a Swift.
+Riderzpro sells car accessories and bike covers in India: our own range, known brands and approved sellers. Pick your make, model and year once. From then on, parts that fit come first, each product tells you which cars it is made for, and searches like "Swift seat cover" find what is listed for a Swift.
 
 WHAT YOU CAN DO
 • Browse by category or search by your car's name
@@ -65,7 +64,7 @@ Questions? Open Help in the app, or write to admin@riderzpro.com.
 
 ### Name (30)
 ```
-Riderzpro: Car Accessories
+Riderzpro: Car & Bike Parts
 ```
 
 ### Subtitle (30)
@@ -75,12 +74,12 @@ Accessories that fit your car
 
 ### Promotional text (170)
 ```
-Pick your car once and see what fits: seat covers, mats, lighting and audio, with cash on delivery and step-by-step order tracking.
+Pick your car once and see what fits: covers, mats, lighting and audio, and covers for your bike, with cash on delivery and step-by-step order tracking.
 ```
 
 ### Keywords (100 bytes, no spaces after commas)
 ```
-car cover,car accessories,seat cover,floor mats,thar,swift,creta,auto parts,led light,speaker
+car cover,bike cover,car accessories,seat cover,floor mats,thar,swift,creta,auto parts,led light
 ```
 
 ### Description (4000)
@@ -99,7 +98,7 @@ order with the map, account.
 
 | Store | Size | How many |
 |---|---|---|
-| Google Play | each side 320 to 3,840 px, the long side at most 2.3 times the short one | 2 to 8 |
+| Google Play | each side 320 to 3,840 px, shape 9:16; best 1080 × 1920 | 2 to 8, better 4 or more |
 | App Store, medium iPhone (required) | 1179 × 2556 or 1206 × 2622 | 1 to 10 |
 | App Store, large iPhone | 1284 × 2778 or 1242 × 2688 | 1 to 10 |
 

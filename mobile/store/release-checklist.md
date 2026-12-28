@@ -1,5 +1,7 @@
 # Release checklist
 
+Google Play, step by step and without technical words: [docs/PLAYSTORE_SETUP.md](../../docs/PLAYSTORE_SETUP.md).
+
 "Owner" steps need the company's accounts, money or agreement to terms; nobody else can do them.
 
 ## 1. Before anything goes to a store
