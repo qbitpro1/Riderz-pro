@@ -6,7 +6,7 @@ import { liveBuilds } from "@/lib/server/builds";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
 import { SEO_LANDINGS } from "@/lib/data/seo";
 import { LEGAL_POLICIES, SUPPORT_POLICIES } from "@/lib/data/policies";
-import { productHref } from "@/lib/store/types";
+import { productHref, type ProductDetail } from "@/lib/store/types";
 import { PPF_LANDINGS } from "@/lib/ppf/landings";
 import { PPF_FILMS } from "@/lib/ppf/films";
 import { GUIDE as PPF_GUIDE } from "@/lib/ppf/guide";
@@ -15,6 +15,10 @@ import { BRANDS } from "@/lib/catalog/brands";
 import { catalogSnapshot } from "@/lib/server/catalog";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { marketplaceUrls } from "@/lib/server/marketplace";
+import { listingItems } from "@/lib/server/listing";
+import { leadSlug } from "@/lib/catalog/family";
+import { SHELVES, shelfHref } from "@/lib/data/shelves";
+import { ARTICLES, articleHref, isoDate } from "@/lib/blog";
 
 // Made when it is asked for: a sitemap made with the build misses products added since the last release.
 export const dynamic = "force-dynamic";
@@ -27,6 +31,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const CATALOG = snap?.items ?? [];
   const PRODUCT_DETAILS = snap ? [...snap.details.values()] : [];
   const BUILDS = await liveBuilds();
+  // Of a cover's colours only the page that stands for the model, the one the others name as canonical.
+  const leads = (d: ProductDetail) => !d.variant || leadSlug(snap?.families.get(d.variant.family) ?? [], d) === d.slug;
+  const shelves = (await Promise.all(SHELVES.map(async (s) => ({ s, n: (await listingItems(`shelf:${s.department}/${s.slug}`).catch(() => null))?.length ?? 0 })))).filter((x) => x.n > 0);
+  const blogDate = ARTICLES.map((a) => a.updated ?? a.date).sort().at(-1)!;
   const url = (path: string) => `${SITE.url}${path}`;
 
   const entry = (
@@ -72,7 +80,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...RECOIL_CATEGORIES.map((c) => entry(`/recoil/${c.slug}`, 0.7)),
     // Every indexable product once, at its unified URL. Held-back products
     // (coming-soon, unpriced) are not indexable and stay out.
-    ...PRODUCT_DETAILS.filter((d) => d.indexable).map((d) => entry(productHref(d.slug), 0.65, "weekly", snap?.updated.get(d.slug))),
+    ...PRODUCT_DETAILS.filter((d) => d.indexable && leads(d)).map((d) => entry(productHref(d.slug), 0.65, "weekly", snap?.updated.get(d.slug))),
+    ...shelves.map(({ s }) => entry(shelfHref(s), 0.85)),
+    entry("/blog", 0.7, "weekly", new Date(isoDate(blogDate))),
+    ...ARTICLES.map((a) => entry(articleHref(a.slug), 0.7, "monthly", new Date(isoDate(a.updated ?? a.date)))),
     ...CATEGORIES.map((c) => entry(`/shop/${c.slug}`, 0.8)),
     ...LANDING_MODELS.map((m) => entry(`/accessories/${m.slug}`, 0.8)),
     ...BUILDS.map((b) => entry(`/builds/${b.slug}`, 0.6)),

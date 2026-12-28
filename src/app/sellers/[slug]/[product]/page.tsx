@@ -10,7 +10,8 @@ import { ListingOptions } from "@/components/marketplace/ListingOptions";
 import { policyFacts } from "@/components/marketplace/storeFacts";
 import { Icon } from "@/components/ui/Icon";
 import { absUrl, breadcrumbLd, ldJson, pageMeta } from "@/lib/data/seo";
-import { DEPARTMENT_BY_SLUG, departmentHref, groupHref } from "@/lib/data/taxonomy";
+import { DEPARTMENT_BY_SLUG, departmentHref } from "@/lib/data/taxonomy";
+import { groupPageHref } from "@/lib/data/shelves";
 import { rupees } from "@/lib/format";
 import { liveVendorProduct } from "@/lib/server/marketplace";
 import type { ProductImage } from "@/lib/store/types";
@@ -23,13 +24,16 @@ const LOW_STOCK = 5;
 
 type Params = Promise<{ slug: string; product: string }>;
 
+const named = (p: { title: string; brand: string }) => (p.title.toLowerCase().includes(p.brand.toLowerCase()) ? p.title : `${p.brand} ${p.title}`);
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug, product } = await params;
   const page = await liveVendorProduct(slug, product);
   if (!page) return { title: "Product not found", robots: { index: false, follow: false } };
   const { product: p, seller } = page;
   return pageMeta({
-    title: `${p.title}, sold by ${seller.name}`,
+    // The brand is what people search for ("Qubo dash cam"), and sellers often leave it out of the name.
+    title: `${named(p)}, sold by ${seller.name}`,
     description: p.summary?.slice(0, 155) ?? `${p.title} by ${p.brand}, sold by ${seller.name}, a verified seller on Riderzpro.`,
     path: vendorProductHref(seller.slug, p.slug),
     image: p.images[0] ? fileHref(p.images[0]) : undefined,
@@ -57,10 +61,11 @@ export default async function VendorProductPage({ params }: { params: Params }) 
   }));
   const facts = policyFacts(seller);
 
-  const schema = {
+  // "Coming soon" can't be ordered, so it has no offer, and a Product without one is an error to Google.
+  const schema = p.comingSoon ? null : {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: p.title,
+    name: named(p),
     brand: { "@type": "Brand", name: p.brand },
     sku: p.sku,
     ...(p.summary ? { description: p.summary } : {}),
@@ -69,7 +74,8 @@ export default async function VendorProductPage({ params }: { params: Params }) 
       "@type": "Offer",
       price: p.price,
       priceCurrency: "INR",
-      availability: p.comingSoon ? "https://schema.org/PreOrder" : inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      itemCondition: "https://schema.org/NewCondition",
+      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: absUrl(path),
       seller: { "@type": "Organization", name: seller.name, url: absUrl(storeHref(seller.slug)) },
     },
@@ -86,7 +92,7 @@ export default async function VendorProductPage({ params }: { params: Params }) 
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(schema) }} />
+      {schema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(schema) }} />}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -108,7 +114,7 @@ export default async function VendorProductPage({ params }: { params: Params }) 
               { label: "Home", href: "/" },
               { label: "Shop", href: "/shop" },
               { label: department.name, href: departmentHref(p.department) },
-              { label: p.groupName, href: groupHref(p.department, p.groupSlug) },
+              { label: p.groupName, href: groupPageHref(p.department, p.groupSlug) },
               { label: p.title },
             ]}
           />

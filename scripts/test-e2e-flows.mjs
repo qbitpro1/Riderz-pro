@@ -1459,8 +1459,8 @@ await step("search engines: the sitemap follows the catalogue, robots.txt lets t
       .sort((a, b) => b[2].length - a[2].length);
     return hits[0]?.[1] !== "Disallow";
   };
-  for (const path of ["/", "/shop", `/products/${HOUSE}`, "/api/files/fil_abcdefghij", "/_next/image?url=%2Fapi%2Ffiles%2Ffil_abcdefghij&w=640&q=75", "/_next/static/chunks/a.js"]) assert.ok(allowed(path), `${path} may be read`);
-  for (const path of ["/api/orders", "/admin", "/cart", "/account/orders", "/shop?q=cover", "/shop?sort=price-asc", "/vendor/dashboard"]) assert.ok(!allowed(path), `${path} stays out`);
+  for (const path of ["/", "/shop", `/products/${HOUSE}`, "/api/files/fil_abcdefghij", "/_next/image?url=%2Fapi%2Ffiles%2Ffil_abcdefghij&w=640&q=75", "/_next/static/chunks/a.js", "/cart", "/account/sign-in", "/blog", "/shop/covers-guards/bike-covers"]) assert.ok(allowed(path), `${path} may be read`);
+  for (const path of ["/api/orders", "/admin", "/shop?q=cover", "/shop?sort=price-asc"]) assert.ok(!allowed(path), `${path} stays out`);
 });
 
 /** What the cart says about one line of the house product (POST /api/cart/check). */

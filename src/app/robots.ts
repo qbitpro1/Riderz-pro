@@ -10,10 +10,9 @@ export default function robots(): MetadataRoute.Robots {
         // "q=75") may be shown in image search although /api and search results (?q=) stay out.
         allow: ["/", "/api/files/", "/_next/image"],
         // Filtered / sorted catalogue views duplicate the clean pages (which carry canonicals).
-        // /store is a seller's Offline Store screen and /account a customer's own pages (signed-in only).
-        // /sellers (public storefronts and product pages) stays allowed.
-        // Seller and rider dashboards are signed-in only, like /account.
-        disallow: ["/admin", "/api", "/account", "/cart", "/store", "/vendor/dashboard", "/vendor/onboarding", "/vendor/pending", "/rider/dashboard", "/*?*sort=", "/*?*max=", "/*?*q="],
+        // The cart, accounts, dashboards and shop screens are not listed: each says "noindex" itself, and a search
+        // engine that may not open a page never reads that and can still list its address.
+        disallow: ["/admin", "/api", "/*?*sort=", "/*?*max=", "/*?*q="],
       },
     ],
     sitemap: `${SITE.url}/sitemap.xml`,

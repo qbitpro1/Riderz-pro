@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { pageTitle } from "./seo";
+import { clip, pageTitle } from "./seo";
 
 const shown = (t: ReturnType<typeof pageTitle>) => (typeof t === "string" ? `${t} | Riderzpro` : (t as { absolute: string }).absolute);
+
+it("a long description ends at a word", () => {
+  expect(clip("Short one.")).toBe("Short one.");
+  const cut = clip("word ".repeat(60));
+  expect(cut.length).toBeLessThanOrEqual(160);
+  expect(cut).toMatch(/word…$/);
+});
 
 describe("page titles", () => {
   it("carry the site's name when there is room, once", () => {

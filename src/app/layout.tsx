@@ -16,7 +16,7 @@ import { menuGroups } from "@/lib/server/listing";
 import { GstProvider } from "@/components/tax/GstContext";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import { SITE } from "@/lib/data/site";
-import { ldJson } from "@/lib/data/seo";
+import { ORGANIZATION_ID, ldJson, organizationLd } from "@/lib/data/seo";
 import { THEME_COLOR, THEME_SCRIPT } from "@/components/theme/theme";
 import { InlineScript } from "@/components/theme/InlineScript";
 
@@ -56,6 +56,10 @@ const archivoRupee = localFont({
 
 const DEFAULT_TITLE = "Riderzpro: Car & Bike Accessories";
 
+/** Codes that prove to Google and Bing that this site is ours. Optional, and never secret: they are in every page. */
+const google = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+const bing = process.env.BING_SITE_VERIFICATION?.trim();
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: DEFAULT_TITLE, template: "%s | Riderzpro" },
@@ -64,6 +68,8 @@ export const metadata: Metadata = {
   keywords: [
     "car accessories",
     "bike accessories",
+    "car covers",
+    "bike covers",
     "car accessories online India",
     "car seat covers",
     "car floor mats",
@@ -84,6 +90,7 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title: DEFAULT_TITLE, description: SITE.description },
   robots: { index: true, follow: true },
+  verification: { ...(google ? { google } : {}), ...(bing ? { other: { "msvalidate.01": bing } } : {}) },
 };
 
 export const viewport: Viewport = {
@@ -96,25 +103,6 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const ORG_SCHEMA = {
-  "@context": "https://schema.org",
-  // An online store: there is no walk-in address to publish yet.
-  "@type": "OnlineStore",
-  "@id": `${SITE.url}/#organization`,
-  legalName: SITE.legalName,
-  logo: `${SITE.url}/brand/riderzpro-logo.png`,
-  image: `${SITE.url}/opengraph-image`,
-  name: SITE.name,
-  description: SITE.description,
-  url: SITE.url,
-  telephone: SITE.phone,
-  email: SITE.email,
-  address: {
-    "@type": "PostalAddress",
-    addressCountry: "IN",
-  },
-};
-
 // /shop?q= is read by the catalogue filters, so this search action really searches.
 const WEBSITE_SCHEMA = {
   "@context": "https://schema.org",
@@ -122,7 +110,7 @@ const WEBSITE_SCHEMA = {
   "@id": `${SITE.url}/#website`,
   name: SITE.name,
   url: SITE.url,
-  publisher: { "@id": `${SITE.url}/#organization` },
+  publisher: { "@id": ORGANIZATION_ID },
   potentialAction: {
     "@type": "SearchAction",
     target: { "@type": "EntryPoint", urlTemplate: `${SITE.url}/shop?q={search_term_string}` },
@@ -146,7 +134,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           type="application/ld+json"
           // Structured data for the store, rendered once at the root.
-          dangerouslySetInnerHTML={{ __html: ldJson(ORG_SCHEMA) }}
+          dangerouslySetInnerHTML={{ __html: ldJson(organizationLd()) }}
         />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(WEBSITE_SCHEMA) }} />
         <a

@@ -2,6 +2,7 @@ import { STUDIO_SERVICES_LIVE, studioHidden, withoutHiddenStudio } from "./studi
 import type { Metadata } from "next";
 import type { MediaKey } from "@/lib/media";
 import { SITE } from "@/lib/data/site";
+import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 
 /* ------------------------------------------------------- shared SEO helpers */
 /* Pure functions, no catalogue import: safe in any server file. */
@@ -11,6 +12,46 @@ export const absUrl = (path: string): string => `${SITE.url}${path}`;
 
 /** JSON for a `<script type="application/ld+json">`; `<` is escaped so data can never close the tag. */
 export const ldJson = (data: unknown): string => JSON.stringify(data).replace(/</g, "\\u003c");
+
+export const ORGANIZATION_ID = `${SITE.url}/#organization`;
+
+/** The shop, once on every page. Returns and delivery are the shop's own rules (/support/returns, /support/shipping). */
+export function organizationLd() {
+  const india = { "@type": "DefinedRegion", addressCountry: "IN" };
+  const inr = (v: object) => ({ "@type": "MonetaryAmount", currency: "INR", ...v });
+  return {
+    "@context": "https://schema.org",
+    // An online store: there is no walk-in address to publish yet.
+    "@type": "OnlineStore",
+    "@id": ORGANIZATION_ID,
+    legalName: SITE.legalName,
+    logo: absUrl("/brand/riderzpro-logo.png"),
+    image: absUrl("/opengraph-image"),
+    name: SITE.name,
+    description: SITE.description,
+    url: SITE.url,
+    telephone: SITE.phone,
+    email: SITE.email,
+    address: { "@type": "PostalAddress", addressCountry: "IN" },
+    hasMerchantReturnPolicy: {
+      "@type": "MerchantReturnPolicy",
+      applicableCountry: "IN",
+      returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+      merchantReturnDays: 7,
+      returnMethod: "https://schema.org/ReturnByMail",
+      merchantReturnLink: absUrl("/support/returns"),
+    },
+    hasShippingService: {
+      "@type": "ShippingService",
+      name: "Standard delivery in India",
+      fulfillmentType: "https://schema.org/FulfillmentTypeDelivery",
+      shippingConditions: [
+        { "@type": "ShippingConditions", shippingDestination: india, orderValue: inr({ minValue: FREE_SHIPPING_OVER }), shippingRate: inr({ value: 0 }) },
+        { "@type": "ShippingConditions", shippingDestination: india, orderValue: inr({ maxValue: FREE_SHIPPING_OVER - 1 }), shippingRate: inr({ value: SHIPPING_FEE }) },
+      ],
+    },
+  };
+}
 
 export type LdLink = { name: string; path: string };
 
@@ -56,6 +97,12 @@ export function pageTitle(title: string, code?: string | null): NonNullable<Meta
   if (full.length <= TITLE_MAX) return { absolute: full };
   const cut = title.slice(0, TITLE_MAX - end.length + 1);
   return { absolute: cut.slice(0, Math.max(cut.lastIndexOf(" "), 20)).replace(/[\s,;:|&–—(+-]+$/, "") + end };
+}
+
+/** A long text cut at a word, for a description in search results. */
+export function clip(text: string, max = 160): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length <= max ? t : `${t.slice(0, t.lastIndexOf(" ", max - 1)).replace(/[\s,;:.–—-]+$/, "")}…`;
 }
 
 /** Site default share image (file-convention routes in `src/app`). */
@@ -175,9 +222,9 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
     slug: "car-accessories",
     eyebrow: "Car & bike accessories",
     h1: "CAR ACCESSORIES THAT ACTUALLY FIT.",
-    title: "Car Accessories Online India — Seat Covers, Mats & Multimedia",
+    title: "Car Accessories Online in India: Covers, Mats & Audio",
     description:
-      "Buy car accessories online in India: seat covers, floor mats, speakers, lighting, covers and guards, utilities and off-roading gear.",
+      "Buy car accessories online in India: car covers, seat covers, floor mats, speakers, stereos, lighting and off-roading gear, listed by car model with clear prices.",
     intro:
       "Pick your car once and the shop shows what fits it: seat covers cut to your seat pattern, mats cut to your floor, lighting and audio matched to your model.",
     media: "tailLightBokeh",
