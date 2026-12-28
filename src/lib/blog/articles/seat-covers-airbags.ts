@@ -45,7 +45,7 @@ export const seatAirbags: Article = {
     { h2: "Other sensors to think about" },
     { p: "The front passenger seat usually has a sensor for the belt reminder. A thick cover can set it off with nobody in the seat, or stop it. After fitting, check the dashboard for an airbag or belt light that was not there before. If the airbag light stays on, take the cover off and go to a service centre." },
     { h2: "Seat covers in our shop" },
-    { p: "Our leatherette covers list a tear seam for seats with side airbags on their product page. Look for that line on the product you want. If a page does not mention airbags, do not assume it. [Ask us](/contact) with your model, year and variant before you order." },
+    { p: "Not every cover we sell is made for seats with side airbags. Read the product page of the one you want: if it does not mention airbags, do not assume it. [Ask us](/contact) with your model, year and variant before you order." },
     { products: { shelf: "interior/seat-covers", title: "Seat covers cut to the car", slugs: ["custom-fit-seat-covers-leatherette"] } },
     { p: "Still choosing the fabric? Compare [seat cover materials](/blog/car-seat-cover-materials)." },
   ],
