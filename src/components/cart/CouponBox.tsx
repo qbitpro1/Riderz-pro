@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { normaliseCode, type CouponQuote } from "@/lib/coupons/types";
 import type { CartLine } from "@/lib/store/types";
 import { rupees } from "@/lib/format";
 import { openKey } from "./attempt";
+
+const TYPED_KEY = "riderzpro.coupon-draft";
 
 export const cartLinesForServer = (lines: CartLine[]) => lines.map((l) => ({ id: l.id, qty: l.qty, install: Boolean(l.install) }));
 
@@ -26,6 +28,26 @@ export function CouponBox({ lines, quote, onChange, disabled }: { lines: CartLin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mustSignIn, setMustSignIn] = useState(false);
+
+  // A code typed before going to sign in comes back with the shopper (this browser tab only).
+  useEffect(() => {
+    try {
+      const typed = sessionStorage.getItem(TYPED_KEY);
+      if (!typed) return;
+      sessionStorage.removeItem(TYPED_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring from browser storage, once
+      setCode(typed.slice(0, 24));
+    } catch {
+      /* storage blocked: they type it again */
+    }
+  }, []);
+  const keepTyped = () => {
+    try {
+      sessionStorage.setItem(TYPED_KEY, code);
+    } catch {
+      /* storage blocked: they type it again */
+    }
+  };
 
   async function apply(e: React.FormEvent) {
     e.preventDefault();
@@ -85,7 +107,7 @@ export function CouponBox({ lines, quote, onChange, disabled }: { lines: CartLin
           {mustSignIn && (
             <>
               {" "}
-              <Link href="/account/sign-in?next=/cart" className="font-semibold text-accent underline underline-offset-4">Sign in</Link>
+              <Link href="/account/sign-in?next=/cart" onClick={keepTyped} className="font-semibold text-accent underline underline-offset-4">Sign in</Link>
             </>
           )}
         </p>
