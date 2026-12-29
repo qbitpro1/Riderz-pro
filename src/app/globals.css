@@ -1382,3 +1382,20 @@
     transform: translateX(100%);
   }
 }
+
+/* The moving first-order offer on the home page (FirstOrderBanner.tsx). */
+@keyframes offer-line {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .offer-line-track {
+    animation: offer-line 48s linear infinite;
+  }
+  .offer-line:hover .offer-line-track,
+  .offer-line:focus-within .offer-line-track,
+  .offer-line[data-paused] .offer-line-track {
+    animation-play-state: paused;
+  }
+}

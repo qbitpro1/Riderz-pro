@@ -9,6 +9,9 @@ import { Icon } from "@/components/ui/Icon";
 import { Reveal } from "@/components/ui/Reveal";
 import { SectionHead, SectionFootLink } from "@/components/ui/Section";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
+import { FirstOrderBanner } from "@/components/home/FirstOrderBanner";
+import { publicCoupons } from "@/lib/server/coupons";
+import { couponOffer } from "@/lib/coupons/types";
 import { CatalogCard } from "@/components/catalog/CatalogCard";
 import { BrandStrip } from "@/components/catalog/BrandStrip";
 import { FitmentPicker } from "@/components/fitment/FitmentPicker";
@@ -47,6 +50,9 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
+/** The coupon for new customers: one use each. */
+const FIRST_ORDER_CODE = "NEW100";
+
 const SERVICES = withoutHiddenStudio([
   { href: "/ppf", label: "Paint protection film" },
   { href: "/audio", label: "Audio installation" },
@@ -74,7 +80,7 @@ const WHY = [
 
 export default async function HomePage() {
   /* ---- everything below is computed from the catalogue in the database; nothing is typed in ---- */
-  const [CATALOG, REVIEWS, STATS, SELLER_ITEMS, delivery] = await Promise.all([getCatalog(), approvedReviews(6), siteStats(), liveVendorItems(), shownDelivery()]);
+  const [CATALOG, REVIEWS, STATS, SELLER_ITEMS, delivery, coupons] = await Promise.all([getCatalog(), approvedReviews(6), siteStats(), liveVendorItems(), shownDelivery(), publicCoupons().catch(() => [])]);
   // Newest admin-approved products from approved sellers (liveVendorItems is newest first); none, no row.
   const fromSellers = SELLER_ITEMS.slice(0, 12);
   const lowest = new Map<DepartmentSlug, number>();
@@ -117,6 +123,9 @@ export default async function HomePage() {
     "popular",
   ).slice(0, 12);
 
+  // Gone from the page as soon as the code is paused, hidden or used up on Admin → Coupons.
+  const firstOrder = coupons.find((c) => c.code === FIRST_ORDER_CODE);
+
   const SLIDES = homeSlides();
   // Said only while it is true: installation where a product offers it, OE parts where there are any.
   const fitted = CATALOG.some((i) => i.installation && i.buyable);
@@ -132,10 +141,12 @@ export default async function HomePage() {
     <>
       <h1 className="sr-only">Riderzpro: car and bike accessories that fit your vehicle</h1>
 
+      {firstOrder && <FirstOrderBanner offer={couponOffer(firstOrder)} code={firstOrder.code} />}
+
       {/* 1 — HERO CAROUSEL ------------------------------------------------ */}
       <HeroCarousel labels={SLIDES.map((s) => s.eyebrow)}>
         {SLIDES.map((s, i) => (
-          <div key={s.eyebrow} className="relative flex min-h-[80svh] flex-col justify-end overflow-hidden bg-void md:min-h-[88svh]">
+          <div key={s.eyebrow} className={`relative flex flex-col justify-end overflow-hidden bg-void ${firstOrder ? "min-h-[calc(80svh-100px)] md:min-h-[calc(88svh-112px)]" : "min-h-[80svh] md:min-h-[88svh]"}`}>
             <Photo media={s.image} sizes="100vw" priority={i === 0} className="opacity-90" />
             <div className="absolute inset-0 scrim" />
             <div className="shell relative pb-24 pt-28 md:pb-32">
