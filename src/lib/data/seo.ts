@@ -39,6 +39,7 @@ export function organizationLd() {
       returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
       merchantReturnDays: 7,
       returnMethod: "https://schema.org/ReturnByMail",
+      returnFees: "https://schema.org/FreeReturn",
       merchantReturnLink: absUrl("/support/returns"),
     },
     hasShippingService: {

@@ -163,7 +163,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "start-a-return",
         heading: "How to start a return",
         body: [
-          "Send us a message from the Contact page with your order number and a photo. We arrange reverse pickup in most pin codes within 72 hours.",
+          "Send us a message from the Contact page with your order number and a photo. We arrange reverse pickup in most pin codes within 72 hours. Returns are free: you don't pay for the pickup, and there is no restocking fee.",
         ],
       },
       {

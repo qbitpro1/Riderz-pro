@@ -110,7 +110,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "How do I start a return, and when do I get my refund?",
-        a: "Send us a message from the Contact page with your order number and a photo. We arrange reverse pickup in most pin codes within 72 hours, and refund to the original payment method within 5 working days of the item reaching us.",
+        a: "Send us a message from the Contact page with your order number and a photo. We arrange reverse pickup in most pin codes within 72 hours. Returns are free: you don't pay for the pickup, and there is no restocking fee. We refund to the original payment method within 5 working days of the item reaching us.",
         href: "/support/returns#start-a-return",
         hrefLabel: "How to start a return",
       },
