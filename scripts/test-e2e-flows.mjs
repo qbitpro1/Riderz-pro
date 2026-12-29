@@ -1199,7 +1199,12 @@ await step("upi: scan, pay, send the screenshot; only the team's approval confir
   const o = await find();
   assert.deepEqual([o.status, o.paymentStatus, o.upi], ["placed", "pending", "submitted"]);
   const inbox = async () => (await seller.expect(200, "GET", "/api/vendor/orders")).orders.find((x) => x.number === number);
-  assert.equal(await inbox(), undefined, "the seller doesn't see it before it is approved");
+  assert.equal(await inbox(), undefined, "not among the seller's orders to work on before it is approved");
+  const ordersPage = async () => shown(await seller.expect(200, "GET", "/vendor/dashboard/orders"));
+  const waiting = await ordersPage();
+  assert.ok(waiting.includes("Waiting for payment confirmation") && waiting.includes(number), "but the seller sees that it is waiting");
+  assert.ok(!waiting.includes(who.address) && !waiting.includes(who.mobile), "without the address or the phone number");
+  assert.ok(!waiting.includes("Approve in Admin"), "approving is Riderzpro's");
   assert.equal((await admin.call("POST", `/api/admin/orders/${o.id}/order-status`, { to: "confirmed" })).status, 409, "not by hand");
   assert.ok(shown(await admin.expect(200, "GET", "/admin/orders?upi=1")).includes(number), "listed under payments to check");
   const card = await admin.expect(200, "GET", `/admin/orders/${o.id}`);
@@ -1217,6 +1222,7 @@ await step("upi: scan, pay, send the screenshot; only the team's approval confir
   assert.deepEqual([(await find()).status, (await find()).paymentStatus], ["confirmed", "paid"]);
   const part = await inbox();
   assert.equal(part.upi.reference, "412356789012");
+  assert.ok(!(await ordersPage()).includes("Waiting for payment confirmation"), "approved: no longer waiting");
   assert.equal(part.upi.imageUrl, file);
   assert.equal(await see(seller), 200, "the seller of the order may see it now");
   assert.ok(shown(await seller.expect(200, "GET", `/vendor/dashboard/orders/${part.id}`)).includes("Paid by UPI"));

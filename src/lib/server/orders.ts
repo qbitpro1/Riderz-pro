@@ -7,7 +7,7 @@ import { shippingFor } from "@/lib/store/shipping";
 import { VENDOR_LINE_PREFIX, VENDOR_ORDER_MOVES, DEFAULT_COMMISSION_RATE, isVendorLineSlug, type VendorOrderStatus } from "@/lib/vendor/types";
 import type { PlaceOrderInput } from "@/components/cart/orderSchema";
 import type { CartLineCheck } from "@/lib/store/types";
-import type { OrderItemView, VendorOrderDetail, VendorOrderListItem } from "@/components/vendor/orders/types";
+import type { OrderItemView, VendorOrderDetail, VendorOrderListItem, WaitingOrderView } from "@/components/vendor/orders/types";
 import type { AdminOrder, AdminOrderPart, OrderStatus } from "@/components/admin/orders/types";
 import { billFor } from "@/lib/invoice/supplier";
 import { ownPartStatus, type OwnPart, type OwnPartMove } from "@/lib/orders/own-part";
@@ -604,6 +604,24 @@ export async function listVendorOrders(vendorId: string, status?: VendorOrderSta
     cod: r.payment_method === "cod",
     upi: upiPaid(r.upi_proof),
   }));
+}
+
+/**
+ * Orders whose UPI screenshot waits for the team (upi.ts), oldest first: a seller's own items in them, or with
+ * null Riderzpro's. AWAITING_PAYMENT_SQL keeps them out of every other list, count and action until then.
+ */
+export async function ordersWaitingForApproval(vendorId: string | null): Promise<WaitingOrderView[]> {
+  return (
+    await sql<{ number: string; created_at: Date; customer_name: string; city: string; state: string; items: WaitingOrderView["items"] }>(
+      `SELECT o.number, o.created_at, o.customer_name, o.city, o.state,
+              json_agg(json_build_object('title', i.title, 'variant', i.variant, 'qty', i.qty, 'total', i.line_total) ORDER BY i.id) AS items
+         FROM orders o JOIN upi_payments u ON u.order_id = o.id JOIN order_items i ON i.order_id = o.id LEFT JOIN vendor_orders vo ON vo.id = i.vendor_order_id
+        WHERE o.status = 'placed' AND u.status = 'submitted' AND ${AWAITING_PAYMENT_SQL}
+          AND CASE WHEN $1::text IS NULL THEN i.product_kind = 'house' ELSE vo.vendor_id = $1 AND vo.status = 'new' END
+        GROUP BY o.id ORDER BY o.created_at LIMIT 100`,
+      [vendorId],
+    )
+  ).map((r) => ({ number: r.number, createdAt: iso(r.created_at)!, customerName: r.customer_name, city: r.city, state: r.state, items: r.items }));
 }
 
 type DetailRow = ListRow & {

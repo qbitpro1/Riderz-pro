@@ -42,6 +42,9 @@ export type VendorOrderListItem = {
   upi: { imageUrl: string; reference: string | null } | null;
 };
 
+/** An order whose UPI payment the Riderzpro team still has to approve: what a seller may know of it by then. */
+export type WaitingOrderView = { number: string; createdAt: string; customerName: string; city: string; state: string; items: { title: string; variant: string | null; qty: number; total: number }[] };
+
 /** What a seller needs to pack and ship one order. */
 export type VendorOrderDetail = VendorOrderListItem & {
   customerPhone: string;

@@ -157,6 +157,8 @@ try {
     const before = await stock();
     const o = await place(me);
     assert.equal(await stock(), before - 1);
+    const waiting = async () => (await orders.ordersWaitingForApproval(null)).filter((x) => x.number === o.number);
+    assert.deepEqual(await waiting(), [], "nothing to say before a screenshot");
     const r = await row(o.id);
     assert.deepEqual([r.status, r.payment_method, r.payment_status, r.upi], ["placed", "online", "pending", "waiting"]);
     assert.equal((await house.houseOrders(500)).some((x) => x.id === o.id), false);
@@ -166,6 +168,13 @@ try {
     assert.equal((await house.houseOrders(500)).some((x) => x.id === o.id), false);
     await assert.rejects(orders.adminChangeOrderStatus("a", o.id, "confirmed"), refusal("awaiting_payment"));
     assert.match((await payments.customerOrderPayment(me.id, o.number)).label, /checking/);
+    const [seen] = await waiting();
+    assert.deepEqual([seen.items.length, seen.items[0].qty, Object.keys(seen).sort()], [1, 1, ["city", "createdAt", "customerName", "items", "number", "state"]], "no phone or address yet");
+    assert.deepEqual(await orders.ordersWaitingForApproval("ven_someone_else"), []);
+    assert.equal((await house.houseOverview()).orders.recent.some((x) => x.id === o.id), false, "nor counted as an order to handle");
+    await approve(o);
+    assert.deepEqual(await waiting(), [], "approved: it moves to the orders");
+    assert.equal((await house.houseOrders(500)).find((x) => x.id === o.id).step, "accepted");
   });
   await check("approving it: paid in full, confirmed, and Riderzpro's seller panel shows it with the screenshot", async () => {
     const me = await customer();
