@@ -90,6 +90,14 @@ async function deliver(channel: OtpChannel, target: string, code: string, purpos
 /** Codes are scoped to a purpose and a target, so a verify code cannot reset a password. */
 const codeHash = (target: string, purpose: OtpPurpose, code: string) => sha256(`${purpose}:${target}:${code}`);
 
+/**
+ * The code to show on the page in development, only when it was printed in the console rather
+ * than sent: with OTP_SEND_IN_DEV=true and a provider, the code arrives by email/SMS only.
+ */
+export function devCodeField(channel: OtpChannel, code: string): { devCode?: string } {
+  return process.env.NODE_ENV !== "production" && printInstead(channel) ? { devCode: code } : {};
+}
+
 export async function sendOtp(opts: { vendorId: string | null; channel: OtpChannel; target: string; purpose: OtpPurpose }) {
   if (!otpDeliveryAvailable(opts.channel)) {
     throw new ApiError(503, "otp_unavailable", "Verification codes are not switched on yet.");

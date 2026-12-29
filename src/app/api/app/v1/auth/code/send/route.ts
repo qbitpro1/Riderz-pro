@@ -2,7 +2,7 @@ import { sendCodeSchema } from "@/lib/account/schemas";
 import { DEV_LOGIN_PASSWORD, isDevLogin } from "@/lib/dev-login";
 import { appOk, appRoute } from "@/lib/server/app/http";
 import { clientIp, rateLimit, readJson } from "@/lib/server/http";
-import { sendOtp } from "@/lib/server/otp";
+import { devCodeField, sendOtp } from "@/lib/server/otp";
 
 export const dynamic = "force-dynamic";
 
@@ -18,5 +18,5 @@ export const POST = appRoute(async (req) => {
     return appOk({ sent: true, channel: identifier.channel, devCode: DEV_LOGIN_PASSWORD });
   }
   const code = await sendOtp({ vendorId: null, channel: identifier.channel, target: identifier.target, purpose: "customer_login" });
-  return appOk({ sent: true, channel: identifier.channel, ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}) });
+  return appOk({ sent: true, channel: identifier.channel, ...devCodeField(identifier.channel, code) });
 });

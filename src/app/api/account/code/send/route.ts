@@ -1,5 +1,5 @@
 import { clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
-import { sendOtp } from "@/lib/server/otp";
+import { devCodeField, sendOtp } from "@/lib/server/otp";
 import { DEV_LOGIN_PASSWORD, isDevLogin } from "@/lib/dev-login";
 import { sendCodeSchema } from "@/lib/account/schemas";
 
@@ -19,5 +19,5 @@ export const POST = route(async (req: Request) => {
     return ok({ sent: true, channel: identifier.channel, devCode: DEV_LOGIN_PASSWORD });
   }
   const code = await sendOtp({ vendorId: null, channel: identifier.channel, target: identifier.target, purpose: "customer_login" });
-  return ok({ sent: true, channel: identifier.channel, ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}) });
+  return ok({ sent: true, channel: identifier.channel, ...devCodeField(identifier.channel, code) });
 });

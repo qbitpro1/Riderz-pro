@@ -1,5 +1,5 @@
 import { clientIp, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
-import { sendOtp } from "@/lib/server/otp";
+import { devCodeField, sendOtp } from "@/lib/server/otp";
 import { riderCodeSendSchema } from "@/lib/rider/types";
 
 export const dynamic = "force-dynamic";
@@ -11,5 +11,5 @@ export const POST = route(async (req: Request) => {
   const { mobile } = await readJson(req, riderCodeSendSchema);
   await rateLimit(`rider-code-to:${mobile}`, 5, 60 * 60);
   const code = await sendOtp({ vendorId: null, channel: "mobile", target: mobile, purpose: "rider_login" });
-  return ok({ sent: true, ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}) });
+  return ok({ sent: true, ...devCodeField("mobile", code) });
 });

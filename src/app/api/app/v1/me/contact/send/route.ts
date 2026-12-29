@@ -2,7 +2,7 @@ import { sendCodeSchema } from "@/lib/account/schemas";
 import { appOk, appRoute, requireAppCustomer } from "@/lib/server/app/http";
 import { contactFree } from "@/lib/server/customers";
 import { ApiError, rateLimit, readJson } from "@/lib/server/http";
-import { sendOtp } from "@/lib/server/otp";
+import { devCodeField, sendOtp } from "@/lib/server/otp";
 
 export const dynamic = "force-dynamic";
 
@@ -20,5 +20,5 @@ export const POST = appRoute(async (req) => {
     throw new ApiError(409, "taken", `That ${what} belongs to another Riderzpro account.`, { identifier: `That ${what} belongs to another account.` });
   }
   const code = await sendOtp({ vendorId: null, channel: identifier.channel, target: identifier.target, purpose: "customer_contact" });
-  return appOk({ sent: true, channel: identifier.channel, ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}) });
+  return appOk({ sent: true, channel: identifier.channel, ...devCodeField(identifier.channel, code) });
 });
