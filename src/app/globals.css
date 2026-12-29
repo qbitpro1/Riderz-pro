@@ -1394,8 +1394,7 @@
     animation: offer-line 48s linear infinite;
   }
   .offer-line:hover .offer-line-track,
-  .offer-line:focus-within .offer-line-track,
-  .offer-line[data-paused] .offer-line-track {
+  .offer-line:focus-within .offer-line-track {
     animation-play-state: paused;
   }
 }

@@ -9,13 +9,12 @@ const EVERY = 2400;
 /**
  * Scroll-snap hero. The slides are server-rendered and passed in as children;
  * this only adds prev/next, dots and the active index, and moves on every 3 seconds. It waits while a mouse,
- * finger or keyboard is on it, while it is off screen, and for good once paused or when less motion is asked for.
+ * finger or keyboard is on it, while it is off screen, and for good when less motion is asked for.
  */
 export function HeroCarousel({ children, labels }: { children: ReactNode[]; labels: string[] }) {
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const count = labels.length;
-  const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   /** On screen, and nobody is busy with it. */
@@ -54,7 +53,7 @@ export function HeroCarousel({ children, labels }: { children: ReactNode[]; labe
 
   // `active` restarts the 3 seconds, so a slide the shopper chose is shown for just as long.
   useEffect(() => {
-    if (paused || still || count < 2) return;
+    if (still || count < 2) return;
     const t = setInterval(() => {
       const f = free.current;
       const el = track.current;
@@ -62,7 +61,7 @@ export function HeroCarousel({ children, labels }: { children: ReactNode[]; labe
       el.scrollTo({ left: ((active + 1) % count) * el.clientWidth, behavior: "smooth" });
     }, EVERY);
     return () => clearInterval(t);
-  }, [active, paused, still, count]);
+  }, [active, still, count]);
 
   const arrow =
     "flex h-11 w-11 items-center justify-center border border-tint/30 bg-void/60 backdrop-blur hover:border-accent hover:text-accent";
@@ -120,13 +119,6 @@ export function HeroCarousel({ children, labels }: { children: ReactNode[]; labe
             ))}
           </div>
           <div className="pointer-events-auto flex gap-2">
-            {!still && count > 1 && (
-              <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? "Play the slides" : "Pause the slides"} className={arrow}>
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
-                  {paused ? <path d="M3 1l9 6-9 6z" /> : <path d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z" />}
-                </svg>
-              </button>
-            )}
             <button type="button" onClick={() => go(active - 1)} aria-label="Previous slide" className={arrow}>
               <Icon name="arrow" size={18} className="rotate-180" />
             </button>
