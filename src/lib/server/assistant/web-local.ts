@@ -57,7 +57,7 @@ async function topicReply(intent: Intent, onlinePay: boolean): Promise<string | 
     case "thanks":
       return "You're welcome. Ask me anything else about parts for your car.";
     case "returns":
-      return "You can return unused items in their original packaging within 7 days of delivery, and the return pickup is free. Made-to-order items (custom seat covers, painted parts) can only be returned if they're defective or don't fit as specified. If a part we confirmed for your car doesn't fit, we collect it and refund you in full. Refunds reach you within 5 working days of the item getting back to us. Details: Returns page under Support.";
+      return "You can return unused items in their original packaging if you ask on the day of delivery. You pay the return courier if you changed your mind; we pay it if the item is wrong, defective or doesn't fit as we confirmed. Made-to-order items (custom seat covers, painted parts) can only be returned if they're defective or don't fit as specified. If a part we confirmed for your car doesn't fit, tell us the same day: we collect it and refund you in full. Refunds reach you within 5 working days of the item getting back to us. Details: Returns page under Support.";
     case "delivery":
       return `Delivery is free on orders of ${inr(FREE_SHIPPING_OVER)} or more; below that it's a flat ${inr(SHIPPING_FEE)}. ${DISPATCH_PROMISE.replace("Dispatched", "In-stock orders are dispatched")}. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
     case "installation":

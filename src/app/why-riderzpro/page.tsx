@@ -40,7 +40,7 @@ const PRINCIPLES = [
   },
   STUDIO_SERVICES_LIVE
     ? { title: "Within the law", body: "We work within the Central Motor Vehicles Rules and turn down work that cannot be made road-legal." }
-    : { title: "Returns within 7 days", body: "Unused items in their original packaging can come back within 7 days of delivery. Made-to-order items only if they are defective or don't fit as specified." },
+    : { title: "Same-day returns", body: "Ask on the day of delivery and unused items in their original packaging can come back. Made-to-order items only if they are defective or don't fit as specified." },
 ];
 
 export default async function WhyPage() {

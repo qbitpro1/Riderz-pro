@@ -52,7 +52,7 @@ export const bikeCoverSize: Article = {
     { products: { shelf: "covers-guards/bike-covers", title: "Covers sold by model" } },
     { from: { shelf: "covers-guards/bike-covers", text: "Bike and scooty covers start at {price} today. Choose your model on the product page; each one is its own listing with its own stock." } },
     { h2: "If the cover does not fit" },
-    { p: "Try it on once, on a clean, dry bike, before you throw the packing away. Unused items in their original packing can come back within 7 days of delivery. The details are on our [returns page](/support/returns)." },
+    { p: "Try it on once on the day it arrives, on a clean, dry bike, before you throw the packing away. Returns must be asked for on the day of delivery, in the original packing. The details are on our [returns page](/support/returns)." },
   ],
   faq: [
     { q: "What size cover does an Activa need?", a: "One made for the Activa, or a scooter size for about 1.83 m length and 1.17 m height. The mirrors add to that height on some measurements, so leave some room." },

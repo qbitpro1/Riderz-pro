@@ -63,7 +63,7 @@ export const chooseCarCover: Article = {
         "Are there pockets for both mirrors?",
         "Does it say how the hem is held: elastic, straps or both?",
         "Is the word \"waterproof\" backed by anything, or is it only in the title?",
-        "Can you return it if the fit is wrong? Ours follow the [returns page](/support/returns): unused and in the original packing within 7 days of delivery.",
+        "Can you return it if the fit is wrong? Ours follow the [returns page](/support/returns): unused, in the original packing, and asked for on the day of delivery.",
       ],
     },
   ],

@@ -47,7 +47,7 @@ This puts products in the Shopping tab and among the pictures in normal search. 
 
 1. Open https://merchants.google.com, sign in with the same Google account and enter the business details.
 2. Verify and claim `riderzpro.com`. With Search Console done, it is one click.
-3. Fill in **Shipping** (free from ₹2,000, ₹149 below, India) and **Returns** (7 days). They must match the website's pages on
+3. Fill in **Shipping** (free from ₹2,000, ₹149 below, India) and **Returns** (same day: 1 day). They must match the website's pages on
    shipping and returns.
 4. Under products, choose to add them **from your website**, so Google reads them from the pages. If that isn't offered, a product file is
    needed. The website has none yet: it would have to be built.

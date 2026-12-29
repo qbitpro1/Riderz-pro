@@ -92,7 +92,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "My parcel arrived damaged. What now?",
-        a: "Record a short video while opening it and send it to us within 48 hours. We ship a replacement immediately.",
+        a: "Record a short video while opening it and send it to us on the day of delivery. We ship a replacement immediately.",
         href: "/support/shipping#damaged-or-missing",
         hrefLabel: "Damaged or missing items",
       },
@@ -104,13 +104,13 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "What is your return policy?",
-        a: "Seven days from delivery for unused items in original packaging, with all fittings and documentation included. Made-to-order items cannot be returned unless defective or not fitting as specified.",
+        a: "Same day only: ask for a return on the day your order is delivered. Items must be unused and in their original packaging, with all fittings and documentation included. Made-to-order items cannot be returned unless defective or not fitting as specified.",
         href: "/support/returns#return-window",
         hrefLabel: "Return window",
       },
       {
         q: "How do I start a return, and when do I get my refund?",
-        a: "Send us a message from the Contact page with your order number and a photo. We arrange reverse pickup in most pin codes within 72 hours. Returns are free: you don't pay for the pickup, and there is no restocking fee. We refund to the original payment method within 5 working days of the item reaching us.",
+        a: "On the day of delivery, send us a message from the Contact page with your order number and a photo, or call us. We arrange reverse pickup in most pin codes within 72 hours. You pay the return courier if you changed your mind; we pay it if the item is wrong, defective or doesn't fit as we confirmed. We refund to the original payment method within 5 working days of the item reaching us.",
         href: "/support/returns#start-a-return",
         hrefLabel: "How to start a return",
       },

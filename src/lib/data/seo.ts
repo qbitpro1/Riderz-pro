@@ -37,9 +37,10 @@ export function organizationLd() {
       "@type": "MerchantReturnPolicy",
       applicableCountry: "IN",
       returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-      merchantReturnDays: 7,
+      merchantReturnDays: 1, // asked for on the day of delivery
       returnMethod: "https://schema.org/ReturnByMail",
-      returnFees: "https://schema.org/FreeReturn",
+      returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
+      itemDefectReturnFees: "https://schema.org/FreeReturn",
       merchantReturnLink: absUrl("/support/returns"),
     },
     hasShippingService: {

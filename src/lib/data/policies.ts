@@ -123,8 +123,8 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "damaged-or-missing",
         heading: "Damaged or missing items",
         body: [
-          "Record a short video while opening any package that arrives visibly damaged. Send it to us within 48 hours and we ship a replacement immediately — no investigation, no arguing with the courier on your time.",
-          "If something is missing from your parcel, send us a message from the Contact page with your order number and a photo of what arrived, and we will confirm the next step with you.",
+          "Record a short video while opening any package that arrives visibly damaged. Send it to us on the day of delivery and we ship a replacement immediately — no investigation, no arguing with the courier on your time.",
+          "If something is missing from your parcel, send us a message the same day from the Contact page with your order number and a photo of what arrived, and we will confirm the next step with you.",
         ],
       },
     ],
@@ -140,14 +140,16 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "return-window",
         heading: "Return window",
         body: [
-          "Seven days from delivery for unused items in original packaging, with all fittings and documentation included.",
+          "Same day only: ask for a return on the day your order is delivered. This applies to every return, including wrong, defective or non-fitting items, so please open and check your parcel as soon as it arrives.",
+          "Items must be unused and in their original packaging, with all fittings and documentation included.",
+          "A fault that shows up later is handled under the product's warranty, where it has one.",
         ],
       },
       {
         id: "fitment-guarantee",
         heading: "Fitment guarantee",
         body: [
-          "If a part we confirmed as compatible does not fit your vehicle, we collect it at our cost and refund you in full — including any installation labour you paid us.",
+          "If a part we confirmed as compatible does not fit your vehicle, tell us on the day of delivery: we collect it at our cost and refund you in full — including any installation labour you paid us.",
           "This is why we ask for your variant and year. Give us the wrong details and we can only offer a standard return.",
         ],
       },
@@ -163,7 +165,8 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "start-a-return",
         heading: "How to start a return",
         body: [
-          "Send us a message from the Contact page with your order number and a photo. We arrange reverse pickup in most pin codes within 72 hours. Returns are free: you don't pay for the pickup, and there is no restocking fee.",
+          "On the day of delivery, send us a message from the Contact page with your order number and a photo, or call us. We arrange reverse pickup in most pin codes within 72 hours.",
+          "If you changed your mind, you pay the return courier. If the item is wrong, defective or doesn't fit as we confirmed, we pay it. There is no restocking fee.",
         ],
       },
       {

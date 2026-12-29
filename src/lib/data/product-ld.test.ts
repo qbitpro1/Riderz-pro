@@ -66,7 +66,7 @@ describe("names and descriptions of products with bare names", () => {
 it("the shop states its returns and delivery as its policies do", async () => {
   const { SUPPORT_POLICIES } = await import("./policies");
   const org = organizationLd();
-  expect(JSON.stringify(SUPPORT_POLICIES)).toContain("Seven days from delivery");
-  expect(org.hasMerchantReturnPolicy.merchantReturnDays).toBe(7);
+  expect(JSON.stringify(SUPPORT_POLICIES)).toContain("Same day only");
+  expect(org.hasMerchantReturnPolicy.merchantReturnDays).toBe(1);
   expect(org.hasShippingService.shippingConditions.map((c) => c.shippingRate)).toEqual([expect.objectContaining({ value: 0 }), expect.objectContaining({ value: 149 })]);
 });
