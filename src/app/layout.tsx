@@ -15,6 +15,8 @@ import { AccountProvider } from "@/components/account/AccountContext";
 import { menuGroups } from "@/lib/server/listing";
 import { GstProvider } from "@/components/tax/GstContext";
 import { gstRegistered } from "@/lib/invoice/supplier";
+import { DeliveryProvider } from "@/components/cart/DeliveryContext";
+import { shownDelivery } from "@/lib/server/site-settings";
 import { SITE } from "@/lib/data/site";
 import { ORGANIZATION_ID, ldJson, organizationLd } from "@/lib/data/seo";
 import { THEME_COLOR, THEME_SCRIPT } from "@/components/theme/theme";
@@ -123,7 +125,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The menus hide empty shelves; without the database they show every shelf rather than fail.
-  const groups = await menuGroups().catch(() => undefined);
+  const [groups, delivery] = await Promise.all([menuGroups().catch(() => undefined), shownDelivery()]);
   return (
     // `data-theme` is corrected before paint by THEME_SCRIPT, hence suppressHydrationWarning.
     <html lang="en-IN" data-theme="light" className={`${archivo.variable} ${inter.variable} ${archivoRupee.variable} ${interRupee.variable}`} suppressHydrationWarning>
@@ -134,7 +136,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           type="application/ld+json"
           // Structured data for the store, rendered once at the root.
-          dangerouslySetInnerHTML={{ __html: ldJson(organizationLd()) }}
+          dangerouslySetInnerHTML={{ __html: ldJson(organizationLd(delivery)) }}
         />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(WEBSITE_SCHEMA) }} />
         <a
@@ -148,6 +150,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </Suspense>
         <GstProvider registered={gstRegistered()}>
         <AccountProvider>
+        <DeliveryProvider rule={delivery}>
         <CartProvider>
           <SiteChrome part="header">
             <Header liveGroups={groups} />
@@ -160,6 +163,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <AssistantFab />
           </SiteChrome>
         </CartProvider>
+        </DeliveryProvider>
         </AccountProvider>
         </GstProvider>
       </body>

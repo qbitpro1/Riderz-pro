@@ -3,7 +3,7 @@ import { SITE } from "@/lib/data/site";
 import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
 import { UPI_HOLD_HOURS, UPI_PAYEE } from "@/lib/payments/upi";
 import { gstRegistered, invoiceSupplier } from "@/lib/invoice/supplier";
-import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
+import { DELIVERY_SENTENCE } from "@/lib/store/shipping";
 
 export type PolicySection = {
   /** Anchor id — FAQ answers deep-link to `/{route}#{id}`. Keep stable. */
@@ -22,7 +22,6 @@ export type Policy = {
   sections: PolicySection[];
 };
 
-const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 /** Nothing here speaks of GST until Riderzpro is registered for it (supplier.ts). */
 const GST = gstRegistered();
@@ -108,7 +107,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "charges",
         heading: "Shipping charges",
         body: [
-          `Free standard shipping on orders of ${rupees(FREE_SHIPPING_OVER)} or more. Below that, a flat ${rupees(SHIPPING_FEE)} applies.`,
+          DELIVERY_SENTENCE,
           "Oversized items are quoted per consignment based on weight and destination. You approve the figure before we bill it.",
         ],
       },

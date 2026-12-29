@@ -65,6 +65,7 @@ export type AppConfig = {
   /** A message for the top of the home screen, or null. */
   notice: string | null;
   payments: { online: boolean; cod: boolean; codMax: number; /** By UPI to our own account, with a screenshot the team checks. Missing: not offered. */ upi?: boolean };
+  /** `freeOver` is 1 when delivery is free on every order. */
   delivery: { fee: number; freeOver: number; dispatchHours: number };
   limits: { qtyPerLine: number; cartLines: number; addresses: number };
   signIn: { codes: { mobile: boolean; email: boolean }; /** Channels where an account can be opened with a password. */ passwordSignUp: { mobile: boolean; email: boolean }; /** The client ID "Continue with Google" asks with; null or missing: it is off. */ google?: string | null };

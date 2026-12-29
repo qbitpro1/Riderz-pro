@@ -1,9 +1,8 @@
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
-import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
+import { DELIVERY_SENTENCE } from "@/lib/store/shipping";
 
-const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 /** Only the ways to pay the checkout offers today. */
 const online = paysOnline();
@@ -75,7 +74,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How much is shipping?",
-        a: `Free on orders of ${rupees(FREE_SHIPPING_OVER)} or more; below that a flat ${rupees(SHIPPING_FEE)}. Oversized items such as body kits and roof racks are quoted per consignment and you approve the figure before we bill it.`,
+        a: `${DELIVERY_SENTENCE} Oversized items such as body kits and roof racks are quoted per consignment and you approve the figure before we bill it.`,
         href: "/support/shipping#charges",
         hrefLabel: "Shipping charges",
       },
@@ -173,11 +172,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
   },
 ];
 
-export function faqJsonLd() {
+export function faqJsonLd(groups: typeof FAQ_GROUPS) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: FAQ_GROUPS.flatMap((g) => g.items).map((i) => ({
+    mainEntity: groups.flatMap((g) => g.items).map((i) => ({
       "@type": "Question",
       name: i.q,
       acceptedAnswer: { "@type": "Answer", text: i.a },

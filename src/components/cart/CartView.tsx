@@ -10,7 +10,8 @@ import { CART_KEY, useCart } from "./CartContext";
 import { useAccount } from "@/components/account/AccountContext";
 import { rupees } from "@/lib/format";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
-import { DISPATCH_PROMISE, FREE_SHIPPING_OVER, shippingFor } from "@/lib/store/shipping";
+import { DISPATCH_PROMISE, shippingFor } from "@/lib/store/shipping";
+import { useDelivery } from "./DeliveryContext";
 import { CartThumb } from "./CartThumb";
 import { CheckoutButton } from "./CheckoutButton";
 import { CheckoutForm, type PlacedOrder } from "./CheckoutForm";
@@ -20,6 +21,7 @@ import { LineAvailability, unavailableSummary, useCartAvailability } from "./Car
 
 export function CartView() {
   const gst = useGst();
+  const delivery = useDelivery();
   const router = useRouter();
   const { lines, subtotal, installTotal, setQty, remove, clear, ready, count } = useCart();
   const availability = useCartAvailability(lines);
@@ -123,7 +125,7 @@ export function CartView() {
     return <EmptyCart />;
   }
 
-  const listShipping = shippingFor(subtotal);
+  const listShipping = shippingFor(subtotal, delivery);
   const shipping = coupon?.freeShipping ? 0 : listShipping;
   const discount = coupon?.discount ?? 0;
   const total = subtotal + installTotal + shipping - discount;
@@ -225,7 +227,7 @@ export function CartView() {
 
         {shipping > 0 && (
           <p className="mt-3 text-xs text-accent tnum">
-            Add {rupees(FREE_SHIPPING_OVER - subtotal)} more for free shipping.
+            Add {rupees(delivery.freeOver - subtotal)} more for free shipping.
           </p>
         )}
 

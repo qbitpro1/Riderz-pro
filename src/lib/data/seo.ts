@@ -2,7 +2,7 @@ import { STUDIO_SERVICES_LIVE, studioHidden, withoutHiddenStudio } from "./studi
 import type { Metadata } from "next";
 import type { MediaKey } from "@/lib/media";
 import { SITE } from "@/lib/data/site";
-import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
+import { type DeliveryRule } from "@/lib/store/shipping";
 
 /* ------------------------------------------------------- shared SEO helpers */
 /* Pure functions, no catalogue import: safe in any server file. */
@@ -16,7 +16,7 @@ export const ldJson = (data: unknown): string => JSON.stringify(data).replace(/<
 export const ORGANIZATION_ID = `${SITE.url}/#organization`;
 
 /** The shop, once on every page. Returns and delivery are the shop's own rules (/support/returns, /support/shipping). */
-export function organizationLd() {
+export function organizationLd(delivery: DeliveryRule) {
   const india = { "@type": "DefinedRegion", addressCountry: "IN" };
   const inr = (v: object) => ({ "@type": "MonetaryAmount", currency: "INR", ...v });
   return {
@@ -48,8 +48,8 @@ export function organizationLd() {
       name: "Standard delivery in India",
       fulfillmentType: "https://schema.org/FulfillmentTypeDelivery",
       shippingConditions: [
-        { "@type": "ShippingConditions", shippingDestination: india, orderValue: inr({ minValue: FREE_SHIPPING_OVER }), shippingRate: inr({ value: 0 }) },
-        { "@type": "ShippingConditions", shippingDestination: india, orderValue: inr({ maxValue: FREE_SHIPPING_OVER - 1 }), shippingRate: inr({ value: SHIPPING_FEE }) },
+        { "@type": "ShippingConditions", shippingDestination: india, ...(delivery.freeOver > 0 ? { orderValue: inr({ minValue: delivery.freeOver }) } : {}), shippingRate: inr({ value: 0 }) },
+        ...(delivery.freeOver > 0 ? [{ "@type": "ShippingConditions", shippingDestination: india, orderValue: inr({ maxValue: delivery.freeOver - 1 }), shippingRate: inr({ value: delivery.fee }) }] : []),
       ],
     },
   };

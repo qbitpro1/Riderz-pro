@@ -16,7 +16,7 @@ import { invalidateCatalog, lineSlug, restoreHouseStock, takeHouseStock } from "
 import { newId, sha256 } from "./security";
 import { LIVE_PRODUCT_WHERE } from "./vendor-products";
 import { sellerOnSaleNow } from "@/lib/catalog/on-sale";
-import { sellerCoversOnly } from "./site-settings";
+import { deliveryRule, sellerCoversOnly } from "./site-settings";
 import { audit, notifyVendor, type Actor } from "./vendors";
 import { applyCoupon, recordRedemption } from "./coupons";
 import { emailTeamNewOrder, onOrderConfirmedMessages } from "./order-emails";
@@ -169,7 +169,7 @@ export async function priceCart(lines: PlaceOrderInput["lines"], held?: Held["qt
   const merchandise = items.reduce((n, i) => n + i.unit * i.qty, 0);
   const installTotal = items.reduce((n, i) => n + i.install * i.qty, 0);
   const houseItems = items.filter((i) => i.kind === "house").reduce((n, i) => n + (i.unit + i.install) * i.qty, 0);
-  return { items, commissions, subtotal: merchandise + installTotal, shipping: shippingFor(merchandise), houseItems };
+  return { items, commissions, subtotal: merchandise + installTotal, shipping: shippingFor(merchandise, await deliveryRule()), houseItems };
 }
 
 /**

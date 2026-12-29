@@ -2131,6 +2131,53 @@ await step("app: the cart is priced on the server, says what can't be ordered, a
   assert.deepEqual((await app.expect(200, "GET", "/me/cart")).cart.lines.map((l) => l.qty), [2, 1], "and back");
 });
 
+await step("delivery charge: the owner sets it, 0 is free on every order, and the website, app and orders follow", async () => {
+  const buyer = client("delivery-buyer");
+  const who = { name: "Delivery Buyer", mobile: mobile(70), address: "14 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+  await buyer.expect(201, "POST", "/api/account/password/sign-up", { name: who.name, identifier: who.mobile, password: "free-delivery-1" });
+  const set = (body, status = 200) => admin.expect(status, "PUT", "/api/admin/settings/delivery", body);
+  const lines = [{ id: `vendor:${ctx.product.slug}`, qty: 1, install: false }];
+  const check = async () => buyer.expect(200, "POST", "/api/cart/check", { lines: lines.map(({ id, qty }) => ({ id, qty })) });
+  const price = (await check()).lines[0].price;
+  const order = (expectedTotal) => buyer.call("POST", "/api/orders", { customer: who, lines, paymentMethod: "cod", expectedTotal });
+  const page = async (path) => shown((await client("delivery-visitor").call("GET", path)).text).replaceAll("&#x27;", "'");
+  for (const bad of [{ freeOver: -1, fee: 149 }, { freeOver: 9.5, fee: 149 }, { freeOver: "", fee: 149 }, { fee: 149 }, { freeOver: 999, fee: 0 }, { freeOver: 999, fee: 5001 }]) await set(bad, 400);
+  try {
+    // Free from exactly this price, then from one rupee more.
+    await set({ freeOver: price, fee: 80 });
+    assert.deepEqual((await check()).delivery, { freeOver: price, fee: 80 });
+    const atLimit = await order(price);
+    assert.equal(atLimit.status, 201, atLimit.text);
+    await set({ freeOver: price + 1, fee: 80 });
+    const stale = await order(price);
+    assert.equal(stale.json.error, "price_changed", "a page that still showed free delivery is refused, not charged more");
+    const paid = await order(price + 80);
+    assert.equal(paid.status, 201, paid.text);
+    assert.equal(paid.json.order.total, price + 80);
+    assert.ok((await page("/support/shipping")).includes("below that it's a flat ₹80"), "the shipping policy says it");
+
+    await set({ freeOver: 0, fee: 80 });
+    const free = await order(price);
+    assert.equal(free.status, 201, free.text);
+    assert.equal(free.json.order.total, price);
+    for (const path of ["/", "/admin/delivery", "/support/shipping", "/faq"]) assert.ok(/free on every order|Free delivery on every order/.test(await page(path)), `${path} says delivery is free`);
+    assert.equal((await app.expect(200, "GET", "/config")).config.delivery.freeOver, 1, "an amount every order reaches");
+    const cart = (await app.expect(200, "POST", "/cart", { lines: lines.map(({ id, qty }) => ({ id, qty })) })).cart;
+    assert.equal(cart.totals.delivery, 0);
+    assert.equal(cart.totals.toFreeDelivery, 0);
+    const before = (await admin.expect(200, "GET", `/api/admin/orders?q=${paid.json.order.number}`)).orders[0];
+    assert.equal(before.total, price + 80, "an order already placed keeps its charge");
+    // The pieces go back: later steps count on them.
+    const mine = (await seller.expect(200, "GET", "/api/vendor/orders")).orders;
+    for (const o of [atLimit, paid, free]) {
+      const part = mine.find((x) => x.number === o.json.order.number);
+      await admin.expect(200, "POST", `/api/admin/orders/${part.id}/status`, { to: "cancelled", reason: "Test order" });
+    }
+  } finally {
+    await set({ freeOver: 2000, fee: 149 });
+  }
+});
+
 await step("app: one press of Place order is one order, however often it is sent", async () => {
   const lines = [{ id: HOUSE, qty: 1, install: false }];
   const total = (await app.expect(200, "POST", "/cart", { lines })).cart.totals.total;

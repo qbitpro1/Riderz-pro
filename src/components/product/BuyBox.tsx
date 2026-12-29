@@ -11,7 +11,8 @@ import { Stars } from "@/components/ui/Section";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 import { rupees } from "@/lib/format";
-import { DISPATCH_PROMISE, FREE_SHIPPING_OVER } from "@/lib/store/shipping";
+import { DISPATCH_PROMISE, freeDeliveryLine } from "@/lib/store/shipping";
+import { useDelivery } from "@/components/cart/DeliveryContext";
 import { installMode } from "@/lib/store/install";
 import { cartLineId, productHref, type ProductDetail } from "@/lib/store/types";
 
@@ -20,6 +21,7 @@ const LOW_STOCK = 5;
 
 export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: ReactNode }) {
   const gst = useGst();
+  const delivery = useDelivery();
   const { add } = useCart();
   const router = useRouter();
 
@@ -297,7 +299,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
       {/* Trust row, from facts only */}
       <ul className="mt-4 grid gap-2 text-xs text-ash">
         {canBuy && <TrustItem icon="arrow" text={`${DISPATCH_PROMISE} of your order`} />}
-        <TrustItem icon="check" text={`Free shipping on orders over ${rupees(FREE_SHIPPING_OVER)}`} />
+        <TrustItem icon="check" text={freeDeliveryLine(delivery)} />
         {detail.delivery && <TrustItem icon="arrow" label="Delivery" text={detail.delivery} />}
         {detail.warranty && detail.warranty !== "—" && <TrustItem icon="shield" label="Warranty" text={detail.warranty} />}
         {mode === "self" && <TrustItem icon="wrench" text="Self installation: you fit it yourself" />}

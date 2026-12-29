@@ -3,6 +3,8 @@ import { PageHero } from "@/components/layout/PageHero";
 import { FaqList } from "./FaqList";
 import { FAQ_GROUPS, faqJsonLd } from "@/lib/data/faq";
 import { ldJson, pageMeta } from "@/lib/data/seo";
+import { shownDelivery } from "@/lib/server/site-settings";
+import { withDelivery } from "@/lib/store/shipping";
 
 export const metadata: Metadata = pageMeta({
   title: "FAQ — Ordering, Delivery, Returns & Fitment",
@@ -11,12 +13,13 @@ export const metadata: Metadata = pageMeta({
   path: "/faq",
 });
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const groups = withDelivery(FAQ_GROUPS, await shownDelivery());
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: ldJson(faqJsonLd()) }}
+        dangerouslySetInnerHTML={{ __html: ldJson(faqJsonLd(groups)) }}
       />
       <PageHero
         eyebrow="Customer support"
@@ -33,7 +36,7 @@ export default function FaqPage() {
       <section className="section">
         <div className="shell max-w-3xl">
           <nav aria-label="FAQ topics" className="mb-10 flex flex-wrap gap-2">
-            {FAQ_GROUPS.map((g) => (
+            {groups.map((g) => (
               <a key={g.id} href={`#${g.id}`} className="chip hover:border-accent hover:text-accent">
                 {g.title}
               </a>
@@ -41,7 +44,7 @@ export default function FaqPage() {
           </nav>
 
           <div className="space-y-12">
-            {FAQ_GROUPS.map((g) => (
+            {groups.map((g) => (
               <section key={g.id} id={g.id} className="scroll-mt-28">
                 <h2 className="display-3 mb-4">{g.title.toUpperCase()}</h2>
                 <FaqList items={g.items} idPrefix={`faq-${g.id}`} />

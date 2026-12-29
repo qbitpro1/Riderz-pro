@@ -6,6 +6,8 @@ import { useLatest } from "@/lib/client/hooks";
 import { rupees } from "@/lib/format";
 import { openKey } from "./attempt";
 import { useCart } from "./CartContext";
+import { useDeliveryUpdate } from "./DeliveryContext";
+import type { DeliveryRule } from "@/lib/store/shipping";
 import type { CartLine, CartLineCheck } from "@/lib/store/types";
 
 /**
@@ -17,7 +19,8 @@ import type { CartLine, CartLineCheck } from "@/lib/store/types";
  * be reached nothing is marked: the order still checks everything itself.
  *
  * It also brings today's prices: a line whose price changed since it was added is corrected, with a
- * note, so the total on the page is the total of the order. `refresh` asks again at once.
+ * note, and today's delivery charge, so the total on the page is the total of the order. `refresh`
+ * asks again at once.
  */
 export function useCartAvailability(lines: CartLine[]) {
   const key = lines.map((l) => `${l.id}\u0000${l.qty}`).join("\n");
@@ -26,6 +29,7 @@ export function useCartAvailability(lines: CartLine[]) {
   /** Line id → the price it had before today's. */
   const [was, setWas] = useState<Record<string, number>>({});
   const { reprice } = useCart();
+  const setDelivery = useDeliveryUpdate();
   const current = useLatest(lines);
 
   useEffect(() => {
@@ -37,7 +41,7 @@ export function useCartAvailability(lines: CartLine[]) {
     let alive = true;
     // A short pause so a run of + / − clicks asks once.
     const t = setTimeout(() => {
-      api<{ lines: CartLineCheck[] }>("/api/cart/check", { body: { lines: wanted }, once: openKey() })
+      api<{ lines: CartLineCheck[]; delivery: DeliveryRule }>("/api/cart/check", { body: { lines: wanted }, once: openKey() })
         .then((r) => {
           if (!alive) return;
           setChecks(new Map(r.lines.map((c) => [c.id, c])));
@@ -45,6 +49,7 @@ export function useCartAvailability(lines: CartLine[]) {
           const moved = current.current.filter((l) => priced.some((p) => p.id === l.id && p.price !== l.price));
           if (moved.length) setWas((w) => ({ ...w, ...Object.fromEntries(moved.map((l) => [l.id, l.price])) }));
           reprice(priced);
+          setDelivery(r.delivery);
         })
         .catch(() => {});
     }, 250);
@@ -52,7 +57,7 @@ export function useCartAvailability(lines: CartLine[]) {
       alive = false;
       clearTimeout(t);
     };
-  }, [key, asked, current, reprice]);
+  }, [key, asked, current, reprice, setDelivery]);
 
   return useMemo(() => {
     const problems = lines.flatMap((l) => {

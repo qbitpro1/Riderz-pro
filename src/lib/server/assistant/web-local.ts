@@ -6,7 +6,8 @@ import type { ShopItem } from "@/lib/catalog/types";
 import { DEPARTMENT_BY_SLUG, DEPARTMENTS } from "@/lib/data/taxonomy";
 import { SITE } from "@/lib/data/site";
 import { cashLimit, paysCash, paysUpi } from "@/lib/payments/ways";
-import { DISPATCH_PROMISE, FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
+import { shownDelivery } from "@/lib/server/site-settings";
+import { DISPATCH_PROMISE, deliverySentence } from "@/lib/store/shipping";
 import { couponOffer } from "@/lib/coupons/types";
 import { liveVendorItems } from "../marketplace";
 import { publicCoupons } from "../coupons";
@@ -59,7 +60,7 @@ async function topicReply(intent: Intent, onlinePay: boolean): Promise<string | 
     case "returns":
       return "You can return unused items in their original packaging if you ask on the day of delivery. You pay the return courier if you changed your mind; we pay it if the item is wrong, defective or doesn't fit as we confirmed. Made-to-order items (custom seat covers, painted parts) can only be returned if they're defective or don't fit as specified. If a part we confirmed for your car doesn't fit, tell us the same day: we collect it and refund you in full. Refunds reach you within 5 working days of the item getting back to us. Details: Returns page under Support.";
     case "delivery":
-      return `Delivery is free on orders of ${inr(FREE_SHIPPING_OVER)} or more; below that it's a flat ${inr(SHIPPING_FEE)}. ${DISPATCH_PROMISE.replace("Dispatched", "In-stock orders are dispatched")}. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
+      return `${deliverySentence(await shownDelivery())} ${DISPATCH_PROMISE.replace("Dispatched", "In-stock orders are dispatched")}. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
     case "installation":
       return "Installation can be added to products marked with the wrench: choose it on the product page, where its price is shown." + (STUDIO_SERVICES_LIVE ? " For anything else, ask us on the Contact page." : " We don't do other workshop work, such as body kits, paint protection film or tuning.");
     case "payment":

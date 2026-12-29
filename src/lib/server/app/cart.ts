@@ -10,7 +10,8 @@ import { CART_MAX_LINES, getCart, saveCart, type SavedCartLine } from "@/lib/ser
 import { vendorLineInfo } from "@/lib/server/marketplace";
 import { checkCartLines, priceCart, type Held } from "@/lib/server/orders";
 import { canonicalLineId, parseLineId } from "@/lib/shopify/variants";
-import { FREE_SHIPPING_OVER, shippingFor } from "@/lib/store/shipping";
+import { deliveryRule } from "@/lib/server/site-settings";
+import { shippingFor } from "@/lib/store/shipping";
 import { productHref } from "@/lib/store/types";
 import { mobileSchema } from "@/lib/vendor/validators";
 import { fileHref, isVendorLineSlug, VENDOR_LINE_PREFIX, vendorProductHref } from "@/lib/vendor/types";
@@ -95,12 +96,13 @@ async function build(requested: Wanted[], held?: Held | null): Promise<{ cart: C
   const counted = lines.filter((l) => l.price !== null && (l.state === "ok" || l.state === "short"));
   const items = counted.reduce((n, l) => n + l.price! * l.qty, 0);
   const install = counted.reduce((n, l) => n + (l.install ?? 0) * l.qty, 0);
-  const delivery = counted.length ? shippingFor(items) : 0;
+  const rule = await deliveryRule();
+  const delivery = counted.length ? shippingFor(items, rule) : 0;
   return {
     built,
     cart: {
       lines,
-      totals: { items, install, delivery, total: items + install + delivery, toFreeDelivery: Math.max(0, counted.length ? FREE_SHIPPING_OVER - items : 0) },
+      totals: { items, install, delivery, total: items + install + delivery, toFreeDelivery: Math.max(0, counted.length ? rule.freeOver - items : 0) },
       ready: lines.length > 0 && lines.every((l) => l.state === "ok"),
     },
   };

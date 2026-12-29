@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql, sqlOne } from "@/lib/db/client";
 import { readAppHome, type AppHomeSettings } from "@/lib/app-home";
+import { DEFAULT_DELIVERY, readDelivery, type DeliveryRule } from "@/lib/store/shipping";
 import { audit } from "./vendors";
 
 /**
@@ -16,17 +17,19 @@ import { audit } from "./vendors";
  *   app_home            the buyer app's home screen: its sections in order, on or off, and a notice.
  *                       Set on Admin → App home.
  *
- * seller_covers_only is read on almost every shop page, so the value is kept in memory and asked again at most once a
- * second: a change shows on every server within a second.
+ *   delivery            from which amount delivery is free, and the charge below it. Set on Admin →
+ *                       Delivery charge (owner only).
+ *
+ * seller_covers_only and delivery are read on almost every shop page, so the values are kept in memory and asked again
+ * at most once a second: a change shows on every server within a second.
  */
 
 const SELLER_COVERS_ONLY = "seller_covers_only";
 const CHECK_MS = 1_000;
 
-type Cached = { at: number; value: Promise<boolean> };
-const shared: { coversOnly: Cached | null } = ((globalThis as { __riderzproSettings?: { coversOnly: Cached | null } }).__riderzproSettings ??= {
-  coversOnly: null,
-});
+type Cached<T> = { at: number; value: Promise<T> };
+type Shared = { coversOnly: Cached<boolean> | null; delivery?: Cached<DeliveryRule> | null };
+const shared: Shared = ((globalThis as { __riderzproSettings?: Shared }).__riderzproSettings ??= { coversOnly: null });
 
 /** Whether sellers may sell only covers on the website right now (default true). */
 export function sellerCoversOnly(): Promise<boolean> {
@@ -85,4 +88,39 @@ export async function setAppHome(value: AppHomeSettings, by: { email: string }, 
     [APP_HOME, JSON.stringify(value), by.email],
   );
   await audit({ type: "admin", id: by.email }, "settings.app_home", { detail: value, ip });
+}
+
+/* ------------------------------------------------------ the delivery charge */
+
+const DELIVERY = "delivery";
+
+/** The delivery charge of orders placed now. Throws when the database can't be read: an order never guesses it. */
+export function deliveryRule(): Promise<DeliveryRule> {
+  const c = shared.delivery;
+  if (c && Date.now() - c.at < CHECK_MS) return c.value;
+  const value = sql<{ value: unknown }>("SELECT value FROM site_settings WHERE key = $1", [DELIVERY]).then((rows) => readDelivery(rows[0]?.value));
+  shared.delivery = { at: Date.now(), value };
+  value.catch(() => {
+    if (shared.delivery?.value === value) shared.delivery = null;
+  });
+  return value;
+}
+
+/** For texts and pages: they show the usual rule rather than fail. The order still checks the total. */
+export const shownDelivery = (): Promise<DeliveryRule> => deliveryRule().catch(() => DEFAULT_DELIVERY);
+
+/** The setting as the admin page shows it, with who changed it last. */
+export async function deliverySetting(): Promise<{ rule: DeliveryRule; updatedAt: string | null; updatedBy: string | null }> {
+  const r = await sqlOne<{ value: unknown; updated_at: Date; updated_by: string | null }>("SELECT value, updated_at, updated_by FROM site_settings WHERE key = $1", [DELIVERY]);
+  return { rule: readDelivery(r?.value), updatedAt: r ? new Date(r.updated_at).toISOString() : null, updatedBy: r?.updated_by ?? null };
+}
+
+export async function setDelivery(rule: DeliveryRule, by: { email: string }, ip: string | null): Promise<void> {
+  await sql(
+    `INSERT INTO site_settings (key, value, updated_at, updated_by) VALUES ($1, $2::jsonb, now(), $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+    [DELIVERY, JSON.stringify(rule), by.email],
+  );
+  shared.delivery = null;
+  await audit({ type: "admin", id: by.email }, "settings.delivery", { detail: rule, ip });
 }

@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { rupees } from "@/lib/format";
-import { FREE_SHIPPING_OVER, shippingFor } from "@/lib/store/shipping";
+import { shippingFor } from "@/lib/store/shipping";
+import { useDelivery } from "./DeliveryContext";
 import { useCart } from "./CartContext";
 import { CartThumb } from "./CartThumb";
 import { LineAvailability, unavailableSummary, useCartAvailability } from "./CartAvailability";
@@ -20,6 +21,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  */
 export function CartDrawer() {
   const gst = useGst();
+  const delivery = useDelivery();
   const { lines, count, subtotal, installTotal, setQty, remove, closeCart } = useCart();
   const availability = useCartAvailability(lines);
   const [shown, setShown] = useState(false);
@@ -75,9 +77,9 @@ export function CartDrawer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const shipping = shippingFor(subtotal);
-  const remaining = FREE_SHIPPING_OVER - subtotal;
-  const progress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_OVER) * 100));
+  const shipping = shippingFor(subtotal, delivery);
+  const remaining = delivery.freeOver - subtotal;
+  const progress = remaining > 0 ? Math.round((subtotal / delivery.freeOver) * 100) : 100;
 
   return (
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
@@ -124,7 +126,7 @@ export function CartDrawer() {
               <p className="text-xs text-ash tnum">
                 {remaining > 0
                   ? `Add ${rupees(remaining)} more for free shipping`
-                  : "You've unlocked free shipping"}
+                  : delivery.freeOver === 0 ? "Free delivery on every order" : "You've unlocked free shipping"}
               </p>
               <div
                 className="mt-2 h-1 w-full bg-tint/10"

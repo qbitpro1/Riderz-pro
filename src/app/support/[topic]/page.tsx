@@ -3,6 +3,8 @@ import { pageMeta } from "@/lib/data/seo";
 import { notFound } from "next/navigation";
 import { PolicyPage } from "@/components/layout/PolicyPage";
 import { SUPPORT_POLICIES, findPolicy } from "@/lib/data/policies";
+import { shownDelivery } from "@/lib/server/site-settings";
+import { withDelivery } from "@/lib/store/shipping";
 
 export function generateStaticParams() {
   return SUPPORT_POLICIES.map((p) => ({ topic: p.slug }));
@@ -27,5 +29,5 @@ export default async function SupportTopicPage({ params }: { params: Promise<{ t
   const { topic } = await params;
   const policy = findPolicy(SUPPORT_POLICIES, topic);
   if (!policy) notFound();
-  return <PolicyPage policy={policy} parent={{ label: "Support", href: "/contact" }} />;
+  return <PolicyPage policy={withDelivery(policy, await shownDelivery())} parent={{ label: "Support", href: "/contact" }} />;
 }

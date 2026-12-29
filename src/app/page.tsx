@@ -1,4 +1,5 @@
-import { DISPATCH_PROMISE } from "@/lib/store/shipping";
+import { DISPATCH_PROMISE, freeDeliveryLine } from "@/lib/store/shipping";
+import { shownDelivery } from "@/lib/server/site-settings";
 import { STUDIO_SERVICES_LIVE, withoutHiddenStudio } from "@/lib/data/studio";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -35,15 +36,16 @@ import { GuideLinks } from "@/components/blog/GuideLinks";
 import { rupees } from "@/lib/format";
 import { pageMeta } from "@/lib/data/seo";
 
-export const metadata: Metadata = pageMeta({
-  title: "Riderzpro: Car & Bike Accessories, Covers, Mats & Audio",
-  description:
-    "Car covers and bike covers made for your model, seat covers, floor mats, car audio and lighting. " +
-    (paysCash() ? "Cash on delivery, and free delivery over ₹2,000 in India." : "Free delivery over ₹2,000 in India."),
-  path: "/",
-});
-
-const FREE_SHIPPING_OVER = 2000;
+export async function generateMetadata(): Promise<Metadata> {
+  const free = freeDeliveryLine(await shownDelivery());
+  return pageMeta({
+    title: "Riderzpro: Car & Bike Accessories, Covers, Mats & Audio",
+    description:
+      "Car covers and bike covers made for your model, seat covers, floor mats, car audio and lighting. " +
+      (paysCash() ? `Cash on delivery, and ${free.replace("Free", "free")} in India.` : `${free} in India.`),
+    path: "/",
+  });
+}
 
 const SERVICES = withoutHiddenStudio([
   { href: "/ppf", label: "Paint protection film" },
@@ -72,7 +74,7 @@ const WHY = [
 
 export default async function HomePage() {
   /* ---- everything below is computed from the catalogue in the database; nothing is typed in ---- */
-  const [CATALOG, REVIEWS, STATS, SELLER_ITEMS] = await Promise.all([getCatalog(), approvedReviews(6), siteStats(), liveVendorItems()]);
+  const [CATALOG, REVIEWS, STATS, SELLER_ITEMS, delivery] = await Promise.all([getCatalog(), approvedReviews(6), siteStats(), liveVendorItems(), shownDelivery()]);
   // Newest admin-approved products from approved sellers (liveVendorItems is newest first); none, no row.
   const fromSellers = SELLER_ITEMS.slice(0, 12);
   const lowest = new Map<DepartmentSlug, number>();
@@ -156,7 +158,7 @@ export default async function HomePage() {
             {[
               DISPATCH_PROMISE,
               "Fitment-checked for your car",
-              `Free shipping over ${rupees(FREE_SHIPPING_OVER)}`,
+              freeDeliveryLine(delivery),
               fitted ? "Installation on marked products" : "Approved sellers only",
             ].map((t) => (
               <li key={t} className="flex items-start gap-2 text-xs text-ash">

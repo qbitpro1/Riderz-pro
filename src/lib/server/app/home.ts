@@ -17,8 +17,8 @@ import { googleClientId } from "@/lib/server/google-auth";
 import { CART_MAX_LINES } from "@/lib/server/customer-cart";
 import { otpDeliveryAvailable, passwordSignUpOpen } from "@/lib/server/otp";
 import { onlinePaymentsEnabled } from "@/lib/server/payments";
-import { appHomeSetting } from "@/lib/server/site-settings";
-import { DISPATCH_HOURS, FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
+import { appHomeSetting, deliveryRule } from "@/lib/server/site-settings";
+import { DISPATCH_HOURS } from "@/lib/store/shipping";
 import { INDIAN_STATES } from "@/lib/vendor/validators";
 import { allItems, categoriesOf, toCard } from "./catalog";
 import { APP_IMAGE_WIDTHS, mediaImage } from "./image";
@@ -86,12 +86,13 @@ function minVersion(): string {
 }
 
 export async function appConfig(): Promise<AppConfig> {
-  const [{ notice }, { items }] = await Promise.all([appHomeSetting(), allItems()]);
+  const [{ notice }, { items }, rule] = await Promise.all([appHomeSetting(), allItems(), deliveryRule()]);
   return {
     minVersion: minVersion(),
     notice,
     payments: { online: onlinePaymentsEnabled(), cod: codEnabled(), codMax: codMaxTotal(), upi: paysUpi() },
-    delivery: { fee: SHIPPING_FEE, freeOver: FREE_SHIPPING_OVER, dispatchHours: DISPATCH_HOURS },
+    // 1 stands for "every order": the app draws progress towards this amount, and can't divide by 0.
+    delivery: { fee: rule.fee, freeOver: Math.max(1, rule.freeOver), dispatchHours: DISPATCH_HOURS },
     limits: { qtyPerLine: 99, cartLines: CART_MAX_LINES, addresses: ADDRESS_MAX },
     signIn: {
       codes: { mobile: otpDeliveryAvailable("mobile"), email: otpDeliveryAvailable("email") },
