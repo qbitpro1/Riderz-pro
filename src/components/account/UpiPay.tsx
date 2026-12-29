@@ -7,8 +7,6 @@ import { rupees } from "@/lib/format";
 import { cleanReference, PROOF_MAX_MB, PROOF_TYPES, REFERENCE_RE, UPI_HOLD_HOURS, UPI_ID, UPI_PAYEE, upiQrHref, type UpiCustomerView } from "@/lib/payments/upi";
 import { api, ApiFailure } from "@/lib/vendor/client";
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-
 /**
  * On the customer's order page while it is to be paid by UPI: our QR code, then the screenshot. The team
  * approves it (src/lib/server/upi.ts); nothing here says the order is paid before they do.
@@ -106,7 +104,7 @@ function PayAndSend({ number, upi, phone }: { number: string; upi: UpiCustomerVi
         </p>
       ) : (
         <>
-          <p className="mt-2 text-sm text-ash">Your items are held until {when(upi.holdUntil)}. The order is confirmed after we have checked your payment.</p>
+          <p className="mt-2 text-sm text-ash">The order is confirmed after we have checked your payment.</p>
           <div className="mt-5 grid gap-5 sm:grid-cols-[13rem_1fr] sm:items-start">
             <div className="mx-auto w-52 sm:mx-0">
               {/* eslint-disable-next-line @next/next/no-img-element -- scanned by a camera: served exactly as it is */}

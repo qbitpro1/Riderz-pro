@@ -7,6 +7,7 @@ import { useOrder, useTracking } from "@/api/account";
 import { Sum } from "@/features/checkout/Sum";
 import { reorder } from "@/features/orders/reorder";
 import { ReviewSheet, type ReviewTarget } from "@/features/orders/ReviewSheet";
+import { UpiPay } from "@/features/orders/UpiPay";
 import { RiderMap } from "@/features/orders/RiderMap";
 import { day, ORDER_STATUS, progress } from "@/features/orders/words";
 import { Problem } from "@/features/shop/Problem";
@@ -57,6 +58,7 @@ export default function OrderScreen() {
           {o.payment.label}
         </Text>
       )}
+      {o.upiPayment && <UpiPay key={o.upiPayment.status} number={o.number} upi={o.upiPayment} onSent={() => void refetch()} />}
       {o.parts.map((p) => (
         <Parcel key={p.key} part={p} order={o} live={onRoad} />
       ))}

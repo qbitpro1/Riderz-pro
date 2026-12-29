@@ -42,8 +42,17 @@ const order = (status: string) => ({ order: { payment: { status } } });
 
 it("cash: places the order, then empties the cart and forgets the key", async () => {
   answers({ "POST /orders": [cod] });
-  await expect(placeOrder(body(), "c1", who)).resolves.toEqual({ state: "placed", number: "RZP-AAAAAA", total: 500, paid: false });
+  await expect(placeOrder(body(), "c1", who)).resolves.toEqual({ state: "placed", number: "RZP-AAAAAA", total: 500, paid: false, upi: false });
   expect([attempt(), inCart(), useCheckout.getState().coupon]).toEqual([null, 0, null]);
+});
+
+it("by UPI: the order is placed and the cart is empty, but it is still to be paid on its own page", async () => {
+  const upi = { order: { number: "RZP-CCCCCC", total: 2499 }, payment: null, paid: false, repeated: false, upi: true };
+  answers({ "POST /orders": [offline(), { ...upi, repeated: true }] });
+  expect((await placeOrder(body({ paymentMethod: "upi" }), "c1", who)).state).toBe("unknown");
+  await expect(placeOrder(body({ paymentMethod: "upi" }), "c1", who)).resolves.toEqual({ state: "placed", number: "RZP-CCCCCC", total: 2499, paid: false, upi: true });
+  expect(new Set(keys()).size).toBe(1);
+  expect([attempt(), inCart()]).toEqual([null, 0]);
 });
 
 it("no answer: keeps the cart, and pressing again sends the same key", async () => {

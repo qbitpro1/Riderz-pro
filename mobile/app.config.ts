@@ -42,7 +42,7 @@ const GOOGLE_KEEP = ["-if class androidx.credentials.CredentialManager", "-keep 
 const config: ExpoConfig = {
   name,
   slug: "riderzpro",
-  version: "1.0.1",
+  version: "1.0.2",
   // Small fixes reach phones without a store release (EAS Update). The fingerprint makes sure an update only
   // goes to apps built with the same native parts.
   runtimeVersion: { policy: "fingerprint" },
@@ -70,6 +70,11 @@ const config: ExpoConfig = {
     blockedPermissions: [
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
+      // The screenshot of a payment is chosen in Android's own photo picker, which needs no permission.
+      "android.permission.CAMERA",
+      "android.permission.RECORD_AUDIO",
+      "android.permission.READ_MEDIA_IMAGES",
+      "android.permission.READ_MEDIA_VIDEO",
       // The error overlay of a development build does need this one.
       ...(variant === "development" ? [] : ["android.permission.SYSTEM_ALERT_WINDOW"]),
     ],
@@ -94,6 +99,7 @@ const config: ExpoConfig = {
     "expo-image",
     "expo-secure-store",
     ["expo-location", { locationWhenInUsePermission: "Riderzpro uses your location only to fill in your delivery address, when you ask it to." }],
+    ["expo-image-picker", { photosPermission: "Riderzpro opens your photos only when you choose a payment screenshot to send.", cameraPermission: false, microphonePermission: false }],
     "expo-status-bar",
     // Android shows only a circle 192 wide in the middle: a wider logo loses its first and last letters.
     ["expo-splash-screen", { image: "./assets/splash-light.png", imageWidth: 160, backgroundColor: "#FFFFFF", dark: { image: "./assets/splash-dark.png", backgroundColor: "#050607" } }],

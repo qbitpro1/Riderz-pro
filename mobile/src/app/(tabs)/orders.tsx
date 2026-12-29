@@ -3,7 +3,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrders } from "@/api/account";
 import { Problem } from "@/features/shop/Problem";
-import { day, ORDER_STATUS } from "@/features/orders/words";
+import { day, orderWord } from "@/features/orders/words";
 import { rupees } from "@/lib/money";
 import { useMe } from "@/stores/session";
 import { radius, space, useColors } from "@/theme";
@@ -41,14 +41,14 @@ export default function Orders() {
         )
       }
       renderItem={({ item: o }) => (
-        <Pressable onPress={() => router.push({ pathname: "/orders/[number]", params: { number: o.number } })} accessibilityLabel={`${o.firstItem}, ${ORDER_STATUS[o.status].text}, ${rupees(o.total)}`}>
+        <Pressable onPress={() => router.push({ pathname: "/orders/[number]", params: { number: o.number } })} accessibilityLabel={`${o.firstItem}, ${orderWord(o).text}, ${rupees(o.total)}`}>
         <Card style={styles.card}>
           <View style={styles.row}>
             <Text variant="strong" style={styles.grow} numberOfLines={2}>
               {o.firstItem}
             </Text>
-            <Text variant="smallStrong" color={ORDER_STATUS[o.status].color}>
-              {ORDER_STATUS[o.status].text}
+            <Text variant="smallStrong" color={orderWord(o).color}>
+              {orderWord(o).text}
             </Text>
           </View>
           <Text variant="small" color="muted">

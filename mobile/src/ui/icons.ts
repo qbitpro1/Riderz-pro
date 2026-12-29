@@ -47,3 +47,7 @@ export { default as CircleHelp } from "lucide-react-native/icons/circle-question
 export { default as LockKeyhole } from "lucide-react-native/icons/lock-keyhole";
 export { default as Printer } from "lucide-react-native/icons/printer";
 export type { LucideIcon } from "lucide-react-native";
+export { default as Copy } from "lucide-react-native/icons/copy";
+export { default as Image } from "lucide-react-native/icons/image";
+export { default as QrCode } from "lucide-react-native/icons/qr-code";
+export { default as Smartphone } from "lucide-react-native/icons/smartphone";

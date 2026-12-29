@@ -64,7 +64,7 @@ export type AppConfig = {
   minVersion: string;
   /** A message for the top of the home screen, or null. */
   notice: string | null;
-  payments: { online: boolean; cod: boolean; codMax: number };
+  payments: { online: boolean; cod: boolean; codMax: number; /** By UPI to our own account, with a screenshot the team checks. Missing: not offered. */ upi?: boolean };
   delivery: { fee: number; freeOver: number; dispatchHours: number };
   limits: { qtyPerLine: number; cartLines: number; addresses: number };
   signIn: { codes: { mobile: boolean; email: boolean }; /** Channels where an account can be opened with a password. */ passwordSignUp: { mobile: boolean; email: boolean }; /** The client ID "Continue with Google" asks with; null or missing: it is off. */ google?: string | null };
@@ -199,11 +199,34 @@ export type PlacedOrder = {
   paid: boolean;
   /** The same request had already placed this order. */
   repeated: boolean;
+  /** Placed, and to be paid by UPI on the order's own page (UpiPayment). */
+  upi?: true;
+};
+
+/**
+ * Paying one order by UPI: the customer pays in their own UPI app, then sends the screenshot, which the team
+ * approves. `link` opens a UPI app with the amount filled in and `qr` is the same as a picture (a data: address);
+ * both are null when nothing may be paid now.
+ */
+export type UpiPayment = {
+  status: "waiting" | "submitted" | "rejected" | "approved";
+  amount: number;
+  /** Without a screenshot by then the order is cancelled. */
+  holdUntil: string;
+  /** Why the last screenshot was turned down. */
+  reason: string | null;
+  /** A screenshot may be sent now; also for a while after an unpaid order was cancelled. */
+  canSend: boolean;
+  orderCancelled: boolean;
+  id: string;
+  payee: string;
+  link: string | null;
+  qr: string | null;
 };
 
 export type OrderStatus = "placed" | "confirmed" | "completed" | "cancelled";
 
-export type OrderSummary = { number: string; status: OrderStatus; createdAt: string; total: number; itemCount: number; firstItem: string };
+export type OrderSummary = { number: string; status: OrderStatus; createdAt: string; total: number; itemCount: number; firstItem: string; /** Placed, to be paid by UPI, and not paid yet. */ upi?: UpiPayment["status"] };
 
 export type OrderPart = {
   key: string;
@@ -293,6 +316,8 @@ export type Order = OrderSummary & {
   bill?: "invoice" | "receipt";
   parts: OrderPart[];
   payment: { method: string; status: string; label: string; refundedRupees: number } | null;
+  /** Set for an order paid by UPI to our own account. */
+  upiPayment?: UpiPayment | null;
   /** What can be reviewed now. productSlug null = the order as a whole. */
   reviews: { productSlug: string | null; title: string; reviewed: boolean }[];
 };

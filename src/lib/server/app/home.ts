@@ -10,6 +10,7 @@ import { couponOffer } from "@/lib/coupons/types";
 import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
 import { SITE } from "@/lib/data/site";
 import { findModelBySlug } from "@/lib/data/vehicles";
+import { paysUpi } from "@/lib/payments/ways";
 import { codEnabled, codMaxTotal } from "@/lib/server/cod";
 import { publicCoupons } from "@/lib/server/coupons";
 import { googleClientId } from "@/lib/server/google-auth";
@@ -89,7 +90,7 @@ export async function appConfig(): Promise<AppConfig> {
   return {
     minVersion: minVersion(),
     notice,
-    payments: { online: onlinePaymentsEnabled(), cod: codEnabled(), codMax: codMaxTotal() },
+    payments: { online: onlinePaymentsEnabled(), cod: codEnabled(), codMax: codMaxTotal(), upi: paysUpi() },
     delivery: { fee: SHIPPING_FEE, freeOver: FREE_SHIPPING_OVER, dispatchHours: DISPATCH_HOURS },
     limits: { qtyPerLine: 99, cartLines: CART_MAX_LINES, addresses: ADDRESS_MAX },
     signIn: {

@@ -1,4 +1,4 @@
-import type { Order, OrderPart, OrderStatus } from "@contract";
+import type { Order, OrderPart, OrderStatus, OrderSummary } from "@contract";
 import type { Colors } from "@/theme";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -13,6 +13,10 @@ export const ORDER_STATUS: Record<OrderStatus, { text: string; color: keyof Colo
   completed: { text: "Delivered", color: "good" },
   cancelled: { text: "Cancelled", color: "danger" },
 };
+
+/** An order's status in the list: while it is to be paid by UPI, that comes first. */
+export const orderWord = (o: Pick<OrderSummary, "status" | "upi">): { text: string; color: keyof Colors } =>
+  o.status === "placed" && o.upi && o.upi !== "approved" ? { text: o.upi === "submitted" ? "Checking payment" : "Payment needed", color: "gold" } : ORDER_STATUS[o.status];
 
 export type Progress = { steps: string[]; /** How many are done. */ done: number; /** Said instead of the steps when it ended another way. */ ended: string | null };
 

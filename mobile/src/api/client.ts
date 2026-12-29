@@ -16,6 +16,8 @@ export const BASE = baseUrl();
 
 const APP = `${Platform.OS === "ios" ? "ios" : "android"}/${Constants.expoConfig?.version ?? "0.0.0"}`;
 const TIMEOUT_MS = 15_000;
+/** A picture on a slow connection takes longer. */
+const UPLOAD_MS = 90_000;
 
 /** `kind` decides what the shopper is told: check your connection, back in a few minutes, or the server's own words. */
 export class ApiFailure extends Error {
@@ -31,12 +33,12 @@ export class ApiFailure extends Error {
   }
 }
 
-type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; /** The key that makes a repeated order the same order. */ once?: string };
+type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; /** A file to send instead of `body`. */ form?: FormData; signal?: AbortSignal; /** The key that makes a repeated order the same order. */ once?: string };
 
-export async function api<T>(path: string, { method = "GET", body, signal, once }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = "GET", body, form, signal, once }: Options = {}): Promise<T> {
   const token = useSession.getState().session?.token;
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => stop.abort(), form ? UPLOAD_MS : TIMEOUT_MS);
   const cancel = () => stop.abort();
   signal?.addEventListener("abort", cancel);
   let res: Response;
@@ -46,7 +48,7 @@ export async function api<T>(path: string, { method = "GET", body, signal, once 
       method,
       signal: stop.signal,
       headers: { "X-Riderzpro-App": APP, Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(once ? { "Idempotency-Key": once } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
     data = await res.json().catch((err: unknown) => {
       if (stop.signal.aborted) throw err; // too slow, or the screen moved on: not an answer from the server

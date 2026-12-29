@@ -4,11 +4,11 @@ Copy each block into the store as it is. `node scripts/check-app-release.mjs --t
 Everything here must stay true: don't add "fastest", "No. 1", delivery times or product types that can't be
 ordered yet.
 
-Checked against the live shop on 28 December 2026: car accessories and bike covers, cash on delivery only. Change the
+Checked against the live shop on 28 December 2026: car accessories and bike covers, cash on delivery up to ₹1,000 and UPI for any amount. Change the
 texts in the stores and here when that changes:
 
 - **Online payment is on** (`/api/app/v1/config` says `payments.online: true`): the payment line becomes "Pay by UPI,
-  card or netbanking through Razorpay, or in cash on delivery for orders up to ₹10,000".
+  card or netbanking through Razorpay, or in cash on delivery for orders up to ₹1,000".
 - **Bike covers are no longer on sale:** take the bike out of the name, descriptions and keywords again.
 
 ## Google Play
@@ -20,7 +20,7 @@ Riderzpro: Car & Bike Parts
 
 ### Short description (80)
 ```
-Car accessories and bike covers for your model. Cash on delivery and tracking.
+Car accessories and bike covers for your model. UPI, cash on delivery, tracking.
 ```
 
 ### Full description (4000)
@@ -33,7 +33,7 @@ WHAT YOU CAN DO
 • Browse by category or search by your car's name
 • See price, MRP, photos, details and customer reviews
 • Add to your cart in one tap; the cart is shared with riderzpro.com
-• Pay in cash on delivery for orders up to ₹10,000, after signing in
+• Pay by UPI from any UPI app, or in cash on delivery for orders up to ₹1,000, after signing in
 • Add installation where a product offers it, at the price shown
 • Follow your order step by step, and see your rider on the map where a Riderzpro rider delivers
 • See the bill of every order, order again, and write reviews
@@ -74,7 +74,7 @@ Accessories that fit your car
 
 ### Promotional text (170)
 ```
-Pick your car once and see what fits: covers, mats, lighting and audio, and covers for your bike, with cash on delivery and step-by-step order tracking.
+Pick your car once and see what fits: covers, mats, lighting and audio, and covers for your bike, with UPI, cash on delivery and step-by-step order tracking.
 ```
 
 ### Keywords (100 bytes, no spaces after commas)

@@ -18,7 +18,7 @@ import { useCheckout, useCheckoutAddress, type OrderBody, type PayBy } from "@/s
 import { useMe } from "@/stores/session";
 import { radius, space, useColors } from "@/theme";
 import { Button, Card, EmptyState, Input, Pressable, Sheet, Skeleton, Text, useAnnounce, type SheetRef } from "@/ui";
-import { Banknote, Check, CreditCard, MapPin, Plus, ShoppingBag, type LucideIcon } from "@/ui/icons";
+import { Banknote, Check, CreditCard, MapPin, Plus, QrCode, ShoppingBag, type LucideIcon } from "@/ui/icons";
 
 /** One screen, one button: where it goes, how it is paid, what it costs. */
 export default function Checkout() {
@@ -61,11 +61,12 @@ export default function Checkout() {
   const totals = priced?.totals;
   const total = coupon.answer?.total ?? totals?.total ?? null;
   const online = config?.payments.online ?? false;
+  const upi = config?.payments.upi ?? false;
   const cod = config?.payments.cod ?? false;
   // The server's limit is on what is collected at the door: after a coupon.
   const codOver = total !== null && config !== undefined && total > config.payments.codMax;
-  const pay: PayBy | null = picked === "cod" && codOver ? null : (picked ?? (online ? "online" : cod && !codOver ? "cod" : null));
-  const missing = !address ? "Add an address" : !priced ? "Checking prices…" : !priced.ready ? "Fix the cart first" : coupon.checking ? "Checking coupon…" : coupon.problem ? "Remove the coupon first" : !pay ? (codOver && !online ? `Cash on delivery is up to ${rupees(config.payments.codMax)}` : "Choose how to pay") : null;
+  const pay: PayBy | null = picked === "cod" && codOver ? null : (picked ?? (upi ? "upi" : online ? "online" : cod && !codOver ? "cod" : null));
+  const missing = !address ? "Add an address" : !priced ? "Checking prices…" : !priced.ready ? "Fix the cart first" : coupon.checking ? "Checking coupon…" : coupon.problem ? "Remove the coupon first" : !pay ? (codOver && !online && !upi ? `Cash on delivery is up to ${rupees(config.payments.codMax)}` : "Choose how to pay") : null;
 
   const submit = async () => {
     if (!address || !pay || total === null || busy) return;
@@ -84,6 +85,13 @@ export default function Checkout() {
       if (o.state === "placed") {
         count("order");
         haptic.success();
+        if (o.upi) {
+          // Paid on the order's own page, which can be opened again from Orders.
+          if (router.canDismiss()) router.dismissAll();
+          router.navigate("/orders");
+          router.push({ pathname: "/orders/[number]", params: { number: o.number } });
+          return;
+        }
         router.replace({ pathname: "/placed", params: { number: o.number, total: String(o.total), ...(o.paid ? { paid: "1" } : {}) } });
         return;
       }
@@ -129,11 +137,12 @@ export default function Checkout() {
           Pay with
         </Text>
         <Card style={styles.list} accessibilityRole="radiogroup">
-          <Way icon={CreditCard} title="UPI, card or netbanking" body={online ? "Paid now, through Razorpay" : "Not available right now"} on={pay === "online"} off={!online} onPress={() => setPicked("online")} />
+          {upi && <Way icon={QrCode} title="UPI" body="Google Pay, PhonePe, Paytm or any UPI app. Then send us the payment screenshot." on={pay === "upi"} off={false} onPress={() => setPicked("upi")} />}
+          {(online || !upi) && <Way icon={CreditCard} title="UPI, card or netbanking" body={online ? "Paid now, through Razorpay" : "Not available right now"} on={pay === "online"} off={!online} onPress={() => setPicked("online")} line={upi} />}
           <Way
             icon={Banknote}
             title="Cash on delivery"
-            body={!cod ? "Not available right now" : codOver ? `For orders up to ${rupees(config.payments.codMax)}` : "Pay the courier when it arrives"}
+            body={!cod ? "Not available right now" : codOver ? `For orders up to ${rupees(config.payments.codMax)}${upi ? ". Please pay this one by UPI." : ""}` : "Pay the courier when it arrives"}
             on={pay === "cod"}
             off={!cod || codOver}
             onPress={() => setPicked("cod")}
@@ -164,7 +173,7 @@ export default function Checkout() {
       </ScrollView>
 
       <View style={[styles.foot, { paddingBottom: bottom + space.md, borderTopColor: c.line }]}>
-        <Button title={missing ?? (outcome?.state === "unpaid" && outcome.sure && pay === "online" ? `Try again · ${rupees(total!)}` : pay === "cod" ? `Place order · ${rupees(total!)}` : `Pay ${rupees(total!)}`)} kind="accent" full busy={busy} disabled={missing !== null && address !== undefined} onPress={() => (address ? void submit() : router.push("/address"))} />
+        <Button title={missing ?? (outcome?.state === "unpaid" && outcome.sure && pay === "online" ? `Try again · ${rupees(total!)}` : pay === "cod" ? `Place order · ${rupees(total!)}` : pay === "upi" ? `Continue to pay ${rupees(total!)}` : `Pay ${rupees(total!)}`)} kind="accent" full busy={busy} disabled={missing !== null && address !== undefined} onPress={() => (address ? void submit() : router.push("/address"))} />
       </View>
 
       <Sheet ref={picker} title="Deliver to" long>

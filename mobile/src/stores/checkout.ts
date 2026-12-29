@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { savedOnPhone } from "./saved";
 
-export type PayBy = "online" | "cod";
+export type PayBy = "online" | "cod" | "upi";
 
 export type OrderBody = {
   customer: { name: string; mobile: string; email?: string; address: string; city: string; state: string; pincode: string; notes?: string };

@@ -13,7 +13,8 @@ import { newKey, useCheckout, type Attempt, type OrderBody } from "@/stores/chec
  */
 
 export type Outcome =
-  | { state: "placed"; number: string; total: number; paid: boolean }
+  /** `upi`: placed, and now to be paid by UPI on the order's own page. */
+  | { state: "placed"; number: string; total: number; paid: boolean; upi: boolean }
   /** The order is held for them, unpaid. `sure` false: money may have moved and we are still finding out. */
   | { state: "unpaid"; number: string; total: number; message: string; sure: boolean }
   /** No answer. Pressing again is safe. */
@@ -31,12 +32,12 @@ function done(): void {
   useCart.getState().clear();
 }
 
-type Known = { number: string; total: number; status: string; paid: boolean };
+type Known = { number: string; total: number; status: string; paid: boolean; upi?: true };
 
 /**
  * An earlier press with another cart, address or way to pay: did it become an order after all? If it did
  * and was never paid, the server cancels it (after asking Razorpay), so it doesn't hold the stock and the
- * coupon this order needs. A cash order and a paid one stand.
+ * coupon this order needs. A cash order, a paid one and one to be paid by UPI stand.
  */
 async function settleEarlier(a: Attempt): Promise<Known | null> {
   const { order } = await api<{ order: Known | null }>("/orders", { method: "DELETE", once: a.key });
@@ -53,7 +54,7 @@ export async function placeOrder(body: OrderBody, customerId: string, shopper: {
         const o = await settleEarlier(attempt);
         if (o && o.status !== "cancelled") {
           done();
-          return { state: "placed", number: o.number, total: o.total, paid: o.paid };
+          return { state: "placed", number: o.number, total: o.total, paid: o.paid, upi: o.upi === true && !o.paid };
         }
       } catch (err) {
         return failed(err);
@@ -73,7 +74,7 @@ export async function placeOrder(body: OrderBody, customerId: string, shopper: {
   const { number, total } = placed.order;
   if (!placed.payment) {
     done();
-    return { state: "placed", number, total, paid: placed.paid };
+    return { state: "placed", number, total, paid: placed.paid, upi: placed.upi === true && !placed.paid };
   }
   setAttempt({ key, customerId, body, number });
   return pay(number, total, placed.payment, shopper);
@@ -93,14 +94,14 @@ async function pay(number: string, total: number, start: PaymentStart, shopper: 
   if (paid.state === "paid") {
     if (await confirmPayment(paid.proof, number)) {
       done();
-      return { state: "placed", number, total, paid: true };
+      return { state: "placed", number, total, paid: true, upi: false };
     }
     return { state: "unpaid", number, total, sure: false, message: "Your payment went through, and we're confirming it. Don't pay again: check in a moment." };
   }
   // Some UPI apps report "cancelled" although the money left. The server knows from Razorpay itself.
   if (await isPaid(number)) {
     done();
-    return { state: "placed", number, total, paid: true };
+    return { state: "placed", number, total, paid: true, upi: false };
   }
   const message = paid.state === "cancelled" ? "You closed the payment before it finished. Nothing was charged." : paid.state === "failed" ? paid.message : "This version of the app can't take online payments yet. Choose cash on delivery.";
   return { state: "unpaid", number, total, sure: true, message };

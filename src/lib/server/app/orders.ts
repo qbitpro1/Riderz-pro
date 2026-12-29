@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { InvoiceAnswer, Order, OrderPart } from "@contract";
+import type { InvoiceAnswer, Order, OrderPart, UpiPayment } from "@contract";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
 import type { AccountOrderItem } from "@/lib/account/types";
 import { appCustomer } from "./http";
@@ -10,6 +10,8 @@ import { ApiError } from "@/lib/server/http";
 import { heldByKey, requestKey } from "@/lib/server/order-once";
 import type { Held } from "@/lib/server/orders";
 import { customerOrderPayment } from "@/lib/server/payments";
+import { UPI_ID, UPI_PAYEE, upiLink } from "@/lib/payments/upi";
+import { qrPng, upiForCustomer } from "@/lib/server/upi";
 import { reviewTargets } from "@/lib/server/reviews";
 import { z } from "@/lib/zod";
 
@@ -42,13 +44,22 @@ function productOf(href: AccountOrderItem["href"]): OrderPart["items"][number]["
   return seller ? { slug: seller[2], seller: seller[1] } : null;
 }
 
+/** Paying this order by UPI, with the link and the code while it can be paid. Null when it isn't paid this way. */
+export async function appUpi(customerId: string, number: string): Promise<UpiPayment | null> {
+  const u = await upiForCustomer(customerId, number);
+  if (!u) return null;
+  const link = u.canSend && !u.orderCancelled ? upiLink(u.amount, number) : null;
+  return { ...u, id: UPI_ID, payee: UPI_PAYEE, link, qr: link && `data:image/png;base64,${(await qrPng(link)).toString("base64")}` };
+}
+
 export async function appOrder(customerId: string, number: string): Promise<Order> {
-  const [o, pay, reviews] = await Promise.all([customerOrderDetail(customerId, number), customerOrderPayment(customerId, number), reviewTargets(customerId, number)]);
+  const [o, pay, reviews, upi] = await Promise.all([customerOrderDetail(customerId, number), customerOrderPayment(customerId, number), reviewTargets(customerId, number), appUpi(customerId, number)]);
   if (!o) throw notFound();
   return {
     ...o,
     parts: o.parts.map((p) => ({ ...p, items: p.items.map(({ href, ...i }) => ({ ...i, product: productOf(href) })) })),
     payment: pay ? { method: pay.method, status: pay.status, label: pay.label, refundedRupees: pay.refundedRupees } : null,
+    upiPayment: upi,
     reviews: (reviews?.targets ?? []).map((t) => ({ productSlug: t.productSlug, title: t.title, reviewed: t.reviewed })),
   };
 }

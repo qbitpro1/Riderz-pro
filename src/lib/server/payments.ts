@@ -874,7 +874,7 @@ async function paymentView(o: PayRow | undefined): Promise<CustomerPaymentView |
   } else if (o.status === "cancelled") {
     label = "Payment not received; order cancelled";
   } else if (o.upi) {
-    label = o.upi === "rejected" ? "Your payment screenshot wasn't accepted: see this order on riderzpro.com" : "Waiting for your UPI payment: pay it on this order's page on riderzpro.com";
+    label = o.upi === "rejected" ? "Your payment screenshot wasn't accepted" : "Waiting for your UPI payment";
   } else {
     label = o.payment_status === "failed" ? "Payment didn't go through" : PAYMENT_STATUS_LABELS.pending;
   }

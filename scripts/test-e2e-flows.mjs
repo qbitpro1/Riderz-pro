@@ -1890,6 +1890,7 @@ await step("app: settings, cars and categories; the app header is needed; an unc
   const { config } = await app.expect(200, "GET", "/config");
   assert.equal(config.payments.online, true);
   assert.equal(config.payments.cod, true);
+  assert.equal(config.payments.upi, true);
   assert.equal(config.delivery.freeOver, 2000);
   assert.ok(config.states.includes("Karnataka"));
   assert.ok(config.searchSuggestions.length > 0);
@@ -2196,6 +2197,48 @@ await step("app: paying online; a repeat before paying reopens the same payment,
   assert.equal(after.payment, null, "nothing to pay twice");
   const { order } = await app.expect(200, "GET", `/me/orders/${r.order.number}`);
   assert.equal(order.payment.status, "paid");
+});
+
+await step("app: paying by UPI: the link carries the exact amount, the screenshot is sent from the phone, the team approves it", async () => {
+  const lines = [{ id: HOUSE, qty: 1, install: false }];
+  const total = (await app.expect(200, "POST", "/cart", { lines })).cart.totals.total;
+  const body = { customer: appWho, lines, paymentMethod: "upi", expectedTotal: total };
+  const key = { "idempotency-key": requestId() };
+  const r = await app.expect(201, "POST", "/orders", body, key);
+  assert.deepEqual([r.payment, r.paid, r.upi], [null, false, true]);
+  const { number } = r.order;
+  assert.equal((await app.expect(200, "POST", "/orders", body, key)).order.number, number);
+  const page = async () => (await app.expect(200, "GET", `/me/orders/${number}`)).order;
+  const { upiPayment: u } = await page();
+  assert.deepEqual([u.status, u.amount, u.canSend, u.payee], ["waiting", total, true, "INDUS ENTERPRISES"]);
+  const link = new URL(u.link).searchParams;
+  assert.deepEqual([link.get("pa"), link.get("am"), link.get("tn")], [u.id, `${total}.00`, number]);
+  assert.ok(u.qr.startsWith("data:image/png;base64,"));
+  assert.equal((await app.expect(200, "GET", "/me/orders")).orders.find((o) => o.number === number).upi, "waiting");
+  const send = async (token, bytes = PNG) => {
+    const f = new FormData();
+    f.set("file", new Blob([bytes], { type: "image/jpeg" }), "payment.jpg");
+    f.set("reference", "5123 5678 9012");
+    const res = await fetch(`${BASE}/api/app/v1/me/orders/${number}/upi`, { method: "POST", headers: { "X-Riderzpro-App": "android/1.0.2", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: f });
+    return { status: res.status, json: await res.json() };
+  };
+  assert.equal((await send(null)).status, 401);
+  assert.equal((await send(app.token, PDF)).status, 415);
+  const sent = await send(app.token);
+  assert.deepEqual([sent.status, sent.json.upi.status, sent.json.upi.link, sent.json.upi.qr], [201, "submitted", null, null], "nothing to pay again");
+  assert.equal((await send(app.token)).status, 409);
+  const o = (await admin.expect(200, "GET", `/api/admin/orders?q=${number}`)).orders[0];
+  const proofId = (await admin.expect(200, "GET", `/admin/orders/${o.id}`)).match(/upf_[A-Za-z0-9_-]{22}/)[0];
+  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/upi`, { proofId, approve: false, reason: "The amount can't be read" });
+  assert.deepEqual([(await page()).upiPayment.status, (await page()).upiPayment.reason], ["rejected", "The amount can't be read"]);
+  assert.equal((await send(app.token)).status, 201);
+  const again = (await admin.expect(200, "GET", `/admin/orders/${o.id}`)).match(/upf_[A-Za-z0-9_-]{22}/g).find((x) => x !== proofId);
+  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/upi`, { proofId: again, approve: true });
+  const done = await page();
+  assert.deepEqual([done.status, done.payment.status, done.upiPayment.status], ["confirmed", "paid", "approved"]);
+  assert.match(done.payment.label, /^Paid by UPI on /);
+  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "cancelled" });
+  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/refund`, { amount: null, reason: "Test order" });
 });
 
 await step("app: order page, tracking and order receipt; a cancelled order's key does not order again", async () => {
