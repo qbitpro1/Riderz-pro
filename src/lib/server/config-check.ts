@@ -1,6 +1,7 @@
 import { gstinProblem } from "@/lib/vendor/validators";
 import "server-only";
 
+import { paysCash, paysUpi } from "@/lib/payments/ways";
 import { speechConfigWarning, speechProvider } from "@/lib/server/speech-to-text";
 
 /**
@@ -47,8 +48,8 @@ export function checkConfig(): ConfigReport {
     speechToText: speechProvider() !== null,
     cron: Boolean(env("CRON_SECRET")),
   };
-  const cod = env("CASH_ON_DELIVERY").toLowerCase() !== "off";
-  if (!features.payments) warnings.push(`Razorpay is off (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET not set): ${cod ? "checkout takes cash on delivery only" : "checkout can't take any order (CASH_ON_DELIVERY is off too)"}.`);
+  const cod = paysCash();
+  if (!features.payments && !paysUpi()) warnings.push(`Razorpay and UPI payments are off (RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET not set, UPI_PAYMENTS=off): ${cod ? "checkout takes cash on delivery only" : "checkout can't take any order (CASH_ON_DELIVERY is off too)"}.`);
   if (Boolean(env("GOOGLE_CLIENT_ID")) !== Boolean(env("GOOGLE_CLIENT_SECRET"))) warnings.push("Only one of GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET is set: \"Continue with Google\" stays hidden until both are.");
   else if (features.googleSignIn && !env("NEXT_PUBLIC_SITE_URL")) warnings.push("Google sign-in is on but NEXT_PUBLIC_SITE_URL isn't set: Google will refuse the website's return address. Set it and rebuild.");
   // Session cookies are Secure in production, and browsers drop those on a plain-http address.

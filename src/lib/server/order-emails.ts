@@ -196,6 +196,28 @@ export async function emailTeamNewOrder(orderId: string): Promise<void> {
 /** ORDER_ALERT_EMAIL, else ALERT_EMAIL (comma-separated). */
 const teamInboxes = () => (env("ORDER_ALERT_EMAIL") || env("ALERT_EMAIL")).split(",").map((s) => s.trim()).filter(Boolean);
 
+/** "Check this payment" email to the team: a customer sent the screenshot of a UPI payment (upi.ts). Never throws. */
+export async function emailTeamUpiToCheck(orderId: string): Promise<void> {
+  const to = teamInboxes();
+  if (to.length === 0) return;
+  try {
+    const o = await sqlOne<{ number: string; amount: number; proof: string; reference: string | null }>(
+      `SELECT o.number, u.amount, p.id AS proof, p.reference FROM orders o JOIN upi_payments u ON u.order_id = o.id JOIN upi_proofs p ON p.order_id = o.id
+        WHERE o.id = $1 AND p.decision IS NULL`,
+      [orderId],
+    );
+    if (!o) return;
+    const text = [`${rupees(o.amount)} by UPI${o.reference ? `, transaction ID ${o.reference}` : ""}`, "", "Look for the money in your account, then approve it here:", `${siteUrl()}/admin/orders/${orderId}`].join("\n");
+    for (const [n, address] of to.entries()) {
+      await sendOnce({ kind: "team_upi_to_check", orderId, channel: "email", ref: `${o.proof}:${n}` }, () =>
+        sendEmail({ to: address, subject: `Check the payment for order ${o.number}`, text, html: `<pre style="font:14px/1.6 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>` }),
+      );
+    }
+  } catch (err) {
+    console.error("[order-messages] upi alert failed:", err instanceof Error ? err.message : "error");
+  }
+}
+
 /**
  * "Money to return" email to the team: Razorpay took a payment the order can't use (payments.ts). Nothing is
  * refunded by itself. Once per payment; never throws.

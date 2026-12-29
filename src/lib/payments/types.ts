@@ -6,6 +6,8 @@
  * is integer PAISE (1 rupee = 100 paise), the unit Razorpay uses.
  */
 
+import type { UpiAdminView } from "./upi";
+
 export type PaymentMethod = "whatsapp" | "cod" | "online" | "counter";
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded" | "partially_refunded";
 export type RefundStatus = "requested" | "pending" | "processed" | "failed";
@@ -98,6 +100,8 @@ export type AdminPaymentSummary = {
   method: PaymentMethod;
   status: PaymentStatus;
   configured: boolean;
+  /** Paid by scanning our UPI code: its screenshots. Null for any other order. */
+  upi: UpiAdminView | null;
   payments: AdminPaymentRow[];
   refunds: AdminRefundRow[];
   paidPaise: number;

@@ -2,6 +2,7 @@
 
 import { useGst } from "@/components/tax/GstContext";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { InlineScript } from "@/components/theme/InlineScript";
@@ -19,6 +20,7 @@ import { LineAvailability, unavailableSummary, useCartAvailability } from "./Car
 
 export function CartView() {
   const gst = useGst();
+  const router = useRouter();
   const { lines, subtotal, installTotal, setQty, remove, clear, ready, count } = useCart();
   const availability = useCartAvailability(lines);
   const { problems } = availability;
@@ -58,7 +60,9 @@ export function CartView() {
 
   if (placed) {
     const heading =
-      placed.payment === "cod"
+      placed.payment === "upi"
+        ? "Order held · now pay by UPI"
+        : placed.payment === "cod"
         ? "Order placed · cash on delivery"
         : placed.payment === "paid"
         ? "Payment received · order confirmed"
@@ -74,6 +78,7 @@ export function CartView() {
           {placed.payment === "paid" && (
             <>Paid {rupees(placed.total)}{gst ? ", inclusive of GST" : ""}. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
           )}
+          {placed.payment === "upi" && <>Opening the page with our QR code to pay {rupees(placed.total)}.</>}
           {placed.payment === "cod" && (
             <>Pay {rupees(placed.total)}{gst ? ", inclusive of GST," : ""} when it arrives. Thank you! We&apos;ll keep you posted as your order is packed and shipped.</>
           )}
@@ -103,7 +108,7 @@ export function CartView() {
           )}
           {customer && (
             <Link href={`/account/orders/${placed.number}`} className="btn btn-outline btn-sm">
-              View in your account
+              {placed.payment === "upi" ? "Open the payment page" : "View in your account"}
             </Link>
           )}
           <Link href="/shop" className="btn btn-outline btn-sm">
@@ -226,7 +231,11 @@ export function CartView() {
 
         <CheckoutButton lines={lines} className="mt-5" />
         <div className="mt-5 border-t border-tint/8 pt-5">
-          <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={setPlaced} onPriceChanged={availability.refresh} />
+          <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={(o) => {
+              // Paying by UPI happens on the order's own page, which can be opened again from My orders.
+              if (o.payment === "upi") router.push(`/account/orders/${o.number}`);
+              setPlaced(o);
+            }} onPriceChanged={availability.refresh} />
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-dim">
           How payment and refunds work:{" "}

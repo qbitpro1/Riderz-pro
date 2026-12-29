@@ -83,6 +83,7 @@ export function OrderStatusButtons({
   paymentMethod = "online",
   paymentStatus = "pending",
   ownDelivered = false,
+  upi = false,
 }: {
   orderId: string;
   status: OrderStatus;
@@ -90,6 +91,8 @@ export function OrderStatusButtons({
   paymentStatus?: PaymentStatus;
   /** Riderzpro's own items were delivered: a return, not a cancellation. */
   ownDelivered?: boolean;
+  /** Paid by scanning our UPI code: approving the screenshot confirms it. */
+  upi?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -125,7 +128,7 @@ export function OrderStatusButtons({
           </button>
         ))}
       </div>
-      {awaitingPayment && <p className="mt-2 text-xs text-dim">Waiting for the online payment; the order confirms itself when it arrives.</p>}
+      {awaitingPayment && <p className="mt-2 text-xs text-dim">{upi ? "Approve the UPI screenshot on the Payment card to confirm this order." : "Waiting for the online payment; the order confirms itself when it arrives."}</p>}
       {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
     </div>
   );

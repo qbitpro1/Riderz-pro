@@ -1,6 +1,6 @@
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { gstRegistered } from "@/lib/invoice/supplier";
-import { cashLimit, paysCash, paysOnline } from "@/lib/payments/ways";
+import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
 import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -8,7 +8,8 @@ const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 /** Only the ways to pay the checkout offers today. */
 const online = paysOnline();
 const cash = paysCash() ? `cash on delivery (signed in, on orders up to ${cashLimit()})` : null;
-const PAY = [online ? "pay online with Razorpay (UPI, cards, netbanking or wallets)" : null, cash ? `choose ${cash}` : null].filter(Boolean).join(", or ") || "send us a message: ordering on the website is paused";
+const upi = paysUpi() ? "pay by UPI (signed in: scan our QR code and send the payment screenshot)" : null;
+const PAY = [upi, online ? "pay online with Razorpay (UPI, cards, netbanking or wallets)" : null, cash ? `choose ${cash}` : null].filter(Boolean).join(", or ") || "send us a message: ordering on the website is paused";
 
 export type FaqItem = {
   q: string;
@@ -32,7 +33,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How do I place an order?",
-        a: `Add products to your cart, fill in your delivery details, then ${PAY}. ${online ? "An online order is confirmed as soon as the payment goes through. " : ""}Signed in, you see every order and its progress in My orders.`,
+        a: `Add products to your cart, fill in your delivery details, then ${PAY}. ${online ? "An online order is confirmed as soon as the payment goes through. " : ""}${upi ? "A UPI order is confirmed once we have checked your payment. " : ""}Signed in, you see every order and its progress in My orders.`,
         href: "/support/payments#how-to-pay",
         hrefLabel: "How to pay",
       },

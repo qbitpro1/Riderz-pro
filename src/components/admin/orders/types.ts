@@ -1,6 +1,7 @@
 import type { VendorOrderStatus } from "@/lib/vendor/types";
 import type { OrderItemView } from "@/components/vendor/orders/types";
 import type { CodCollection } from "@/lib/payments/cod-collect";
+import type { UpiStatus } from "@/lib/payments/upi";
 import type { PaymentMethod, PaymentStatus } from "@/lib/payments/types";
 
 export type OrderStatus = "placed" | "confirmed" | "completed" | "cancelled";
@@ -50,6 +51,8 @@ export type AdminOrder = {
   channel: string;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
+  /** Set when it is paid by scanning our UPI code (upi.ts). */
+  upi: UpiStatus | null;
   paidAt: string | null;
   createdAt: string;
   parts: AdminOrderPart[];

@@ -9,6 +9,7 @@ import {
   type PaymentStatus,
 } from "@/lib/payments/types";
 import { RefundForm } from "./RefundForm";
+import { UpiReview } from "./UpiReview";
 
 export const PAYMENT_TONE: Record<PaymentStatus, string> = {
   pending: "text-gold border-gold/40",
@@ -31,15 +32,15 @@ const OFFLINE_NOTE: Record<Exclude<PaymentMethod, "online">, (paid: boolean) => 
       : "Cash on delivery: collected at the door. The order turns paid when it is completed.",
 };
 
-/** The admin order page's payment card: Razorpay attempts, refunds, and the refund form. */
-export function PaymentCard({ orderId, summary }: { orderId: string; summary: AdminPaymentSummary }) {
+/** The admin order page's payment card: UPI screenshots or Razorpay attempts, refunds, and the refund form. */
+export function PaymentCard({ orderId, summary, cancelled, canDecide }: { orderId: string; summary: AdminPaymentSummary; cancelled: boolean; /** May approve a UPI screenshot. */ canDecide: boolean }) {
   const s = summary;
   return (
     <div className="card p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="eyebrow">Payment</h2>
         <span className={`chip bg-transparent ${PAYMENT_TONE[s.status]}`}>
-          {s.method === "online" ? PAYMENT_STATUS_LABELS[s.status] : PAYMENT_METHOD_LABELS[s.method]}
+          {s.upi?.status === "submitted" ? "UPI: check it" : s.method === "online" ? `${s.upi ? "UPI · " : ""}${PAYMENT_STATUS_LABELS[s.status]}` : PAYMENT_METHOD_LABELS[s.method]}
         </span>
       </div>
 
@@ -47,6 +48,7 @@ export function PaymentCard({ orderId, summary }: { orderId: string; summary: Ad
         <p className="text-xs text-ash">{OFFLINE_NOTE[s.method](s.status === "paid")}</p>
       ) : (
         <>
+          {s.upi && <UpiReview orderId={orderId} upi={s.upi} cancelled={cancelled} canDecide={canDecide} />}
           {s.paidAfterCancel && (
             <p role="alert" className="mb-3 rounded-sm border border-danger/40 p-3 text-xs text-danger">
               This order is cancelled but {paiseToText(s.refundablePaise)} of its payment hasn&apos;t been refunded. Refund it below.
@@ -58,7 +60,7 @@ export function PaymentCard({ orderId, summary }: { orderId: string; summary: Ad
             <div className="flex justify-between border-t border-tint/8 pt-1.5"><dt className="font-bold">Refundable</dt><dd className="tnum font-bold">{paiseToText(s.refundablePaise)}</dd></div>
           </dl>
 
-          <ul className="mt-4 space-y-2 border-t border-tint/8 pt-3 text-xs">
+          <ul className={s.upi ? "hidden" : "mt-4 space-y-2 border-t border-tint/8 pt-3 text-xs"}>
             {s.payments.map((p) => (
               <li key={p.id} className="text-ash">
                 <span className="font-semibold text-chalk">{paiseToText(p.amountPaise)}</span> · {p.status}
@@ -71,7 +73,7 @@ export function PaymentCard({ orderId, summary }: { orderId: string; summary: Ad
                 {p.error ? ` · last error: ${p.error}` : ""}
               </li>
             ))}
-            {s.payments.length === 0 && <li className="text-ash">No Razorpay order was created.</li>}
+            {s.payments.length === 0 && !s.upi && <li className="text-ash">No Razorpay order was created.</li>}
           </ul>
 
           {s.refunds.length > 0 && (
@@ -90,8 +92,8 @@ export function PaymentCard({ orderId, summary }: { orderId: string; summary: Ad
           )}
 
           {s.refundablePaise > 0 &&
-            (s.configured ? (
-              <RefundForm orderId={orderId} refundablePaise={s.refundablePaise} suggestedPaise={s.suggestedRefundPaise} />
+            (s.configured || s.upi ? (
+              <RefundForm byHand={s.upi !== null} orderId={orderId} refundablePaise={s.refundablePaise} suggestedPaise={s.suggestedRefundPaise} />
             ) : (
               <p className="mt-4 border-t border-tint/8 pt-3 text-xs text-dim">Razorpay keys aren&apos;t set here, so refunds can&apos;t be sent.</p>
             ))}

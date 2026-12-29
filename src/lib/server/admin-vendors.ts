@@ -1107,8 +1107,9 @@ export async function adminCounts(): Promise<{ kyc: number; products: number; ch
          (SELECT count(*) FROM vendor_products WHERE status = 'pending_review' OR (status = 'live' AND pending_revision IS NOT NULL)) AS products,
          (SELECT count(*) FROM vendor_change_requests WHERE status = 'pending') AS changes,
          (SELECT count(*) FROM support_tickets WHERE status = 'open') AS tickets,
-         -- Placed and waiting for the team to confirm (unpaid online orders confirm themselves).
-         (SELECT count(*) FROM orders WHERE status = 'placed' AND channel <> 'store' AND payment_method <> 'online') AS new_orders`,
+         -- Placed and waiting for the team to confirm, or with a UPI screenshot to check (other unpaid online orders wait for their customer).
+         (SELECT count(*) FROM orders WHERE status = 'placed' AND channel <> 'store' AND payment_method <> 'online')
+         + (SELECT count(*) FROM upi_payments WHERE status = 'submitted') AS new_orders`,
     );
     return r ? { kyc: Number(r.kyc), products: Number(r.products), changeRequests: Number(r.changes), tickets: Number(r.tickets), newOrders: Number(r.new_orders) } : null;
   } catch {

@@ -5,6 +5,9 @@ import { AccountShell } from "@/components/account/AccountShell";
 import { LiveTracking } from "@/components/tracking/LiveTracking";
 import { customerOrderDetail, customerPage } from "@/lib/server/customers";
 import { customerOrderPayment } from "@/lib/server/payments";
+import { upiForCustomer } from "@/lib/server/upi";
+import { UpiPay } from "@/components/account/UpiPay";
+import { SITE } from "@/lib/data/site";
 import { reviewTargets } from "@/lib/server/reviews";
 import { ReviewForm } from "@/components/account/ReviewForm";
 import { cityLine, rupees } from "@/lib/format";
@@ -21,7 +24,7 @@ export default async function OrderPage({ params }: Params) {
   const me = await customerPage(`/account/orders/${encodeURIComponent(number)}`);
   const order = /^RZP-[A-Z0-9]{6}$/.test(number) ? await customerOrderDetail(me.id, number) : null;
   if (!order) notFound();
-  const [payment, review] = await Promise.all([customerOrderPayment(me.id, order.number), reviewTargets(me.id, order.number)]);
+  const [payment, review, upi] = await Promise.all([customerOrderPayment(me.id, order.number), reviewTargets(me.id, order.number), upiForCustomer(me.id, order.number)]);
   // Live map while a Riderzpro rider has the delivery (it polls, and stops once delivered).
   const riding = order.parts.some((p) => p.rider?.status === "accepted" || p.rider?.status === "picked_up");
 
@@ -39,6 +42,7 @@ export default async function OrderPage({ params }: Params) {
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
+          {upi && <UpiPay key={upi.status} number={order.number} upi={upi} phone={SITE.phone} />}
           {riding && <LiveTracking number={order.number} sellers={Object.fromEntries(order.parts.map((p) => [p.key, p.seller]))} />}
           {order.parts.map((p) => (
             <Part key={p.key} part={p} orderStatus={order.status} />

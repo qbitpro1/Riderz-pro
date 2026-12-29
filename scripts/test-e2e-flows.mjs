@@ -116,6 +116,9 @@ const env = {
   ADMIN_USER: "",
   ADMIN_PASSWORD: "",
   OTP_SEND_IN_DEV: "",
+  // Most steps here order for more than the 1,000 rupees that cash is limited to beside UPI.
+  COD_MAX_TOTAL: "10000",
+  UPI_PAYMENTS: "",
   RAZORPAY_KEY_ID: KEY_ID,
   RAZORPAY_KEY_SECRET: KEY_SECRET,
   RAZORPAY_WEBHOOK_SECRET: "",
@@ -1134,6 +1137,74 @@ await step("cash on delivery: refused to guests; order placed without payment, i
   await admin.expect(200, "POST", `/api/admin/orders/${part.id}/status`, { to: "cancelled", reason: "Test order" });
   await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "cancelled" });
   assert.equal((await buyer.expect(200, "GET", `/api/account/orders/${number}`)).order.status, "cancelled");
+});
+
+await step("upi: scan, pay, send the screenshot; only the team's approval confirms it, and then the sellers see the screenshot", async () => {
+  const buyer = client("upi-buyer");
+  const other = client("upi-other");
+  const signUp = (c, n) => c.expect(201, "POST", "/api/account/password/sign-up", { name: "Upi Buyer", identifier: mobile(n), password: "scan-and-pay-1" });
+  await signUp(buyer, 71);
+  await signUp(other, 72);
+  assert.equal((await buyer.expect(200, "GET", "/api/payments/razorpay/config")).upi, true);
+  const who = { name: "Upi Buyer", mobile: mobile(71), address: "15 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+  const lines = [{ id: "all-weather-body-cover", qty: 1, install: false }, { id: `vendor:${ctx.product.slug}`, qty: 1, install: false }];
+  assert.equal((await client("upi-guest").call("POST", "/api/orders", { customer: who, lines, paymentMethod: "upi" })).json.error, "sign_in_for_upi");
+  const r = await buyer.expect(201, "POST", "/api/orders", { customer: who, lines, paymentMethod: "upi" });
+  assert.deepEqual([r.payment, r.upi, r.paid], [null, true, false]);
+  const { number, total } = r.order;
+  const at = `/api/account/orders/${number}/upi`;
+
+  const pay = shown((await buyer.expect(200, "GET", `/account/orders/${number}`)));
+  assert.ok(pay.includes("INDUS ENTERPRISES") && pay.includes(`₹${total.toLocaleString("en-IN")}`), "the order page shows whom to pay and how much");
+  const qr = await fetch(`${BASE}${at}`, { headers: { cookie: [...buyer.jar].map(([k, v]) => `${k}=${v}`).join("; ") } });
+  assert.deepEqual([qr.status, qr.headers.get("content-type")], [200, "image/png"]);
+  assert.deepEqual([(await other.call("GET", at)).status, (await client("nobody").call("GET", at)).status], [404, 401], "nobody else's code");
+
+  const shot = (extra = {}, bytes = PNG, type = "image/png") => {
+    const f = new FormData();
+    f.set("file", new Blob([bytes], { type }), "paid.png");
+    for (const [k, v] of Object.entries(extra)) f.set(k, v);
+    return { form: f };
+  };
+  assert.equal((await buyer.call("POST", at, undefined, shot({}, PDF))).status, 415, "a picture only");
+  assert.equal((await buyer.call("POST", at, undefined, shot({ reference: "12" }))).status, 400);
+  assert.equal((await other.call("POST", at, undefined, shot())).status, 404);
+  const sent = await buyer.expect(201, "POST", at, undefined, shot({ reference: "4123 5678 9012" }));
+  assert.equal(sent.upi.status, "submitted");
+  assert.equal((await buyer.call("POST", at, undefined, shot())).status, 409);
+
+  const find = async () => (await admin.expect(200, "GET", `/api/admin/orders?q=${number}`)).orders[0];
+  const o = await find();
+  assert.deepEqual([o.status, o.paymentStatus, o.upi], ["placed", "pending", "submitted"]);
+  const inbox = async () => (await seller.expect(200, "GET", "/api/vendor/orders")).orders.find((x) => x.number === number);
+  assert.equal(await inbox(), undefined, "the seller doesn't see it before it is approved");
+  assert.equal((await admin.call("POST", `/api/admin/orders/${o.id}/order-status`, { to: "confirmed" })).status, 409, "not by hand");
+  assert.ok(shown(await admin.expect(200, "GET", "/admin/orders?upi=1")).includes(number), "listed under payments to check");
+  const card = await admin.expect(200, "GET", `/admin/orders/${o.id}`);
+  assert.ok(shown(card).includes("Check this UPI payment") && shown(card).includes("412356789012"));
+  const proofId = card.match(/upf_[A-Za-z0-9_-]{22}/)[0];
+  const file = card.match(/\/api\/payment-proofs\/fil_[A-Za-z0-9_-]+/)[0];
+  const see = async (c) => (await c.call("GET", file)).status;
+  // Who may NOT open it can't be asked here: without ADMIN_USER, development lets everybody in as the owner.
+  assert.deepEqual([await see(buyer), await see(admin)], [200, 200]);
+  assert.equal((await seller.call("GET", file.replace("payment-proofs", "files"))).status, 404, "not through the public file address");
+
+  const decide = (body) => admin.call("POST", `/api/admin/orders/${o.id}/upi`, { proofId, ...body });
+  assert.equal((await decide({ approve: true })).status, 200);
+  assert.equal((await decide({ approve: true })).status, 409, "once");
+  assert.deepEqual([(await find()).status, (await find()).paymentStatus], ["confirmed", "paid"]);
+  const part = await inbox();
+  assert.equal(part.upi.reference, "412356789012");
+  assert.equal(part.upi.imageUrl, file);
+  assert.equal(await see(seller), 200, "the seller of the order may see it now");
+  assert.ok(shown(await seller.expect(200, "GET", `/vendor/dashboard/orders/${part.id}`)).includes("Paid by UPI"));
+  assert.ok(shown(await buyer.expect(200, "GET", `/account/orders/${number}`)).includes("Paid by UPI on"));
+
+  // Clean up: cancel it, stock goes back, and the refund is recorded by hand.
+  await admin.expect(200, "POST", `/api/admin/orders/${part.id}/status`, { to: "cancelled", reason: "Test order" });
+  await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "cancelled" });
+  assert.equal((await admin.expect(200, "POST", `/api/admin/orders/${o.id}/refund`, { amount: null, reason: "Sent back by UPI" })).refund.status, "processed");
+  assert.equal((await find()).paymentStatus, "refunded");
 });
 
 await step("cash on delivery: the seller is told what to collect; delivering it completes and pays the order; an old total is refused", async () => {

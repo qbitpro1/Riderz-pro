@@ -4,6 +4,7 @@ import { useState } from "react";
 import { rupees } from "@/lib/format";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { OwnPartActions, OwnPartFacts } from "@/components/orders/OwnPartActions";
+import { UpiProof } from "@/components/vendor/orders/UpiProof";
 import type { HouseOrder } from "@/lib/server/house-store";
 
 const LABEL: Record<HouseOrder["step"], string> = { new: "New", accepted: "To ship", shipped: "Shipped", delivered: "Delivered", returned: "Returned", cancelled: "Cancelled" };
@@ -65,13 +66,14 @@ function Order({ o, onMoved }: { o: HouseOrder; onMoved: (now: HouseOrder) => vo
           </li>
         ))}
       </ul>
+      {o.upi && <div className="mt-3"><UpiProof upi={o.upi} /></div>}
       <p className="mt-3 text-xs text-ash">
         {o.customer.name} · <a href={`tel:+91${o.customer.phone}`} className="underline underline-offset-4">{o.customer.phone}</a>
         <br />{o.customer.address}
         {o.customer.notes && <><br />Note: {o.customer.notes}</>}
       </p>
-      {o.status === "cancelled" && o.payment === "Paid online" && <p className="mt-2 text-xs text-gold">This was paid online. Send the money back in Admin, Orders.</p>}
-      {o.step === "returned" && o.payment === "Paid online" && <p className="mt-2 text-xs text-gold">This was paid online. Send the money back in Admin, Orders.</p>}
+      {o.status === "cancelled" && o.paidOnline && <p className="mt-2 text-xs text-gold">This was {o.payment.toLowerCase().replace("upi", "UPI")}. Send the money back in Admin, Orders.</p>}
+      {o.step === "returned" && o.paidOnline && <p className="mt-2 text-xs text-gold">This was {o.payment.toLowerCase().replace("upi", "UPI")}. Send the money back in Admin, Orders.</p>}
       {o.openParts > 0 && (o.step === "new" || o.step === "accepted" || o.step === "shipped") && <p className="mt-2 text-xs text-gold">Another seller&apos;s part of this order is still open, so the order can&apos;t be cancelled yet.</p>}
       <OwnPartFacts own={o.own} />
       <OwnPartActions key={o.step} url={`/api/vendor/house/orders/${o.id}`} step={o.step} own={o.own} onDone={(a) => onMoved((a as { order: HouseOrder }).order)} />

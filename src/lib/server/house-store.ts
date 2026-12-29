@@ -14,7 +14,7 @@ import { z } from "@/lib/zod";
 import { houseRows, invalidateCatalog, type HouseRow } from "./catalog";
 import { ApiError } from "./http";
 import { ownPartStatus, type OwnPart, type OwnPartMove } from "@/lib/orders/own-part";
-import { adminChangeOrderStatus, AWAITING_PAYMENT_SQL, moveOwnPart, OWN_PART_COLS, toOwnPart, type OwnPartRow } from "./orders";
+import { adminChangeOrderStatus, AWAITING_PAYMENT_SQL, moveOwnPart, OWN_PART_COLS, toOwnPart, UPI_PROOF_SQL, upiPaid, type OwnPartRow, type UpiProofRow } from "./orders";
 import { hashPassword, newId } from "./security";
 import { CAN_SELL, endAllSessions, requireVendor } from "./session";
 import { audit } from "./vendors";
@@ -272,6 +272,10 @@ export type HouseOrder = {
   /** Riderzpro's own items; other sellers' parts are theirs. */
   subtotal: number;
   payment: string;
+  /** The money came online, so a cancelled or returned order's has to be sent back. */
+  paidOnline: boolean;
+  /** Paid by UPI: the screenshot the team approved, and the transaction ID if the customer gave one. */
+  upi: { imageUrl: string; reference: string | null } | null;
   /** Where Riderzpro's part is: new, accepted (to ship), shipped, delivered, returned or cancelled. */
   step: ReturnType<typeof ownPartStatus>;
   own: OwnPart;
@@ -281,13 +285,13 @@ export type HouseOrder = {
 
 type OrderRow = {
   id: string; number: string; status: HouseOrder["status"]; created_at: Date; customer_name: string; customer_phone: string; address: string; city: string; state: string; pincode: string; notes: string | null;
-  payment_method: string; payment_status: string; open_parts: number;
+  payment_method: string; payment_status: string; open_parts: number; upi_proof: UpiProofRow;
 } & OwnPartRow;
 
 /** Orders with something of Riderzpro's in them, newest first. Ones still waiting for their online payment are left out. */
 export async function houseOrders(limit = 200, only?: string): Promise<HouseOrder[]> {
   const rows = await sql<OrderRow>(
-    `SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.address, o.city, o.state, o.pincode, o.notes, o.payment_method, o.payment_status, ${OWN_PART_COLS},
+    `SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.address, o.city, o.state, o.pincode, o.notes, o.payment_method, o.payment_status, ${OWN_PART_COLS}, ${UPI_PROOF_SQL} AS upi_proof,
             (SELECT count(*)::int FROM vendor_orders v WHERE v.order_id = o.id AND v.status NOT IN ('delivered','cancelled','returned')) AS open_parts
        FROM orders o
       WHERE EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.product_kind = 'house') AND NOT ${AWAITING_PAYMENT_SQL} AND ($1::text IS NULL OR o.id = $1)
@@ -306,7 +310,9 @@ export async function houseOrders(limit = 200, only?: string): Promise<HouseOrde
       customer: { name: r.customer_name, phone: r.customer_phone, address: `${r.address}, ${r.city}, ${r.state} ${r.pincode}`, notes: r.notes },
       items: mine.map((i) => ({ title: i.title, variant: i.variant, qty: i.qty, total: i.line_total, install: i.install_price > 0 })),
       subtotal: mine.reduce((n, i) => n + i.line_total, 0),
-      payment: r.payment_method === "cod" ? (r.payment_status === "paid" ? "Cash collected" : "Cash on delivery") : r.payment_status === "paid" ? "Paid online" : r.payment_status.replace("_", " "),
+      payment: r.payment_method === "cod" ? (r.payment_status === "paid" ? "Cash collected" : "Cash on delivery") : r.payment_status === "paid" ? (r.upi_proof ? "Paid by UPI" : "Paid online") : r.payment_status.replace("_", " "),
+      paidOnline: r.payment_method === "online" && r.payment_status === "paid",
+      upi: upiPaid(r.upi_proof),
       step: ownPartStatus(r.status, { shippedAt: r.house_shipped_at, deliveredAt: r.house_delivered_at, returnedAt: r.house_returned_at }),
       own: toOwnPart(r),
       openParts: r.open_parts,

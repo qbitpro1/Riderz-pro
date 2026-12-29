@@ -24,11 +24,12 @@ import type { LatLng } from "@/lib/tracking/geo";
  *          "confirming" Razorpay reported success but our confirmation didn't answer (the webhook will settle it)
  *          "refund_due" the money arrived after the order had expired; it will be refunded
  *          "cod"        cash on delivery: placed, paid at the door
+ *          "upi"        placed; its own page shows our UPI code and takes the screenshot
  */
 export type PlacedOrder = {
   number: string;
   total: number;
-  payment: "paid" | "confirming" | "refund_due" | "cod";
+  payment: "paid" | "confirming" | "refund_due" | "cod" | "upi";
 };
 
 type PayPhase = "idle" | "creating" | "open" | "verifying" | "dismissed";
@@ -49,7 +50,8 @@ const DRAFT_KEY = "riderzpro.checkout-draft";
 const EMPTY: Values = { name: "", mobile: "", email: "", address: "", city: "", state: "", pincode: "", notes: "" };
 
 /**
- * Delivery details, then POST /api/orders. Online payment, or cash on delivery when it is on.
+ * Delivery details, then POST /api/orders. UPI (our own QR code, on the order's page), online payment, or cash
+ * on delivery: whichever are on.
  *
  * The server prices the order and creates a Razorpay order; Razorpay Checkout
  * (loaded only now) takes the payment; /api/payments/razorpay/verify confirms it; then the cart
@@ -180,7 +182,8 @@ export function CheckoutForm({
   /* ---- payment ---- */
   const [onlineEnabled, setOnlineEnabled] = useState<boolean | null>(null);
   const [cod, setCod] = useState<{ enabled: boolean; max: number }>({ enabled: false, max: 0 });
-  const [method, setMethod] = useState<"online" | "cod" | null>(null);
+  const [upiOn, setUpiOn] = useState(false);
+  const [method, setMethod] = useState<"online" | "cod" | "upi" | null>(null);
   const [phase, setPhase] = useState<PayPhase>("idle");
   /** The order placed for an online payment that isn't made yet. It holds its pieces for a while. */
   const [held, setHeld] = useState<{ number: string; total: number } | null>(null);
@@ -188,12 +191,13 @@ export function CheckoutForm({
 
   useEffect(() => {
     let alive = true;
-    api<{ enabled: boolean; cod?: boolean; codMax?: number }>("/api/payments/razorpay/config")
-      .then(({ enabled, cod: codOn, codMax }) => {
+    api<{ enabled: boolean; upi?: boolean; cod?: boolean; codMax?: number }>("/api/payments/razorpay/config")
+      .then(({ enabled, upi, cod: codOn, codMax }) => {
         if (!alive) return;
         setOnlineEnabled(enabled);
+        setUpiOn(Boolean(upi));
         setCod({ enabled: Boolean(codOn), max: codMax ?? 0 });
-        setMethod((m) => m ?? (enabled ? "online" : codOn ? "cod" : null));
+        setMethod((m) => m ?? (enabled ? "online" : upi ? "upi" : codOn ? "cod" : null));
       })
       .catch(() => alive && setOnlineEnabled(false));
     return () => {
@@ -230,7 +234,7 @@ export function CheckoutForm({
     onPlaced(order);
   }
 
-  async function placeOrder(paymentMethod: "online" | "cod", details: CustomerDetails) {
+  async function placeOrder(paymentMethod: "online" | "cod" | "upi", details: CustomerDetails) {
     const cartLines = lines.map((l) => ({ id: l.id, qty: l.qty, install: Boolean(l.install) }));
     setPayError(null);
     setPhase("creating");
@@ -242,7 +246,7 @@ export function CheckoutForm({
     }
     const { number, total } = r.order;
     // Nothing left to pay here: cash on delivery, or the payment had gone through after all.
-    if (!r.payment) return finish({ number, total, payment: r.paid ? "paid" : "cod" }, details);
+    if (!r.payment) return finish({ number, total, payment: r.paid ? "paid" : r.upi ? "upi" : "cod" }, details);
 
     const current = { number, total };
     setHeld(current);
@@ -298,9 +302,11 @@ export function CheckoutForm({
   // A COD choice whose cart has grown past the limit falls back to online payment.
   // Cash on delivery needs a signed-in account (the server checks this too).
   const codBlocked = codTooBig || !customer;
-  /** A guest where cash on delivery is the only way to pay: signing in comes first. */
-  const mustSignIn = accountReady && !customer && onlineEnabled === false && cod.enabled;
-  const payWith = method === "cod" && codBlocked ? (onlineEnabled ? "online" : null) : method;
+  /** A guest where every way to pay needs an account: signing in comes first. */
+  const mustSignIn = accountReady && !customer && onlineEnabled === false && (cod.enabled || upiOn);
+  const upiReady = upiOn && Boolean(customer);
+  const wanted = method === "cod" && codBlocked ? (onlineEnabled ? "online" : "upi") : method;
+  const payWith = wanted === "upi" && !upiReady ? null : wanted;
 
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
   // An order waiting for its payment holds its own pieces; the cart check knows (attempt.ts) and doesn't mark them.
@@ -329,7 +335,7 @@ export function CheckoutForm({
       return;
     }
     setErrors({});
-    await placeOrder(payWith === "cod" ? "cod" : "online", parsed.data);
+    if (payWith) await placeOrder(payWith, parsed.data);
   }
 
   const field = (k: keyof Values, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -366,7 +372,7 @@ export function CheckoutForm({
       </div>
       {mustSignIn && (
         <div className="rounded-sm border border-accent/40 bg-accent/5 p-3 text-sm text-chalk" role="note">
-          Sign in to place your order. You pay in cash or UPI when it arrives.
+          Sign in to place your order. {upiOn ? "Then pay by UPI" : "You pay in cash or UPI when it arrives"}{upiOn && cod.enabled ? `, or in cash on delivery up to ${rupees(cod.max)}.` : "."}
           <Link href="/account/sign-in?next=/cart" onClick={keepDraft} className="btn btn-primary btn-sm btn-block mt-3">
             Sign in or create an account
           </Link>
@@ -455,8 +461,22 @@ export function CheckoutForm({
       <div className="pt-1">
         <p className="label">Payment</p>
         <div className="space-y-2" role="radiogroup" aria-label="Payment method">
-          {/* With online payment off, cash on delivery is simply the way to pay: no greyed-out choice. */}
-          {!(onlineEnabled === false && cod.enabled) && (
+          {upiOn && (
+            <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "upi" ? "border-accent" : "border-tint/10"} ${customer ? "" : "cursor-not-allowed opacity-60"}`}>
+              <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "upi"} disabled={!customer || payBusy} onChange={() => setMethod("upi")} />
+              <span>
+                <span className="flex items-center gap-1.5 font-semibold text-chalk">
+                  <Icon name="shield" size={14} />
+                  Pay by UPI
+                </span>
+                <span className="mt-0.5 block text-ash">
+                  {customer ? "Next you see our QR code. Scan it with Google Pay, PhonePe, Paytm or any UPI app, then send the payment screenshot." : "Sign in to pay by UPI."}
+                </span>
+              </span>
+            </label>
+          )}
+          {/* With online payment off, the other ways are simply how to pay: no greyed-out choice. */}
+          {!(onlineEnabled === false && (cod.enabled || upiOn)) && (
           <label className={`flex cursor-pointer gap-3 rounded-sm border p-3 text-xs ${payWith === "online" ? "border-accent" : "border-tint/10"} ${onlineEnabled === false ? "cursor-not-allowed opacity-60" : ""}`}>
             <input type="radio" name="pay" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={payWith === "online"} disabled={onlineEnabled !== true || payBusy} onChange={() => setMethod("online")} />
             <span>
@@ -487,7 +507,7 @@ export function CheckoutForm({
                       <Link href="/account/sign-in?next=/cart" onClick={keepDraft} className="font-semibold text-accent underline underline-offset-2">Sign in</Link> to use cash on delivery.
                     </>
                   ) : codTooBig ? (
-                    `For orders up to ${rupees(cod.max)}.`
+                    `For orders up to ${rupees(cod.max)}.${upiOn ? " Please pay this one by UPI." : ""}`
                   ) : (
                     "Pay in cash or UPI when your order arrives. We may call to confirm it."
                   )}
@@ -529,12 +549,16 @@ export function CheckoutForm({
           Sign in to place your order
         </Link>
       ) : (
-      <button type="submit" disabled={payBusy || blocked || payWith === null || (payWith === "cod" ? codBlocked : onlineEnabled !== true)} aria-busy={payBusy} className="btn btn-primary btn-block">
+      <button type="submit" disabled={payBusy || blocked || payWith === null || (payWith === "cod" ? codBlocked : payWith === "online" && onlineEnabled !== true)} aria-busy={payBusy} className="btn btn-primary btn-block">
         <Icon name="shield" size={16} />
         {payWith === "cod"
           ? phase === "creating"
             ? "Placing your order…"
             : `Place order · ${rupees(totals.total)} cash on delivery`
+          : payWith === "upi"
+          ? phase === "creating"
+            ? "Placing your order…"
+            : `Continue to pay ${rupees(totals.total)} by UPI`
           : phase === "creating"
           ? "Starting secure payment…"
           : phase === "open"

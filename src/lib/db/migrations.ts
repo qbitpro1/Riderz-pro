@@ -1560,4 +1560,51 @@ UPDATE catalog_products c
  WHERE EXISTS (SELECT 1 FROM x WHERE x.slug = c.slug AND c.detail->'highlights' ? x.was);
 `,
   },
+  {
+    // Paying by UPI without a payment company (src/lib/server/upi.ts): the customer scans our QR code, pays, and
+    // sends a screenshot that a person approves. Such an order is payment_method 'online' with a row in
+    // upi_payments, so everything that waits for online money waits for this too: sellers don't see it, nothing
+    // ships and its stock is held. Approving it writes the usual row in "payments", so refunds, reports and
+    // "money to return" work as for any other payment.
+    id: "041_upi_payments",
+    sql: `
+CREATE TABLE upi_payments (
+  order_id    text PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  amount      integer NOT NULL CHECK (amount > 0),
+  status      text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','submitted','rejected','approved')),
+  hold_until  timestamptz NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX upi_payments_open ON upi_payments (status, updated_at) WHERE status <> 'approved';
+
+-- Every screenshot is kept, also the ones turned down: they are the record of what the customer sent.
+CREATE TABLE upi_proofs (
+  id            text PRIMARY KEY,
+  order_id      text NOT NULL REFERENCES upi_payments(order_id) ON DELETE CASCADE,
+  file_id       text NOT NULL UNIQUE REFERENCES files(id) ON DELETE RESTRICT,
+  image_hash    text NOT NULL,
+  reference     text,
+  submitted_at  timestamptz NOT NULL DEFAULT now(),
+  decision      text CHECK (decision IN ('approved','rejected')),
+  reason        text,
+  decided_by    text,
+  decided_at    timestamptz
+);
+CREATE INDEX upi_proofs_order ON upi_proofs (order_id, submitted_at);
+CREATE INDEX upi_proofs_hash ON upi_proofs (image_hash);
+CREATE INDEX upi_proofs_reference ON upi_proofs (reference) WHERE reference IS NOT NULL;
+CREATE UNIQUE INDEX upi_proofs_one_open ON upi_proofs (order_id) WHERE decision IS NULL;
+CREATE UNIQUE INDEX upi_proofs_one_approved ON upi_proofs (order_id) WHERE decision = 'approved';
+
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_provider_check;
+ALTER TABLE payments ADD CONSTRAINT payments_provider_check CHECK (provider IN ('razorpay','upi'));
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_verified_via_check;
+ALTER TABLE payments ADD CONSTRAINT payments_verified_via_check CHECK (verified_via IN ('checkout','webhook','reconcile','team'));
+
+ALTER TABLE files DROP CONSTRAINT IF EXISTS files_kind_check;
+ALTER TABLE files ADD CONSTRAINT files_kind_check
+  CHECK (kind IN ('doc_pan','doc_gst','doc_cheque','doc_trade_license','doc_brand_auth','doc_hold_reply','logo','banner','product_image','car_photo','build_photo','catalog_photo','payment_proof'));
+`,
+  },
 ];

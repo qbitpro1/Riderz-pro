@@ -28,7 +28,7 @@ const PG = process.env.TEST_DATABASE_URL || null;
 if (PG && !["127.0.0.1", "localhost"].includes(new URL(PG).hostname)) throw new Error("TEST_DATABASE_URL must be a database on this computer");
 for (const k of Object.keys(process.env)) if (/^(RESEND_|MSG91_|TWILIO_|OTP_|ORDER|ALERT_|DATABASE_|INVOICE_|ADMIN_|RAZORPAY_|CASH_|COD_|NEXT_PUBLIC_SITE_URL|SEED_)/.test(k)) delete process.env[k];
 const SCHEMA = `t_orders_${process.pid}`;
-Object.assign(process.env, { NODE_ENV: "development", RAZORPAY_KEY_ID: "rzp_test_fake", RAZORPAY_KEY_SECRET: "fake_secret", RAZORPAY_WEBHOOK_SECRET: "fake_hook", ALERT_EMAIL: "team@example.test" });
+Object.assign(process.env, { NODE_ENV: "development", RAZORPAY_KEY_ID: "rzp_test_fake", RAZORPAY_KEY_SECRET: "fake_secret", RAZORPAY_WEBHOOK_SECRET: "fake_hook", ALERT_EMAIL: "team@example.test", COD_MAX_TOTAL: "10000" });
 if (PG) Object.assign(process.env, { DATABASE_URL: PG, DATABASE_SCHEMA: SCHEMA });
 
 /* ---- stand-in Razorpay ---- */

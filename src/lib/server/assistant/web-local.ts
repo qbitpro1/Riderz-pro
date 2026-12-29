@@ -5,7 +5,7 @@ import { getCatalog } from "../catalog";
 import type { ShopItem } from "@/lib/catalog/types";
 import { DEPARTMENT_BY_SLUG, DEPARTMENTS } from "@/lib/data/taxonomy";
 import { SITE } from "@/lib/data/site";
-import { cashLimit, paysCash } from "@/lib/payments/ways";
+import { cashLimit, paysCash, paysUpi } from "@/lib/payments/ways";
 import { DISPATCH_PROMISE, FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 import { couponOffer } from "@/lib/coupons/types";
 import { liveVendorItems } from "../marketplace";
@@ -46,7 +46,7 @@ const HELP = "Tell me your car and what you're after, for example “seat covers
 
 /** What the checkout really offers today. Exported for its test. */
 export function paymentReply(online: boolean): string {
-  const ways = [online ? "online with UPI, card, net banking or wallet" : null, paysCash() ? `in cash or by UPI on delivery (sign in first; orders up to ${cashLimit()})` : null].filter(Boolean);
+  const ways = [paysUpi() ? "by UPI (sign in, scan our QR code and send the payment screenshot; we confirm the order after checking it)" : null, online ? "online with UPI, card, net banking or wallet" : null, paysCash() ? `in cash or by UPI on delivery (sign in first; orders up to ${cashLimit()})` : null].filter(Boolean);
   return ways.length ? `At checkout you can pay ${ways.join(", or ")}.` : `Ordering on the website is paused right now. Call us on ${SITE.phone} and we'll help you.`;
 }
 

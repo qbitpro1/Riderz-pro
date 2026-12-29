@@ -38,6 +38,8 @@ export type VendorOrderListItem = {
   shopScreen: boolean;
   /** Cash on delivery: whoever delivers the parcel collects the money. */
   cod: boolean;
+  /** Paid by UPI: the screenshot the team approved, and the transaction ID if the customer gave one. */
+  upi: { imageUrl: string; reference: string | null } | null;
 };
 
 /** What a seller needs to pack and ship one order. */

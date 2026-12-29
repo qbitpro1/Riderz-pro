@@ -72,6 +72,8 @@ export type AccountOrderSummary = {
   total: number;
   itemCount: number;
   firstItem: string;
+  /** Placed, to be paid by UPI, and not paid yet: where its payment stands. */
+  upi?: "waiting" | "submitted" | "rejected" | "approved";
 };
 
 export type AccountOrder = AccountOrderSummary & {

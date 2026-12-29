@@ -18,11 +18,13 @@ import {
   type RefundStatus,
 } from "@/lib/payments/types";
 import { rupeesToPaise, verifyCheckoutSignature, verifyWebhookSignature } from "@/lib/payments/signature";
+import { upiForAdmin } from "./upi";
 import { giveReceipt } from "./customer-invoice";
 import { ApiError } from "./http";
 import { cancelUnpaidOnlineOrder, codToCollect, notifySellersOfOrder, type PlacedOrderRecord } from "./orders";
 import { emailTeamMoneyToReturn } from "./order-emails";
 import { onOrderConfirmed } from "./payments-hooks";
+import type { UpiStatus } from "@/lib/payments/upi";
 import {
   RazorpayError,
   capturePayment,
@@ -55,8 +57,9 @@ import { audit } from "./vendors";
  *      sees it on Admin → Refunds (moneyToReturn).
  *
  * Units: orders.total is integer RUPEES; every `*_paise` / `*Paise` value is integer PAISE.
- * Without RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET online payment is switched off everywhere (the
- * cart shows it as unavailable); there is no simulated payment, in development or production.
+ * Without RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET all of that is switched off; there is no simulated payment, in
+ * development or production. Orders paid by scanning our UPI code (upi.ts) share the tables, the hold and the
+ * refunds here, but a person confirms their payment and sends their refunds.
  */
 
 /** Checkout closes itself after this long, well inside the stock hold, so a late payment is rare. */
@@ -464,17 +467,17 @@ export type RefundInput = { amountRupees: number | null; reason: string };
  * clicks can never refund twice; Razorpay's answer, then the refund.* webhook, settle it.
  */
 export async function adminRefund(actor: string, orderId: string, input: RefundInput, ip: string | null = null): Promise<{ id: string; status: RefundStatus; amountPaise: number }> {
-  requireKeys();
   const reason = input.reason.trim();
   const prep = await transaction(async (q) => {
     const p = (
-      await q<{ id: string; razorpay_payment_id: string; amount_paise: number; number: string }>(
-        `SELECT p.id, p.razorpay_payment_id, p.amount_paise, o.number FROM payments p JOIN orders o ON o.id = p.order_id
+      await q<{ id: string; provider: "razorpay" | "upi"; razorpay_payment_id: string; amount_paise: number; number: string }>(
+        `SELECT p.id, p.provider, p.razorpay_payment_id, p.amount_paise, o.number FROM payments p JOIN orders o ON o.id = p.order_id
           WHERE p.order_id = $1 AND p.status = 'paid' FOR UPDATE OF p`,
         [orderId],
       )
     )[0];
     if (!p) throw new ApiError(409, "not_paid", "This order has no online payment to refund.");
+    if (p.provider === "razorpay") requireKeys();
     const remaining = p.amount_paise - (await refundedSoFar(q, p.id));
     if (remaining <= 0) throw new ApiError(409, "fully_refunded", "This payment has already been refunded in full.");
     const amountPaise = input.amountRupees === null ? remaining : rupeesToPaise(input.amountRupees);
@@ -482,13 +485,18 @@ export async function adminRefund(actor: string, orderId: string, input: RefundI
       throw new ApiError(400, "invalid", `At most ${paiseToText(remaining)} can be refunded.`, { amount: `At most ${paiseToText(remaining)}` });
     }
     const id = newId("rfd");
+    // Money that came by UPI is sent back by hand from the UPI app; this records that it was.
+    const byHand = p.provider === "upi";
     await q(
-      "INSERT INTO refunds (id, payment_id, order_id, amount_paise, status, reason, source, created_by) VALUES ($1,$2,$3,$4,'requested',$5,'admin',$6)",
-      [id, p.id, orderId, amountPaise, reason, actor],
+      `INSERT INTO refunds (id, payment_id, order_id, amount_paise, status, reason, source, created_by, processed_at)
+       VALUES ($1,$2,$3,$4,$7,$5,'admin',$6, CASE WHEN $7 = 'processed' THEN now() END)`,
+      [id, p.id, orderId, amountPaise, reason, actor, byHand ? "processed" : "requested"],
     );
-    await audit({ type: "admin", id: actor }, "payment.refund_requested", { detail: { orderId, number: p.number, refundId: id, amountPaise, reason, full: amountPaise === remaining }, ip }, q);
-    return { id, paymentRowId: p.id, razorpayPaymentId: p.razorpay_payment_id, amountPaise, number: p.number };
+    if (byHand) await settleRefundStatus(q, p.id);
+    await audit({ type: "admin", id: actor }, "payment.refund_requested", { detail: { orderId, number: p.number, refundId: id, amountPaise, reason, full: amountPaise === remaining, ...(byHand ? { sentByHand: true } : {}) }, ip }, q);
+    return { id, paymentRowId: p.id, razorpayPaymentId: p.razorpay_payment_id, amountPaise, number: p.number, byHand };
   });
+  if (prep.byHand) return { id: prep.id, status: "processed", amountPaise: prep.amountPaise };
 
   let rf;
   try {
@@ -599,12 +607,15 @@ export async function giveUpUnpaidOrder(order: { id: string; number: string; age
  */
 export async function releaseUnpaidOrders(opts: { olderThanMinutes?: number; limit?: number } = {}): Promise<{ released: string[]; paid: string[]; waiting: string[] }> {
   const all = opts.olderThanMinutes === undefined ? null : Math.max(1, Math.floor(opts.olderThanMinutes));
-  const rows = await sql<{ id: string; number: string; created_at: Date; total: number; razorpay_order_id: string | null }>(
-    `SELECT o.id, o.number, o.created_at, o.total,
+  const rows = await sql<{ id: string; number: string; created_at: Date; total: number; razorpay_order_id: string | null; upi: boolean }>(
+    `SELECT o.id, o.number, o.created_at, o.total, u.order_id IS NOT NULL AS upi,
             (SELECT p.razorpay_order_id FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS razorpay_order_id
        FROM orders o
+      LEFT JOIN upi_payments u ON u.order_id = o.id
       WHERE o.payment_method = 'online' AND o.payment_status IN ('pending','failed') AND o.status = 'placed'
-        AND o.created_at < now() - make_interval(mins => CASE WHEN o.customer_id IS NULL THEN $1::int ELSE $2::int END)
+        -- A UPI order has a hold of its own, and none while its screenshot waits for the team.
+        AND CASE WHEN u.order_id IS NOT NULL THEN u.status IN ('waiting','rejected') AND u.hold_until < now()
+                 ELSE o.created_at < now() - make_interval(mins => CASE WHEN o.customer_id IS NULL THEN $1::int ELSE $2::int END) END
       ORDER BY o.created_at LIMIT $3`,
     [all ?? GUEST_HOLD_MINUTES, all ?? UNPAID_HOLD_MINUTES, Math.min(Math.max(1, opts.limit ?? 50), 200)],
   );
@@ -632,7 +643,7 @@ export async function releaseUnpaidOrders(opts: { olderThanMinutes?: number; lim
         }
       }
     }
-    if (await cancelUnpaid(r.id, "Online payment not completed in time")) out.released.push(r.number);
+    if (await cancelUnpaid(r.id, r.upi ? "UPI payment not received in time" : "Online payment not completed in time")) out.released.push(r.number);
   }
   // Released orders put counted stock back.
   if (out.released.length) invalidateCatalog();
@@ -724,6 +735,7 @@ export async function adminPaymentSummary(orderId: string): Promise<AdminPayment
   if (!o) return null;
   const payments = await sql<{
     id: string;
+    provider: "razorpay" | "upi";
     razorpay_order_id: string;
     razorpay_payment_id: string | null;
     amount_paise: number;
@@ -735,7 +747,7 @@ export async function adminPaymentSummary(orderId: string): Promise<AdminPayment
     paid_at: Date | null;
     created_at: Date;
   }>(
-    `SELECT id, razorpay_order_id, razorpay_payment_id, amount_paise, status, method, error_description, failed_attempts, verified_via, paid_at, created_at
+    `SELECT id, provider, razorpay_order_id, razorpay_payment_id, amount_paise, status, method, error_description, failed_attempts, verified_via, paid_at, created_at
        FROM payments WHERE order_id = $1 ORDER BY created_at`,
     [orderId],
   );
@@ -764,6 +776,7 @@ export async function adminPaymentSummary(orderId: string): Promise<AdminPayment
     [orderId],
   );
 
+  const upi = await upiForAdmin(orderId);
   const paid = payments.find((p) => p.status === "paid");
   const paidPaise = paid?.amount_paise ?? 0;
   const refundedPaise = refunds.filter((r) => r.status !== "failed").reduce((n, r) => n + r.amount_paise, 0);
@@ -775,7 +788,8 @@ export async function adminPaymentSummary(orderId: string): Promise<AdminPayment
     method: o.payment_method,
     status: o.payment_status,
     configured: onlinePaymentsEnabled(),
-    payments: payments.map((p) => ({
+    upi,
+    payments: payments.filter((p) => p.provider === "razorpay").map((p) => ({
       id: p.id,
       razorpayOrderId: p.razorpay_order_id,
       razorpayPaymentId: p.razorpay_payment_id,
@@ -812,8 +826,8 @@ export async function adminPaymentSummary(orderId: string): Promise<AdminPayment
 
 const dayFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
-type PayRow = { id: string; status: string; payment_method: PaymentMethod; payment_status: PaymentStatus; paid_at: Date | null };
-const PAY_COLS = "id, status, payment_method, payment_status, paid_at";
+type PayRow = { id: string; status: string; payment_method: PaymentMethod; payment_status: PaymentStatus; paid_at: Date | null; upi: UpiStatus | null };
+const PAY_COLS = "id, status, payment_method, payment_status, paid_at, (SELECT u.status FROM upi_payments u WHERE u.order_id = orders.id) AS upi";
 
 /**
  * Payment facts for a signed-in customer's own order (identity from the session: pass the
@@ -849,13 +863,18 @@ async function paymentView(o: PayRow | undefined): Promise<CustomerPaymentView |
         ? o.payment_method === "cod" ? "Paid on delivery" : "Paid"
         : o.payment_method === "counter" ? "Pay at the shop counter" : "Pay later: we confirm payment with you";
   } else if (o.payment_status === "paid") {
-    label = o.paid_at ? `Paid online on ${dayFmt.format(new Date(o.paid_at))}` : "Paid online";
+    const how = o.upi ? "Paid by UPI" : "Paid online";
+    label = o.paid_at ? `${how} on ${dayFmt.format(new Date(o.paid_at))}` : how;
   } else if (o.payment_status === "refunded") {
     label = inProgress ? `Refund of ${paiseToText(refundedPaise)} in progress` : "Refunded in full";
   } else if (o.payment_status === "partially_refunded") {
     label = `${inProgress ? "Refund in progress" : "Refunded"}: ${paiseToText(refundedPaise)}`;
+  } else if (o.upi === "submitted") {
+    label = "Screenshot received: we're checking your UPI payment";
   } else if (o.status === "cancelled") {
     label = "Payment not received; order cancelled";
+  } else if (o.upi) {
+    label = o.upi === "rejected" ? "Your payment screenshot wasn't accepted: see this order on riderzpro.com" : "Waiting for your UPI payment: pay it on this order's page on riderzpro.com";
   } else {
     label = o.payment_status === "failed" ? "Payment didn't go through" : PAYMENT_STATUS_LABELS.pending;
   }

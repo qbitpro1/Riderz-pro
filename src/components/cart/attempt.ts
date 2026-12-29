@@ -61,8 +61,8 @@ function fingerprint(body: unknown): string {
   return `${s.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
 }
 
-export type OrderAnswer = { order: { number: string; total: number }; payment: OnlinePaymentStart | null; paid: boolean };
-type Known = { number: string; total: number; status: string; paid: boolean; cod: boolean };
+export type OrderAnswer = { order: { number: string; total: number }; payment: OnlinePaymentStart | null; paid: boolean; /** To be paid by UPI on the order's own page. */ upi?: true };
+type Known = { number: string; total: number; status: string; paid: boolean; cod: boolean; upi?: true };
 
 /** Codes after which the same press may still turn into an order. Any other refusal ends it. */
 const STILL_OPEN = new Set(["in_progress", "rate_limited", "bad_response", "signed_out"]);
@@ -79,7 +79,7 @@ export async function sendOrder(body: Record<string, unknown>): Promise<OrderAns
   else if (before) {
     const { order } = await api<{ order: Known | null }>("/api/orders", { method: "DELETE", once: before.key });
     write(null);
-    if (order && order.status !== "cancelled") return { order, payment: null, paid: order.paid, cod: order.cod, earlier: true };
+    if (order && order.status !== "cancelled") return { order, payment: null, paid: order.paid, cod: order.cod, upi: order.upi, earlier: true };
   }
   write({ key, print, at: Date.now() });
   try {

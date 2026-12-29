@@ -24,7 +24,7 @@ export const POST = route(async (req: Request) => {
   if (kind === "product_image") await rateLimit(`upload-photo:${vendor.id}`, 5000, 60 * 60);
   else await rateLimit(`upload:${vendor.id}`, 120, 60 * 60);
   const file = form.get("file");
-  if (!FILE_KINDS.includes(kind)) throw new ApiError(400, "bad_kind", "Unknown file type.");
+  if (!FILE_KINDS.includes(kind) || kind === "payment_proof") throw new ApiError(400, "bad_kind", "Unknown file type.");
   if (!(file instanceof File)) throw new ApiError(400, "no_file", "Choose a file to upload.");
 
   const allowed =

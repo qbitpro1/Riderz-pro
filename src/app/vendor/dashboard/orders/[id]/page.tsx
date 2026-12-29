@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, FileText } from "lucide-react";
 import { OrderActions } from "@/components/vendor/orders/OrderActions";
 import { HandOverButton } from "@/components/vendor/orders/HandOverButton";
+import { UpiProof } from "@/components/vendor/orders/UpiProof";
 import { StatusBadge } from "@/components/vendor/orders/StatusBadge";
 import { fmtDateTime } from "@/components/vendor/orders/format";
 import { rupees } from "@/lib/format";
@@ -124,9 +125,10 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
             <p className="px-5 pb-4 text-xs text-ash">
               {order.cod
                 ? `Cash on delivery${order.codCollect && order.codCollect > order.subtotal ? `: the parcel collects ${rupees(order.codCollect)}, including the delivery charge` : ""}.`
-                : "Paid online. Collect nothing from the customer."}
+                : `${order.upi ? "Paid by UPI" : "Paid online"}. Collect nothing from the customer.`}
             </p>
           )}
+          {order.upi && <div className="px-5 pb-5"><UpiProof upi={order.upi} /></div>}
         </section>
 
         <div className="space-y-6">

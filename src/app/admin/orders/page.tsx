@@ -8,6 +8,7 @@ import { VENDOR_ORDER_LABELS } from "@/lib/vendor/types";
 import { PAYMENT_STATUS_LABELS } from "@/lib/payments/types";
 import { PAYMENT_TONE } from "@/components/admin/orders/PaymentCard";
 import { adminPage } from "@/lib/server/admin-auth";
+import { upiToCheckCount } from "@/lib/server/upi";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -23,15 +24,16 @@ const ORDER_TONE: Record<OrderStatus, string> = {
   cancelled: "text-danger border-danger/40",
 };
 
-export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string }> }) {
+export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; upi?: string }> }) {
   await adminPage("orders.view", "/admin/orders");
   const sp = await searchParams;
   const status = ORDER_STATUSES.find((s) => s === sp.status);
   const q = (sp.q ?? "").slice(0, 80);
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
-  const { orders, total, counts } = await listAdminOrders({ status, q, page });
+  const upi = sp.upi === "1";
+  const [{ orders, total, counts }, toCheck] = await Promise.all([listAdminOrders({ status, q, page, upiToCheck: upi }), upiToCheckCount()]);
   const pages = Math.max(1, Math.ceil(total / ADMIN_ORDERS_PER_PAGE));
-  const href = (s?: string, p = 1) => `/admin/orders?${new URLSearchParams({ ...(s ? { status: s } : {}), ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) }).toString()}`;
+  const href = (s?: string, p = 1) => `/admin/orders?${new URLSearchParams({ ...(s ? { status: s } : {}), ...(q ? { q } : {}), ...(upi ? { upi: "1" } : {}), ...(p > 1 ? { page: String(p) } : {}) }).toString()}`;
   const all = Object.values(counts).reduce((n, c) => n + c, 0);
 
   return (
@@ -43,12 +45,20 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
           Every order placed on the site, newest first, with each seller&apos;s part and its status.
         </p>
 
+        {(toCheck > 0 || upi) && (
+          <p role="status" className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-chalk">
+            <span>{toCheck === 0 ? "No UPI payment is waiting for you." : `${toCheck} UPI payment${toCheck === 1 ? "" : "s"} to check.`}</span>
+            <Link href={upi ? "/admin/orders" : "/admin/orders?upi=1"} className="font-semibold text-accent underline underline-offset-4">{upi ? "Show all orders" : "Show them"}</Link>
+          </p>
+        )}
+
         <form action="/admin/orders" method="get" role="search" className="mt-6 flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-64">
             <label className="label" htmlFor="q">Search</label>
             <input id="q" name="q" defaultValue={q} className="field" placeholder="Order number, name or mobile" maxLength={80} />
           </div>
           {status && <input type="hidden" name="status" value={status} />}
+          {upi && <input type="hidden" name="upi" value="1" />}
           <button type="submit" className="btn btn-primary btn-sm">Search</button>
         </form>
 
@@ -76,7 +86,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                     <p className="font-display text-xl font-extrabold tnum">{rupees(o.total)}</p>
                     <span className={`chip mt-1 bg-transparent ${ORDER_TONE[o.status]}`}>{ORDER_STATUS_LABELS[o.status]}</span>
                     {o.paymentMethod === "online" && (
-                      <span className={`chip mt-1 ml-1 bg-transparent ${PAYMENT_TONE[o.paymentStatus]}`}>{PAYMENT_STATUS_LABELS[o.paymentStatus]}</span>
+                      <span className={`chip mt-1 ml-1 bg-transparent ${PAYMENT_TONE[o.paymentStatus]}`}>{o.upi === "submitted" ? "Check UPI payment" : `${o.upi ? "UPI · " : ""}${PAYMENT_STATUS_LABELS[o.paymentStatus]}`}</span>
                     )}
                     {o.paymentMethod === "cod" && (
                       <span className={`chip mt-1 ml-1 bg-transparent ${o.paymentStatus === "paid" ? PAYMENT_TONE.paid : "border-gold/40 text-gold"}`}>

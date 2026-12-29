@@ -65,7 +65,7 @@ export default async function AdminHub({ searchParams }: { searchParams: Promise
     { href: "/admin/riderzpro-store", perm: "sellers", title: "Riderzpro store", text: "Riderzpro's own seller login, for its prices, stock and products.", icon: Store },
     { href: "/admin/vendor-products", perm: "sellers", title: "Seller products", text: "Approve new products and edits to live ones.", icon: PackageCheck, count: counts?.products },
     { href: "/admin/change-requests", perm: "sellers", title: "Bank changes", text: "Verify and approve payout account changes.", icon: Landmark, count: counts?.changeRequests },
-    { href: "/admin/orders", perm: "orders.view", title: "Orders", text: `Every order: confirm, cancel, returns.${counts?.newOrders ? ` ${counts.newOrders} to confirm.` : ""}`, icon: ShoppingBag, count: counts?.newOrders },
+    { href: "/admin/orders", perm: "orders.view", title: "Orders", text: `Every order: confirm, cancel, returns.${counts?.newOrders ? ` ${counts.newOrders} to confirm or check.` : ""}`, icon: ShoppingBag, count: counts?.newOrders },
     { href: "/admin/refunds", perm: "orders.view", title: "Refunds", text: "Online money that has to go back: cancelled, returned or paid twice.", icon: Undo2, count: refundsDue },
     { href: "/admin/payouts", perm: "payouts", title: "Payouts", text: "Settlements due and payments made to sellers.", icon: Banknote },
     { href: "/admin/support", perm: "support", title: "Seller support", text: "Tickets raised from the seller portal.", icon: LifeBuoy, count: counts?.tickets },

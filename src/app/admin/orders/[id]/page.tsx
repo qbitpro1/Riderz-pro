@@ -15,6 +15,7 @@ import { adminOrderDetail } from "@/lib/server/orders";
 import { adminPaymentSummary } from "@/lib/server/payments";
 import { PaymentCard } from "@/components/admin/orders/PaymentCard";
 import { adminPage } from "@/lib/server/admin-auth";
+import { can } from "@/lib/admin/roles";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -43,7 +44,7 @@ function Items({ items }: { items: OrderItemView[] }) {
 }
 
 export default async function AdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await adminPage("orders.view", "/admin/orders");
+  const me = await adminPage("orders.view", "/admin/orders");
   const order = await adminOrderDetail((await params).id);
   if (!order) notFound();
   const payment = await adminPaymentSummary(order.id);
@@ -58,7 +59,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <h1 className="display-2">{order.number}</h1>
         <p className="mt-3 text-sm text-ash">
           {ORDER_STATUS_LABELS[order.status]} · placed {fmtDateTime(order.createdAt)} via {order.channel}
-          {order.paymentMethod === "online" ? ` · ${PAYMENT_STATUS_LABELS[order.paymentStatus]}` : ""}
+          {order.paymentMethod === "online" ? ` · ${order.upi ? "UPI, " : ""}${order.upi === "submitted" ? "screenshot to check" : PAYMENT_STATUS_LABELS[order.paymentStatus].toLowerCase()}` : ""}
           {order.paymentMethod === "cod" ? ` · Cash on delivery${order.paymentStatus === "paid" ? ", paid" : order.codCollect ? `: collect ${rupees(order.codCollect.total)}` : ""}` : ""}
         </p>
         {(order.status === "confirmed" || order.status === "completed") && (
@@ -131,11 +132,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
               </dl>
             </div>
 
-            {payment && <PaymentCard orderId={order.id} summary={payment} />}
+            {payment && <PaymentCard orderId={order.id} summary={payment} cancelled={order.status === "cancelled"} canDecide={can(me.role, "orders")} />}
 
             <div className="card p-5">
               <h2 className="eyebrow mb-3">Order status</h2>
-              <OrderStatusButtons ownDelivered={order.own.deliveredAt !== null} orderId={order.id} status={order.status} paymentMethod={order.paymentMethod} paymentStatus={order.paymentStatus} />
+              <OrderStatusButtons ownDelivered={order.own.deliveredAt !== null} orderId={order.id} status={order.status} paymentMethod={order.paymentMethod} paymentStatus={order.paymentStatus} upi={order.upi !== null} />
               {order.parts.length > 0 && (
                 <p className="mt-3 text-xs text-dim">
                   Orders with seller parts close on their own once every part is delivered, cancelled or returned.

@@ -9,7 +9,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     await requireAdmin("sellers");
     const f = await loadFile((await params).id);
-    if (!f) return new Response("Not found", { status: 404 });
+    // A payment screenshot belongs to the orders team, not to those who check sellers (/api/payment-proofs/[id]).
+    if (!f || f.kind === "payment_proof") return new Response("Not found", { status: 404 });
     return await fileResponse(req, f, "private");
   } catch (err) {
     return fail(err);

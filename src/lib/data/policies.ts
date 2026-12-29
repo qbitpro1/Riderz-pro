@@ -1,6 +1,7 @@
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { SITE } from "@/lib/data/site";
-import { cashLimit, paysCash, paysOnline } from "@/lib/payments/ways";
+import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
+import { UPI_HOLD_HOURS, UPI_PAYEE } from "@/lib/payments/upi";
 import { gstRegistered, invoiceSupplier } from "@/lib/invoice/supplier";
 import { FREE_SHIPPING_OVER, SHIPPING_FEE } from "@/lib/store/shipping";
 
@@ -30,6 +31,7 @@ const PRICES = GST ? "Prices shown online include GST unless stated otherwise." 
 /** The pages explain only the ways to pay the checkout offers today. */
 const ONLINE = paysOnline();
 const CASH = paysCash();
+const UPI = paysUpi();
 
 const env = (k: string) => (process.env[k] ?? "").trim();
 
@@ -272,6 +274,13 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "how-to-pay",
         heading: "How to pay",
         body: [
+          ...(UPI
+            ? [
+                `Pay by UPI: sign in, place the order, and its page shows a QR code for the exact amount. Scan it with any UPI app, check that the name is ${UPI_PAYEE}, pay, and send us the screenshot on the same page. The UPI transaction ID is optional and helps us find your payment faster.`,
+                `We confirm the order once we have seen the money in our account. Until you send a screenshot we hold your items for ${UPI_HOLD_HOURS} hours; after that the order is cancelled. If you paid and the order was cancelled, open it in My orders and send the screenshot: we return the money or help you order again.`,
+                `We never ask for your UPI PIN, a card number or a one-time code, and never by phone. You don't need a PIN to receive a refund.`,
+              ]
+            : []),
           ...(ONLINE
             ? [
                 "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through, and its bill is in My orders.",
@@ -283,7 +292,7 @@ export const SUPPORT_POLICIES: Policy[] = [
                 `Cash on delivery: signed in, on orders up to ${cashLimit()}, you can choose to pay in cash or by UPI when the order arrives. We may call to confirm a cash on delivery order before it ships. A refund on a cash on delivery order is paid to your bank account or UPI.`,
               ]
             : []),
-          ...(ONLINE || CASH ? [] : ["Ordering on the website is paused. Send us a message and we will help you."]),
+          ...(ONLINE || CASH || UPI ? [] : ["Ordering on the website is paused. Send us a message and we will help you."]),
         ],
       },
       {
@@ -297,7 +306,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "refund-method",
         heading: "Refunds",
         body: [
-          "Refunds go back to the original payment method (for cash on delivery, your bank account or UPI) within 5 working days of the item reaching us. For online payments, your bank may take a few more working days to show the refund.",
+          "Refunds go back to the original payment method (for UPI, the account you paid from; for cash on delivery, your bank account or UPI) within 5 working days of the item reaching us. For online payments, your bank may take a few more working days to show the refund.",
         ],
       },
     ],
@@ -336,7 +345,8 @@ export const LEGAL_POLICIES: Policy[] = [
           "Your account: your name, mobile number and/or email address, your password if you set one (stored only as a one-way hash), your saved delivery addresses, wishlist and car.",
           "If you choose \"Continue with Google\", Google gives us the name and email address of the Google account you pick, and we use them to open or find your Riderzpro account. We never see your Google password, and we don't keep your Google photo or look at anything else in your Google account.",
           "Your orders: the items, the delivery details you give at checkout (name, phone, email, address and, if you choose \"Detect my location\", your location at that moment) and the order history, so we can deliver, honour warranties and answer questions. Messages you send us from the help form are kept with them.",
-          "Online payments are taken by Razorpay on its own secure page. We never see or store your card, UPI or bank details; we keep the payment reference, amount and status.",
+          ...(UPI ? ["If you pay by UPI, we keep the payment screenshot you send us, the transaction ID if you give it, the amount and whether we accepted it. Our team and, once we accept it, the sellers of your order can see the screenshot. It may show your name, UPI ID and bank, so cover anything you don't want us to see except the amount, date, status and transaction ID."] : []),
+          ...(ONLINE ? ["Online payments are taken by Razorpay on its own secure page. We never see or store your card, UPI or bank details; we keep the payment reference, amount and status."] : []),
           "If you order on a seller's shop screen in their store, we keep your name and mobile number with that order.",
           "Enquiries that reach us through the website, by phone or by email, with the vehicle details we need to confirm fitment (make, model, variant and year).",
         ],
@@ -370,7 +380,7 @@ export const LEGAL_POLICIES: Policy[] = [
         heading: "Who we share it with",
         body: [
           "The seller of any marketplace item you order (your name, phone and delivery address, to fulfil it), our delivery riders and logistics partners, for delivery.",
-          "Service providers who process it for us: Razorpay (payments), our email and SMS providers (sign-in codes, order confirmations and delivery alerts), Anthropic (the AI assistant) and OpenStreetMap services (maps, routes and turning a location into an address).",
+          `Service providers who process it for us: ${ONLINE ? "Razorpay (payments), " : ""}our email and SMS providers (sign-in codes, order confirmations and delivery alerts), Anthropic (the AI assistant) and OpenStreetMap services (maps, routes and turning a location into an address).`,
           "Google, only if you choose \"Continue with Google\": Google learns that you signed in to Riderzpro, under its own privacy policy. We don't tell Google what you look at or buy.",
           "Google Translate, only if you choose a language other than English: the text of the pages you view, including your own account and order pages, is sent to Google to be translated, under Google's privacy policy. Switch back to English to stop it.",
           "We never sell personal data, and we do not share your vehicle details with third-party marketers.",
@@ -436,7 +446,7 @@ export const LEGAL_POLICIES: Policy[] = [
         id: "orders-and-prices",
         heading: "Orders, prices and estimates",
         body: [
-          `${PRICES} ${ONLINE ? "Orders paid online at checkout go through Razorpay and are confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. " : ""}${CASH ? "Cash on delivery orders are confirmed by us before they ship. " : ""}${STUDIO_SERVICES_LIVE ? "Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check." : ""}`.trim(),
+          `${PRICES} ${ONLINE ? "Orders paid online at checkout go through Razorpay and are confirmed once the payment goes through; an order not paid within 30 minutes is cancelled. " : ""}${UPI ? `Orders paid by UPI are confirmed once we have seen the payment in our account; one without a payment screenshot after ${UPI_HOLD_HOURS} hours is cancelled. ` : ""}${CASH ? "Cash on delivery orders are confirmed by us before they ship. " : ""}${STUDIO_SERVICES_LIVE ? "Build configurator totals are estimates: they become binding only in a written quote issued after a fitment check." : ""}`.trim(),
           "We honour a written quote for 15 days. Where a part price moves because of an import duty or exchange rate change, we tell you before proceeding and you may cancel free of charge.",
         ],
       },

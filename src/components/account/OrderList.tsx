@@ -17,8 +17,8 @@ export function OrderList({ orders }: { orders: AccountOrderSummary[] }) {
             </div>
             <div className="flex items-center gap-4 text-sm">
               <span className="text-dim">{fmtDay(o.createdAt)}</span>
-              <span className={`rounded-sm px-2 py-0.5 text-xs font-bold ${o.status === "cancelled" ? "bg-danger/10 text-danger" : "bg-tint/5 text-chalk"}`}>
-                {ORDER_STATUS_TEXT[o.status]}
+              <span className={`rounded-sm px-2 py-0.5 text-xs font-bold ${o.status === "cancelled" ? "bg-danger/10 text-danger" : o.upi ? "bg-gold/10 text-gold" : "bg-tint/5 text-chalk"}`}>
+                {o.upi ? (o.upi === "submitted" ? "Checking payment" : "Payment needed") : ORDER_STATUS_TEXT[o.status]}
               </span>
               <span className="font-semibold text-chalk tnum">{rupees(o.total)}</span>
             </div>

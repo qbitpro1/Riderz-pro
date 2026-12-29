@@ -23,6 +23,8 @@ import { emailTeamNewOrder, onOrderConfirmedMessages } from "./order-emails";
 import { codMaxTotal } from "./cod";
 import { giveReceipt } from "./customer-invoice";
 import { codCollection, type CodCollection } from "@/lib/payments/cod-collect";
+import { proofHref, UPI_HOLD_HOURS, UPI_MAX_OPEN, type UpiStatus } from "@/lib/payments/upi";
+import { paysUpi } from "@/lib/payments/ways";
 import { GUEST_MAX_PIECES, GUEST_MAX_QTY, GUEST_MAX_UNPAID, type PaymentMethod, type PaymentStatus } from "@/lib/payments/types";
 
 /**
@@ -242,7 +244,9 @@ export async function placeOrder(
   request: { key: string; hash: string } | null = null,
 ): Promise<PlacedOrderRecord> {
   const { customer } = input;
-  const method = input.paymentMethod;
+  // Paying by UPI is an online order that waits for its money (upi.ts), with a row of its own beside it.
+  const upi = input.paymentMethod === "upi";
+  const method = upi ? "online" : input.paymentMethod;
   if (!customerId) await checkGuestOrder(input);
 
   /* ---- 1. price every line from the server's own data ---- */
@@ -253,7 +257,7 @@ export async function placeOrder(
   /** The limit is on what is collected at the door: after a coupon. */
   const withinCash = (t: number) => {
     if (method === "cod" && t > codMaxTotal()) {
-      throw new ApiError(409, "cod_limit", `Cash on delivery is for orders up to ₹${codMaxTotal().toLocaleString("en-IN")}. Please pay online for this order.`);
+      throw new ApiError(409, "cod_limit", `Cash on delivery is for orders up to ₹${codMaxTotal().toLocaleString("en-IN")}. Please pay ${paysUpi() ? "by UPI" : "online"} for this order.`);
     }
   };
 
@@ -302,6 +306,21 @@ export async function placeOrder(
       if (rows[0]) number = rows[0].number;
     }
     if (!number) throw new ApiError(503, "busy", "We couldn't create your order just now. Please try again.");
+    if (upi) {
+      if (total <= 0) throw new ApiError(409, "nothing_to_pay", "There is nothing to pay for this order. Please choose cash on delivery.");
+      // Counted with the customer's row locked, so presses at the same moment can't go past the limit. NO KEY: the
+      // order just inserted already shares a lock on that row, and a full FOR UPDATE would wait for the other press's.
+      await q("SELECT id FROM customers WHERE id = $1 FOR NO KEY UPDATE", [customerId]);
+      const open = await q<{ n: number }>(
+        `SELECT count(*)::int AS n FROM upi_payments u JOIN orders o ON o.id = u.order_id
+          WHERE o.customer_id = $1 AND o.status = 'placed' AND u.status IN ('waiting','rejected')`,
+        [customerId],
+      );
+      if ((open[0]?.n ?? 0) >= UPI_MAX_OPEN) {
+        throw new ApiError(409, "upi_open", `You have ${UPI_MAX_OPEN} orders waiting for payment. Pay one of them in My orders first.`);
+      }
+      await q("INSERT INTO upi_payments (order_id, amount, hold_until) VALUES ($1, $2, now() + make_interval(hours => $3))", [orderId, total, UPI_HOLD_HOURS]);
+    }
     if (coupon) await recordRedemption(q, { couponId: coupon.couponId, orderId, phone: customer.mobile, saved: coupon.saved });
 
     // One part per vendor.
@@ -379,7 +398,7 @@ export async function placeOrder(
       });
     }
     await audit({ type: "customer", id: sha256(customer.mobile).slice(0, 12) }, "order.place", {
-      detail: { number, total, vendorParts: placed.length, paymentMethod: method, ...(input.couponCode ? { coupon: input.couponCode, discount } : {}) },
+      detail: { number, total, vendorParts: placed.length, paymentMethod: input.paymentMethod, ...(input.couponCode ? { coupon: input.couponCode, discount } : {}) },
     });
     // Online orders are confirmed when the Razorpay payment captures (via webhook/verify onOrderConfirmed),
     // and the team hears about them then; about a cash-on-delivery order now.
@@ -427,6 +446,9 @@ export async function cancelUnpaidOnlineOrder(q: Query, orderId: string, reason:
     )
   )[0];
   if (!o || o.payment_method !== "online" || o.status !== "placed" || !["pending", "failed"].includes(o.payment_status)) return false;
+  // A UPI screenshot is waiting for the team: the customer says they paid, so a person decides.
+  const upi = (await q<{ status: string }>("SELECT status FROM upi_payments WHERE order_id = $1", [orderId]))[0];
+  if (upi?.status === "submitted") return false;
   const parts = await q<{ id: string }>(
     "SELECT id FROM vendor_orders WHERE order_id = $1 AND status IN ('new','accepted','packed') ORDER BY id FOR UPDATE",
     [orderId],
@@ -445,6 +467,11 @@ export async function cancelUnpaidOnlineOrder(q: Query, orderId: string, reason:
   await audit({ type: "system", id: "payments" }, "order.payment_expired", { detail: { orderId, number: o.number, parts: parts.length, reason } }, q);
   return true;
 }
+
+/** SQL value: the approved UPI screenshot of order `o` as { file, reference }, or null. */
+export const UPI_PROOF_SQL = "(SELECT json_build_object('file', p.file_id, 'reference', p.reference) FROM upi_proofs p WHERE p.order_id = o.id AND p.decision = 'approved')";
+export type UpiProofRow = { file: string; reference: string | null } | null;
+export const upiPaid = (p: UpiProofRow) => p && { imageUrl: proofHref(p.file), reference: p.reference };
 
 /** SQL condition: an online order still waiting for its money. Sellers never see or act on these. */
 export const AWAITING_PAYMENT_SQL = "(o.payment_method = 'online' AND o.payment_status IN ('pending','failed'))";
@@ -542,6 +569,7 @@ type ListRow = {
   pincode: string;
   channel: string;
   payment_method: string;
+  upi_proof: UpiProofRow;
   item_count: number;
   first_title: string | null;
 };
@@ -549,7 +577,7 @@ type ListRow = {
 export async function listVendorOrders(vendorId: string, status?: VendorOrderStatus): Promise<VendorOrderListItem[]> {
   const rows = await sql<ListRow>(
     `SELECT vo.id, vo.status, vo.subtotal, vo.courier, vo.tracking_number, vo.created_at,
-            o.number, o.customer_name, o.city, o.state, o.pincode, o.channel, o.payment_method,
+            o.number, o.customer_name, o.city, o.state, o.pincode, o.channel, o.payment_method, ${UPI_PROOF_SQL} AS upi_proof,
             COALESCE((SELECT sum(i.qty) FROM order_items i WHERE i.vendor_order_id = vo.id), 0)::int AS item_count,
             (SELECT i.title FROM order_items i WHERE i.vendor_order_id = vo.id ORDER BY i.title LIMIT 1) AS first_title
        FROM vendor_orders vo JOIN orders o ON o.id = vo.order_id
@@ -573,6 +601,7 @@ export async function listVendorOrders(vendorId: string, status?: VendorOrderSta
     trackingNumber: r.tracking_number,
     shopScreen: r.channel === "store",
     cod: r.payment_method === "cod",
+    upi: upiPaid(r.upi_proof),
   }));
 }
 
@@ -599,7 +628,7 @@ export async function vendorOrderDetail(vendorId: string, id: string): Promise<V
       `SELECT vo.id, vo.order_id, vo.status, vo.subtotal, vo.courier, vo.tracking_number, vo.created_at, vo.cancel_reason, vo.commission_rate,
               vo.accepted_at, vo.packed_at, vo.shipped_at, vo.delivered_at, vo.cancelled_at, vo.returned_at,
               o.number, o.customer_name, o.customer_phone, o.address, o.city, o.state, o.pincode, o.notes,
-              o.channel, o.payment_method, o.payment_status,
+              o.channel, o.payment_method, o.payment_status, ${UPI_PROOF_SQL} AS upi_proof,
               0 AS item_count, NULL AS first_title
          FROM vendor_orders vo JOIN orders o ON o.id = vo.order_id
         WHERE vo.id = $1 AND vo.vendor_id = $2 AND NOT ${AWAITING_PAYMENT_SQL}`,
@@ -642,6 +671,7 @@ export async function vendorOrderDetail(vendorId: string, id: string): Promise<V
     returnedAt: iso(r.returned_at),
     shopScreen: r.channel === "store",
     cod: r.payment_method === "cod",
+    upi: upiPaid(r.upi_proof),
     codCollect: r.payment_method === "cod" ? ((await codToCollect(r.order_id))?.byParcel[r.id] ?? 0) : null,
     store: r.channel === "store" ? { pay: r.payment_method === "online" ? "online" : "counter", paid: r.payment_status === "paid" } : null,
     rider: await sql<{ name: string; status: "offered" | "accepted" | "picked_up" }>(
@@ -801,6 +831,7 @@ type AdminOrderRow = {
   paid_at: Date | null;
   created_at: Date;
   receipt_at: Date | null;
+  upi_status: UpiStatus | null;
 } & OwnPartRow;
 
 type PartRow = {
@@ -874,6 +905,7 @@ async function assembleAdminOrders(rows: AdminOrderRow[]): Promise<AdminOrder[]>
       channel: r.channel,
       paymentMethod: r.payment_method,
       paymentStatus: r.payment_status,
+      upi: r.upi_status,
       paidAt: iso(r.paid_at),
       createdAt: iso(r.created_at)!,
       parts: adminParts,
@@ -885,22 +917,22 @@ async function assembleAdminOrders(rows: AdminOrderRow[]): Promise<AdminOrder[]>
 }
 
 const ORDER_COLS =
-  "id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode, notes, subtotal, shipping, discount, coupon_code, total, channel, payment_method, payment_status, paid_at, created_at, receipt_at, " + OWN_PART_COLS;
+  "id, number, status, customer_name, customer_phone, customer_email, address, city, state, pincode, notes, subtotal, shipping, discount, coupon_code, total, channel, payment_method, payment_status, paid_at, created_at, receipt_at, (SELECT u.status FROM upi_payments u WHERE u.order_id = orders.id) AS upi_status, " + OWN_PART_COLS;
 
 export const ADMIN_ORDERS_PER_PAGE = 50;
 
 /** One page of orders, newest first, with how many match in all. */
-export async function listAdminOrders(opts: { status?: OrderStatus; q?: string; page?: number } = {}): Promise<{ orders: AdminOrder[]; total: number; counts: Record<string, number> }> {
+export async function listAdminOrders(opts: { status?: OrderStatus; q?: string; page?: number; /** Only orders whose UPI screenshot waits for the team, the longest waiting first. */ upiToCheck?: boolean } = {}): Promise<{ orders: AdminOrder[]; total: number; counts: Record<string, number> }> {
   const q = opts.q?.trim().slice(0, 80) || null;
   const page = Math.max(1, Math.floor(opts.page ?? 1));
-  const match = "($1::text IS NULL OR number ILIKE $1 OR customer_name ILIKE $1 OR customer_phone LIKE $1)";
+  const match = (opts.upiToCheck ? "EXISTS (SELECT 1 FROM upi_payments u WHERE u.order_id = orders.id AND u.status = 'submitted') AND " : "") + "($1::text IS NULL OR number ILIKE $1 OR customer_name ILIKE $1 OR customer_phone LIKE $1)";
   const counted = await sql<{ status: OrderStatus; n: number }>(`SELECT status, count(*)::int AS n FROM orders WHERE ${match} GROUP BY status`, [q ? containsPattern(q) : null]);
   const counts = Object.fromEntries(counted.map((c) => [c.status, c.n]));
   const total = opts.status ? (counts[opts.status] ?? 0) : counted.reduce((n, c) => n + c.n, 0);
   const rows = await sql<AdminOrderRow>(
     `SELECT ${ORDER_COLS} FROM orders
       WHERE ${match} AND ($2::text IS NULL OR status = $2)
-      ORDER BY created_at DESC, id LIMIT $3 OFFSET $4`,
+      ORDER BY created_at ${opts.upiToCheck ? "ASC" : "DESC"}, id LIMIT $3 OFFSET $4`,
     [q ? containsPattern(q) : null, opts.status ?? null, ADMIN_ORDERS_PER_PAGE, (page - 1) * ADMIN_ORDERS_PER_PAGE],
   );
   return { orders: await assembleAdminOrders(rows), total, counts };
@@ -1065,7 +1097,7 @@ export async function adminChangeOrderStatus(actor: string, orderId: string, to:
     }
     // An online order is confirmed by its payment, never by hand.
     if (to !== "cancelled" && row.payment_method === "online" && (row.payment_status === "pending" || row.payment_status === "failed")) {
-      throw new ApiError(409, "awaiting_payment", "This order hasn't been paid yet. It confirms itself when the payment arrives.");
+      throw new ApiError(409, "awaiting_payment", "This order hasn't been paid yet. It is confirmed when its payment is.");
     }
     if (to === "cancelled" && row.house_delivered_at) {
       throw new ApiError(409, "delivered", "Riderzpro's part of this order was delivered. Record a return instead of cancelling.");

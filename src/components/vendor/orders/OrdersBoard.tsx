@@ -8,6 +8,7 @@ import { ORDER_TABS, type OrderTabId, type VendorOrderListItem } from "./types";
 import { fmtDate } from "./format";
 import { OrderActions } from "./OrderActions";
 import { StatusBadge } from "./StatusBadge";
+import { UpiProof } from "./UpiProof";
 
 function summary(o: VendorOrderListItem) {
   const rest = o.itemCount - 1;
@@ -106,6 +107,7 @@ export function OrdersBoard({ orders, canAct, offlineOnly }: { orders: VendorOrd
                       <td className="px-4 py-3 text-right font-display font-bold tnum">
                         {rupees(o.subtotal)}
                         {o.cod && <p className="font-sans text-xs font-semibold text-gold">Cash on delivery</p>}
+                        {o.upi && <div className="mt-2"><UpiProof upi={o.upi} compact /></div>}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={o.status} />
@@ -134,6 +136,7 @@ export function OrdersBoard({ orders, canAct, offlineOnly }: { orders: VendorOrd
                   <p className="mt-3 text-sm">{summary(o)}</p>
                   <p className="mt-1 text-xs text-ash">{o.customerName} · {where(o)}</p>
                   {o.trackingNumber && <p className="mt-1 text-xs text-dim">{o.courier} · {o.trackingNumber}</p>}
+                  {o.upi && <div className="mt-3"><UpiProof upi={o.upi} compact /></div>}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-tint/8 pt-3">
                     <span className="font-display text-lg font-extrabold tnum">
                       {rupees(o.subtotal)}

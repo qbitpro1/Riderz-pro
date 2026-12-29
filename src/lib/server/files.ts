@@ -32,7 +32,9 @@ export type FileKind =
   | "car_photo"
   | "build_photo"
   /** A photo of a product in Riderzpro's own catalogue, uploaded by the team (no vendor). Always public. */
-  | "catalog_photo";
+  | "catalog_photo"
+  /** A customer's screenshot of a UPI payment (upi.ts). Never public: only /api/payment-proofs/[id] serves it. */
+  | "payment_proof";
 
 export const FILE_KINDS: FileKind[] = [
   "doc_pan",
@@ -47,6 +49,7 @@ export const FILE_KINDS: FileKind[] = [
   "car_photo",
   "build_photo",
   "catalog_photo",
+  "payment_proof",
 ];
 
 export const isDocument = (kind: FileKind) => kind.startsWith("doc_");
@@ -150,6 +153,11 @@ export async function saveFile(vendorId: string | null, kind: FileKind, file: Fi
     Buffer.from(bytes),
   ]);
   return { id, mime, size: bytes.length };
+}
+
+/** A file nothing points at any more (its upload was refused at the last moment). */
+export async function dropFile(id: string): Promise<void> {
+  await sql("DELETE FROM files WHERE id = $1", [id]);
 }
 
 /** What decides who may read a file; its bytes are read by fileResponse, once that is settled. */

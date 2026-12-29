@@ -23,6 +23,7 @@ import {
 import type { WishlistItem } from "@/components/wishlist/wishlistStore";
 import type { OrderStatus } from "@/components/admin/orders/types";
 import type { VendorOrderStatus } from "@/lib/vendor/types";
+import type { UpiStatus } from "@/lib/payments/upi";
 import { ApiError } from "./http";
 import { checkOtp } from "./otp";
 import { isDevLogin } from "@/lib/dev-login";
@@ -542,8 +543,8 @@ export async function listCustomerOrders(customerId: string): Promise<AccountOrd
         AND customer_phone = (SELECT mobile FROM customers WHERE id = $1 AND mobile_verified_at IS NOT NULL)`,
     [customerId],
   );
-  const rows = await sql<{ number: string; status: OrderStatus; created_at: Date; total: number; item_count: string; first_item: string | null }>(
-    `SELECT o.number, o.status, o.created_at, o.total,
+  const rows = await sql<{ number: string; status: OrderStatus; created_at: Date; total: number; item_count: string; first_item: string | null; upi: UpiStatus | null }>(
+    `SELECT o.number, o.status, o.created_at, o.total, (SELECT u.status FROM upi_payments u WHERE u.order_id = o.id) AS upi,
             (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) AS item_count,
             (SELECT title FROM order_items i WHERE i.order_id = o.id ORDER BY i.id LIMIT 1) AS first_item
        FROM orders o WHERE o.customer_id = $1 ORDER BY o.created_at DESC LIMIT 100`,
@@ -556,6 +557,7 @@ export async function listCustomerOrders(customerId: string): Promise<AccountOrd
     total: r.total,
     itemCount: Number(r.item_count),
     firstItem: r.first_item ?? "",
+    ...(r.upi && r.upi !== "approved" && r.status === "placed" ? { upi: r.upi } : {}),
   }));
 }
 

@@ -25,21 +25,33 @@ describe("texts about paying", () => {
   afterEach(() => void vi.unstubAllEnvs());
   const load = async (env: Record<string, string>) => {
     vi.resetModules();
-    for (const k of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "CASH_ON_DELIVERY", "COD_MAX_TOTAL"]) vi.stubEnv(k, env[k] ?? "");
+    for (const k of ["UPI_PAYMENTS", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "CASH_ON_DELIVERY", "COD_MAX_TOTAL"]) vi.stubEnv(k, env[k] ?? "");
     const { FAQ_GROUPS } = await import("./faq");
     const { SUPPORT_POLICIES } = await import("./policies");
     const { paysOnline, paysCash } = await import("@/lib/payments/ways");
     return { faq: JSON.stringify(FAQ_GROUPS), pay: JSON.stringify(SUPPORT_POLICIES.find((p) => p.slug === "payments")), online: paysOnline(), cash: paysCash() };
   };
-  it("offer only cash on delivery without Razorpay's keys, up to its limit", async () => {
-    const t = await load({ COD_MAX_TOTAL: "15000" });
+  it("offer UPI and cash up to 1,000 rupees as the shop is set up today, and say what a screenshot is kept for", async () => {
+    const t = await load({});
+    expect(t.faq).toMatch(/pay by UPI \(signed in: scan our QR code.*cash on delivery \(signed in, on orders up to ₹1,000\)/);
+    expect(t.pay).toMatch(/INDUS ENTERPRISES/);
+    expect(t.pay).not.toMatch(/Razorpay/);
+    const { LEGAL_POLICIES } = await import("./policies");
+    const privacy = JSON.stringify(LEGAL_POLICIES.find((p) => p.slug === "privacy"));
+    expect(privacy).toMatch(/payment screenshot you send us/);
+    expect(privacy).not.toMatch(/Razorpay/);
+    const { paymentReply } = await import("@/lib/server/assistant/web-local");
+    expect(paymentReply(false)).toMatch(/by UPI.*, or in cash or by UPI on delivery \(sign in first; orders up to ₹1,000\)/);
+  });
+  it("offer only cash on delivery without UPI and Razorpay's keys, up to its limit", async () => {
+    const t = await load({ UPI_PAYMENTS: "off", COD_MAX_TOTAL: "15000" });
     expect([t.online, t.cash]).toEqual([false, true]);
     expect(t.faq).not.toMatch(/Razorpay/);
     expect(t.pay).not.toMatch(/Razorpay/);
     expect(t.faq).toMatch(/cash on delivery \(signed in, on orders up to ₹15,000\)/);
   });
   it("and the assistant says the same", async () => {
-    await load({ COD_MAX_TOTAL: "15000" });
+    await load({ UPI_PAYMENTS: "off", COD_MAX_TOTAL: "15000" });
     const { paymentReply } = await import("@/lib/server/assistant/web-local");
     expect(paymentReply(false)).toBe("At checkout you can pay in cash or by UPI on delivery (sign in first; orders up to ₹15,000).");
     expect(paymentReply(true)).toMatch(/online with UPI.*, or in cash/);
