@@ -39,12 +39,16 @@ const env = (k: string) => (process.env[k] ?? "").trim();
  * the same server settings as the invoice (INVOICE_LEGAL_NAME, INVOICE_GSTIN, INVOICE_ADDRESS) and
  * GRIEVANCE_OFFICER_NAME / _EMAIL / _PHONE, at build time, so the pages change with a rebuild and no
  * code change. Lines whose setting is empty are left out rather than filled with a guess.
+ *
+ * The owner wants the company behind the GSTIN on tax invoices only, so these pages name it only with
+ * SHOW_COMPANY_ON_SITE=true. The rules above ask for the legal name: see docs/DEPLOY.md.
  */
 export function businessDetails() {
+  const show = env("SHOW_COMPANY_ON_SITE") === "true";
   return {
-    legalName: env("INVOICE_LEGAL_NAME") || SITE.legalName,
-    gstin: invoiceSupplier()?.gstin ?? "",
-    address: env("INVOICE_ADDRESS"),
+    legalName: (show && env("INVOICE_LEGAL_NAME")) || SITE.legalName,
+    gstin: (show && invoiceSupplier()?.gstin) || "",
+    address: show ? env("INVOICE_ADDRESS") : "",
     officer: {
       name: env("GRIEVANCE_OFFICER_NAME"),
       email: env("GRIEVANCE_OFFICER_EMAIL") || SITE.email,
@@ -282,7 +286,7 @@ export const SUPPORT_POLICIES: Policy[] = [
             : []),
           ...(ONLINE
             ? [
-                "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through, and its bill is in My orders.",
+                "Pay online at checkout: complete the payment securely with Razorpay by UPI, card, netbanking or wallet. Your order is confirmed as soon as the payment goes through. Its bill is in My orders once it is delivered.",
                 "If an online payment isn't completed within 30 minutes, the order is cancelled and nothing is charged. If money left your account anyway, it is refunded.",
               ]
             : []),

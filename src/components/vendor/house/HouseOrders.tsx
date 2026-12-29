@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { FileText } from "lucide-react";
 import { rupees } from "@/lib/format";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { OwnPartActions, OwnPartFacts } from "@/components/orders/OwnPartActions";
@@ -89,6 +91,11 @@ function Order({ o, onMoved }: { o: HouseOrder; onMoved: (now: HouseOrder) => vo
             <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => setAsking(true)}>Cancel order</button>
           )}
         </div>
+      )}
+      {o.billed && (
+        <Link href={`/vendor/dashboard/orders/${o.id}/invoice`} className="btn btn-outline btn-sm mt-3">
+          <FileText size={14} aria-hidden /> Bill
+        </Link>
       )}
       {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
     </li>

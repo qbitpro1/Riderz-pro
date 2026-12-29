@@ -1,39 +1,27 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { OrderReceiptView } from "@/components/invoice/OrderReceiptView";
-import { CustomerInvoice, InvoiceFrame, InvoiceNotice } from "@/components/invoice/CustomerInvoice";
+import { BillView, isBill } from "@/components/invoice/BillView";
+import { InvoiceFrame } from "@/components/invoice/CustomerInvoice";
 import { customerInvoiceFor } from "@/lib/server/customer-invoice";
 import { customerPage } from "@/lib/server/customers";
+import { customerSellerBill } from "@/lib/server/seller-bills";
 
 export const metadata: Metadata = { title: "Bill", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Params = { params: Promise<{ number: string }> };
+type Props = { params: Promise<{ number: string }>; searchParams: Promise<{ part?: string | string[] }> };
 
-/** The bill of one of the customer's own orders: Riderzpro's tax invoice, or the order receipt. */
-export default async function OrderInvoicePage({ params }: Params) {
+/** A bill of one of the customer's own orders, once delivered: Riderzpro's, or with ?part= that seller's. */
+export default async function OrderInvoicePage({ params, searchParams }: Props) {
   const number = (await params).number.toUpperCase();
-  const me = await customerPage(`/account/orders/${encodeURIComponent(number)}/invoice`);
-  const found = /^RZP-[A-Z0-9]{6}$/.test(number) ? await customerInvoiceFor(me.id, number) : null;
+  const { part } = await searchParams;
+  const me = await customerPage(`/account/orders/${encodeURIComponent(number)}/invoice${typeof part === "string" ? `?part=${encodeURIComponent(part)}` : ""}`);
+  const found = !/^RZP-[A-Z0-9]{6}$/.test(number) ? null : part === undefined ? await customerInvoiceFor(me.id, number) : await customerSellerBill(me.id, number, String(part));
   if (!found) notFound();
 
   return (
-    <InvoiceFrame back={`/account/orders/${encodeURIComponent(number)}`} backLabel="Back to order" printable={found.state === "issued" || found.state === "receipt"}>
-      {found.state === "issued" ? (
-        <CustomerInvoice inv={found.invoice.snapshot} />
-      ) : found.state === "receipt" ? (
-        <OrderReceiptView r={found.receipt} />
-      ) : found.state === "pending" ? (
-        <InvoiceNotice
-          title="Not ready yet"
-          body="Your bill is here once the order is confirmed. Check back after you get the confirmation."
-        />
-      ) : (
-        <InvoiceNotice
-          title="No Riderzpro invoice"
-          body="There is no Riderzpro invoice for this order. Items from marketplace sellers are invoiced by the seller, and cancelled orders are not invoiced."
-        />
-      )}
+    <InvoiceFrame back={`/account/orders/${encodeURIComponent(number)}`} backLabel="Back to order" printable={isBill(found)}>
+      <BillView bill={found} reader="customer" />
     </InvoiceFrame>
   );
 }

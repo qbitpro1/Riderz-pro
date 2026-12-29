@@ -3,7 +3,7 @@
  * the test script. The GST maths itself is the seller invoice's (`invoiceLines`): prices are GST
  * inclusive, integer rupees, CGST + SGST within one state, IGST across states.
  */
-import { invoiceLines, sameState, type InvoiceLine } from "@/components/vendor/orders/invoice";
+import { invoiceLines, sameState, splitTax, type InvoiceLine } from "@/components/vendor/orders/invoice";
 import type { OrderItemView } from "@/components/vendor/orders/types";
 
 /* ------------------------------------------------------------ the supplier */
@@ -56,8 +56,14 @@ export function financialYear(at: Date): string {
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 }
 
-/** RZP/2026-27/00001 */
-export const formatInvoiceNumber = (fy: string, n: number) => `RZP/${fy}/${String(n).padStart(5, "0")}`;
+/**
+ * RZP/26-27/00001. Rule 46(b) of the CGST Rules allows at most 16 characters, unique per GSTIN and year.
+ * Several businesses may share one GSTIN, so every seller's series has a prefix of its own (sellerPrefix).
+ */
+export const formatInvoiceNumber = (fy: string, n: number, prefix = "RZP") => `${prefix}/${fy.slice(2)}/${String(n).padStart(5, "0")}`;
+
+/** The nth seller's prefix, for good: S01, S02, … at most S and three characters. Never Riderzpro's "RZP". */
+export const sellerPrefix = (n: number) => `S${n.toString(36).toUpperCase().padStart(2, "0")}`;
 
 /* ------------------------------------------------------ amount in words */
 
@@ -122,9 +128,21 @@ export type CustomerInvoiceSnapshot = {
   amountInWords: string;
   /** The coupon on Riderzpro's part of the order; its discount is spread over the lines above. */
   coupon?: { code: string; discount: number };
+  /** A seller's sale at its own counter (Offline Store screen): nothing was shipped. */
+  shop?: boolean;
   /** Marketplace items in the same order: sold and invoiced by their sellers, not part of this invoice. */
   sellerItems: { title: string; variant: string | null; qty: number; amount: number; seller: string }[];
 };
+
+/**
+ * What a bill is. "supply": a bill of supply, from a seller who isn't registered for GST. "receipt": an order
+ * receipt, from a seller whose tax details haven't been checked. Neither charges GST.
+ */
+export type BillKind = "invoice" | "supply" | "receipt";
+export const BILL_TITLES: Record<BillKind, string> = { invoice: "Tax invoice", supply: "Bill of supply", receipt: "Order receipt" };
+
+/** What happened to the goods after the bill was made; shown on it. The bill itself never changes. */
+export type BillMark = { state: "cancelled" | "returned"; at: string | null };
 
 /** One line to invoice: GST-inclusive unit price. */
 export type InvoiceInputLine = {
@@ -158,12 +176,9 @@ export function computeInvoice(input: InvoiceInputLine[], opts: { supplierState:
   const lines: CustomerInvoiceLine[] = invoiceLines(views, { gstExempt: false, intraState }).map((l, i) => {
     const off = input[i].discount ?? 0;
     if (off <= 0) return { ...l, kind: input[i].kind };
-    // Same maths as invoiceLines, on the amount after the discount.
+    // The tax is on what is left after the discount.
     const amount = l.amount - off;
-    const taxable = Math.round((amount * 100) / (100 + l.gstRate));
-    const tax = amount - taxable;
-    const half = Math.floor(tax / 2);
-    return { ...l, kind: input[i].kind, discount: off, amount, taxable, cgst: intraState ? half : 0, sgst: intraState ? tax - half : 0, igst: intraState ? 0 : tax };
+    return { ...l, kind: input[i].kind, discount: off, amount, ...splitTax(amount, l.gstRate, intraState) };
   });
   const sum = (k: keyof CustomerInvoiceTotals) => lines.reduce((n, l) => n + l[k], 0);
   const totals: CustomerInvoiceTotals = { taxable: sum("taxable"), cgst: sum("cgst"), sgst: sum("sgst"), igst: sum("igst"), amount: sum("amount") };

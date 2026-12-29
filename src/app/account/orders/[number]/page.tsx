@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FileText } from "lucide-react";
 import { AccountShell } from "@/components/account/AccountShell";
 import { LiveTracking } from "@/components/tracking/LiveTracking";
 import { customerOrderDetail, customerPage } from "@/lib/server/customers";
@@ -45,7 +46,7 @@ export default async function OrderPage({ params }: Params) {
           {upi && <UpiPay key={upi.status} number={order.number} upi={upi} phone={SITE.phone} />}
           {riding && <LiveTracking number={order.number} sellers={Object.fromEntries(order.parts.map((p) => [p.key, p.seller]))} />}
           {order.parts.map((p) => (
-            <Part key={p.key} part={p} orderStatus={order.status} />
+            <Part key={p.key} part={p} orderStatus={order.status} number={order.number} />
           ))}
           {review && review.targets.length > 0 && (
             <ReviewForm orderNumber={order.number} targets={review.targets} defaultName={me.name ?? order.name} defaultVehicle={me.car?.label ?? ""} />
@@ -63,9 +64,10 @@ export default async function OrderPage({ params }: Params) {
             </dl>
             {payment && <p className="mt-2 text-xs text-ash">{payment.label}</p>}
             {order.bill === "invoice" && <p className="mt-3 text-xs text-dim">Prices include GST.</p>}
-            {(order.status === "confirmed" || order.status === "completed") && (
+            {/* Riderzpro's bill is beside its items; an order without any may still have one, for the delivery charge. */}
+            {order.status === "completed" && !order.parts.some((p) => p.key === "house") && (order.shipping > 0 || order.bill === "receipt") && (
               <Link href={`/account/orders/${order.number}/invoice`} className="mt-3 inline-block text-xs font-semibold text-accent underline underline-offset-4">
-                {order.bill === "invoice" ? "Tax invoice" : "Order receipt"}
+                {order.bill === "invoice" ? "Bill for the delivery charge" : "Order receipt"}
               </Link>
             )}
           </div>
@@ -103,7 +105,7 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
   );
 }
 
-function Part({ part, orderStatus }: { part: AccountOrderPart; orderStatus: string }) {
+function Part({ part, orderStatus, number }: { part: AccountOrderPart; orderStatus: string; number: string }) {
   const stopped = part.status === "cancelled" || part.status === "return_requested" || part.status === "returned";
   const reached = part.status ? partSteps(part.key).indexOf(part.status) : -1;
   return (
@@ -188,6 +190,15 @@ function Part({ part, orderStatus }: { part: AccountOrderPart; orderStatus: stri
           </li>
         ))}
       </ul>
+
+      {/* The bill's own page decides this again (customer-invoice.ts, seller-bills.ts). */}
+      {part.deliveredAt || part.status === "delivered" || part.status === "return_requested" || part.status === "returned" ? (
+        <Link href={`/account/orders/${number}/invoice${part.key === "house" ? "" : `?part=${part.key}`}`} className="btn btn-outline btn-sm mt-3">
+          <FileText size={14} aria-hidden /> View bill
+        </Link>
+      ) : part.status !== "cancelled" ? (
+        <p className="mt-3 text-xs text-dim">Your bill will be here once your order is delivered.</p>
+      ) : null}
     </section>
   );
 }

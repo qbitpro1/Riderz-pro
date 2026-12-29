@@ -1,10 +1,9 @@
 import type { OrderItemView } from "./types";
 
 /**
- * GST tax-invoice maths. Prices are GST-inclusive, so
- *   taxable = amount x 100 / (100 + rate),  tax = amount - taxable.
- * Within one state the tax splits into CGST + SGST; across states it is IGST.
- * All integer rupees (the last rupee of an odd tax goes to SGST).
+ * GST tax-invoice maths. Prices are GST-inclusive, so tax = amount x rate / (100 + rate).
+ * Within one state the tax is CGST and SGST, half each and always the same; across states it is IGST.
+ * Each tax is rounded to whole rupees and the taxable value is the rest, so a line always adds up to its amount.
  */
 export type InvoiceLine = {
   title: string;
@@ -21,13 +20,17 @@ export type InvoiceLine = {
   amount: number;
 };
 
+export function splitTax(amount: number, gstRate: number, intraState: boolean) {
+  const tax = (amount * gstRate) / (100 + gstRate);
+  const half = intraState ? Math.round(tax / 2) : 0;
+  const igst = intraState ? 0 : Math.round(tax);
+  return { taxable: amount - 2 * half - igst, cgst: half, sgst: half, igst };
+}
+
 export function invoiceLines(items: OrderItemView[], opts: { gstExempt: boolean; intraState: boolean }): InvoiceLine[] {
   return items.map((i) => {
     const amount = i.unitPrice * i.qty;
     const gstRate = opts.gstExempt ? 0 : (i.gstRate ?? 18);
-    const taxable = Math.round((amount * 100) / (100 + gstRate));
-    const tax = amount - taxable;
-    const half = Math.floor(tax / 2);
     return {
       title: i.title,
       variant: i.variant,
@@ -35,10 +38,7 @@ export function invoiceLines(items: OrderItemView[], opts: { gstExempt: boolean;
       qty: i.qty,
       rate: i.unitPrice,
       gstRate,
-      taxable,
-      cgst: opts.intraState ? half : 0,
-      sgst: opts.intraState ? tax - half : 0,
-      igst: opts.intraState ? 0 : tax,
+      ...splitTax(amount, gstRate, opts.intraState),
       amount,
     };
   });

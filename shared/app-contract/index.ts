@@ -263,8 +263,23 @@ export type Tracking = {
   }[];
 };
 
-/** The order's tax invoice as issued. "pending": comes once the order is confirmed. "none": this order has none from Riderzpro. */
-export type InvoiceAnswer = { state: "issued"; invoice: Invoice } | { state: "pending" | "none"; /** Given instead of an invoice when Riderzpro wasn't registered for GST: nothing on it is about tax. */ receipt?: Receipt };
+/**
+ * The order's bill as issued: Riderzpro's or, when Riderzpro has none and there is one seller, that seller's.
+ * "pending": comes once the order is delivered. "none": this order has none from Riderzpro. `bills` has every
+ * bill of the order by itself, for an app that can show more than one.
+ */
+export type InvoiceAnswer = ({ state: "issued"; invoice: Invoice } | { state: "pending" | "none"; /** Given instead of an invoice when no GST was charged: nothing on it is about tax. */ receipt?: Receipt }) & { bills?: Bill[] };
+
+/** One seller's bill in an order. `key` and `seller` are the order part's; "house" is Riderzpro. */
+export type Bill = {
+  key: string;
+  seller: string;
+  state: "issued" | "pending" | "none";
+  invoice?: Invoice;
+  receipt?: Receipt;
+  /** Set when the goods were cancelled or sent back after the bill was made. */
+  mark?: { state: "cancelled" | "returned"; at: string | null };
+};
 
 /** What was bought and what it cost. `amount` covers the quantity and its installation; `seller` null is Riderzpro's own. */
 export type Receipt = {

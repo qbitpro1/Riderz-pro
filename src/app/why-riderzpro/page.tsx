@@ -36,7 +36,7 @@ const PRINCIPLES = [
   },
   {
     title: "A bill with every order",
-    body: "It is in My orders once your order is confirmed, ready to print or save.",
+    body: "It is in My orders once your order is delivered, ready to print or save.",
   },
   STUDIO_SERVICES_LIVE
     ? { title: "Within the law", body: "We work within the Central Motor Vehicles Rules and turn down work that cannot be made road-legal." }

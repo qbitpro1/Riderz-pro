@@ -3,16 +3,18 @@
  * Checks for customer invoices and order messages (Phase 4b).
  *
  *   node scripts/test-invoice.mjs
+ *   TEST_DATABASE_URL=postgres://… node scripts/test-invoice.mjs   an empty database on a real Postgres
  *
  * Needs Node 24+ (built-in TypeScript type stripping). Runs on a fresh embedded database in a temp
  * folder (never .data/pglite, so the dev server can keep running), with every provider key removed
  * and `fetch` replaced by a recorder: nothing is ever sent.
  *
- *   1. GST maths: within a state (CGST + SGST, odd rupee to SGST), across states (IGST), 0% lines,
+ *   1. GST maths: within a state (CGST + SGST, the same), across states (IGST), 0% lines,
  *      totals equal the GST-inclusive amounts
  *   2. amount in words (Indian numbering), financial year in India time
  *   3. invoice numbers: per financial year, across the 31 March / 1 April boundary, gap-free after
  *      a rollback, never shared by concurrent issues; one invoice per order (idempotent)
+ *      Sellers' bills: their own details and series, also when two share a GSTIN; who may open what, and when
  *   4. order confirmation email + SMS go out once (console provider), failed sends retry, a missing
  *      MSG91 template skips the SMS
  *   5. sign-in codes (otp.ts) unchanged: console code, send + verify, and the provider requests have
@@ -37,9 +39,11 @@ register("./test-invoice-loader.mjs", import.meta.url);
 
 /* ---- safety: no keys, no network ---- */
 for (const k of Object.keys(process.env)) {
-  if (/^(RESEND_|MSG91_|TWILIO_|OTP_|ORDERS_EMAIL|DATABASE_URL|NEXT_PUBLIC_SITE_URL)/.test(k)) delete process.env[k];
+  if (/^(RESEND_|MSG91_|TWILIO_|OTP_|ORDERS_EMAIL|DATABASE_|NEXT_PUBLIC_SITE_URL)/.test(k)) delete process.env[k];
 }
 process.env.NODE_ENV = "development";
+// A throwaway Postgres instead of the embedded one: there, issues really run at the same moment.
+if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 // A made-up company: the real one is only ever in the server's settings.
 const COMPANY = { INVOICE_LEGAL_NAME: "Example Traders Private Limited", INVOICE_GSTIN: "29AAAAA0000A1ZY", INVOICE_ADDRESS: "1 Example Road, Bengaluru, Karnataka 560001" };
 Object.assign(process.env, COMPANY);
@@ -79,6 +83,8 @@ try {
   const gst = await import("@/lib/invoice/gst");
   const db = await import("@/lib/db/client");
   const inv = await import("@/lib/server/customer-invoice");
+  const bills = await import("@/lib/server/seller-bills");
+  const app = await import("@/lib/server/app/orders");
   const msg = await import("@/lib/server/messaging");
   const mail = await import("@/lib/server/order-emails");
   const otp = await import("@/lib/server/otp");
@@ -88,10 +94,10 @@ try {
 
   const line = (unitPrice, gstRate, qty = 1, kind = "goods") => ({ kind, title: "x", variant: null, qty, unitPrice, hsn: "8708", gstRate });
 
-  await check("intra-state: 1000 at 18% → 847 + CGST 76 + SGST 77 (odd rupee to SGST)", () => {
+  await check("intra-state: 1000 at 18% → 848 + CGST 76 + SGST 76 (always the same)", () => {
     const r = gst.computeInvoice([line(1000, 18)], { supplierState: "Karnataka", buyerState: "karnataka " });
     assert.equal(r.intraState, true);
-    assert.deepEqual([r.lines[0].taxable, r.lines[0].cgst, r.lines[0].sgst, r.lines[0].igst], [847, 76, 77, 0]);
+    assert.deepEqual([r.lines[0].taxable, r.lines[0].cgst, r.lines[0].sgst, r.lines[0].igst], [848, 76, 76, 0]);
   });
   await check("inter-state: 1000 at 18% → 847 + IGST 153", () => {
     const r = gst.computeInvoice([line(1000, 18)], { supplierState: "Karnataka", buyerState: "Delhi" });
@@ -109,7 +115,8 @@ try {
       const r = gst.computeInvoice(lines, { supplierState: "Karnataka", buyerState: intra ? "Karnataka" : "Kerala" });
       for (const l of r.lines) {
         assert.equal(l.taxable + l.cgst + l.sgst + l.igst, l.amount);
-        assert.ok(l.cgst <= l.sgst && l.sgst - l.cgst <= 1);
+        assert.equal(l.cgst, l.sgst);
+        assert.ok(Math.abs(l.cgst + l.sgst + l.igst - (l.amount * l.gstRate) / (100 + l.gstRate)) <= 1);
         assert.equal(l.amount, l.rate * l.qty);
       }
       assert.equal(r.totals.taxable + r.totals.cgst + r.totals.sgst + r.totals.igst, r.totals.amount);
@@ -134,7 +141,7 @@ try {
     assert.equal(gst.financialYear(new Date("2027-03-31T18:30:00Z")), "2027-28");
     assert.equal(gst.financialYear(new Date("2026-01-15T10:00:00Z")), "2025-26");
     assert.equal(gst.financialYear(new Date("2099-12-31T10:00:00Z")), "2099-00");
-    assert.equal(gst.formatInvoiceNumber("2026-27", 1), "RZP/2026-27/00001");
+    assert.equal(gst.formatInvoiceNumber("2026-27", 1), "RZP/26-27/00001");
   });
 
   process.stdout.write("3. Invoice numbers (fresh embedded database)\n");
@@ -182,9 +189,9 @@ try {
     const a = await inv.issueCustomerInvoice(await mkOrder(), { at: mar31 });
     const b = await inv.issueCustomerInvoice(await mkOrder(), { at: mar31 });
     const c = await inv.issueCustomerInvoice(await mkOrder(), { at: apr1 });
-    assert.equal(a.number, "RZP/2026-27/00001");
-    assert.equal(b.number, "RZP/2026-27/00002");
-    assert.equal(c.number, "RZP/2027-28/00001");
+    assert.equal(a.number, "RZP/26-27/00001");
+    assert.equal(b.number, "RZP/26-27/00002");
+    assert.equal(c.number, "RZP/27-28/00001");
   });
 
   await check("issuing twice answers the same invoice (one per order)", async () => {
@@ -192,7 +199,7 @@ try {
     const a = await inv.issueCustomerInvoice(id, { at: apr1 });
     const b = await inv.issueCustomerInvoice(id, { at: apr1 });
     const [same1, same2] = await Promise.all([inv.issueCustomerInvoice(id), inv.issueCustomerInvoice(id)]);
-    assert.equal(a.number, "RZP/2027-28/00002");
+    assert.equal(a.number, "RZP/27-28/00002");
     for (const x of [b, same1, same2]) assert.equal(x.number, a.number);
     const rows = await db.sql("SELECT count(*)::int AS c FROM customer_invoices WHERE order_id = $1", [id]);
     assert.equal(rows[0].c, 1);
@@ -207,7 +214,7 @@ try {
       /boom/,
     );
     const x = await inv.issueCustomerInvoice(await mkOrder(), { at: apr1 });
-    assert.equal(x.number, "RZP/2027-28/00003");
+    assert.equal(x.number, "RZP/27-28/00003");
   });
 
   await check("20 concurrent issues: 20 distinct, consecutive numbers", async () => {
@@ -257,9 +264,14 @@ try {
     await db.sql("UPDATE orders SET customer_id = 'cus_a' WHERE id = $1", [id]);
     const number = (await db.sql("SELECT number FROM orders WHERE id = $1", [id]))[0].number;
     assert.equal(await inv.customerInvoiceFor("cus_b", number), null);
+    assert.deepEqual(await inv.customerInvoiceFor("cus_a", number), { state: "waiting", orderNumber: number }, "nothing before delivery");
+    assert.equal((await inv.adminInvoiceFor(id)).state, "issued", "the admin has it from confirmation");
+    assert.equal((await inv.customerInvoiceFor("cus_a", number)).state, "waiting", "also when it exists already");
+    await db.sql("UPDATE orders SET house_delivered_at = now() WHERE id = $1", [id]);
+    assert.equal(await inv.customerInvoiceFor("cus_b", number), null);
     const mine = await inv.customerInvoiceFor("cus_a", number);
     assert.equal(mine.state, "issued");
-    assert.match(mine.invoice.number, new RegExp(`^RZP/${gst.financialYear(new Date())}/\\d{5}$`));
+    assert.match(mine.invoice.number, new RegExp(`^RZP/${gst.financialYear(new Date()).slice(2)}/\\d{5}$`));
   });
 
   await check("not registered for GST (a detail missing, or a wrong GSTIN): a receipt, no number used, no word about tax", async () => {
@@ -278,7 +290,7 @@ try {
         assert.equal(mailed.invoice, null, JSON.stringify(over));
         assert.equal(mailed.email.status, "dev", "the order is still confirmed to the customer");
         const email = logs.find((l) => l.startsWith("[mail:dev]"));
-        assert.ok(email.includes("Order receipt: ") && !/\bGST|tax invoice/i.test(email), email);
+        assert.ok(email.includes("Your bill will be in My orders once your order is delivered.") && !/\bGST|tax invoice/i.test(email), email);
         const { state, receipt } = await inv.adminInvoiceFor(id);
         assert.equal(state, "receipt");
         assert.deepEqual([receipt.subtotal, receipt.delivery, receipt.discount, receipt.couponCode, receipt.total], [3450, 99, 100, "NEW100", 3449]);
@@ -304,6 +316,181 @@ try {
     assert.equal((await inv.adminInvoiceFor(failed)).state, "issued");
   });
 
+  await check("a coupon is spread to the last rupee, whatever the lines (up to 99%)", async () => {
+    for (const [house, off] of [[[[1000, 0], [1000, 0], [1, 0]], 1980], [[[333, 100], [7, 0], [1, 0]], 436], [[[999, 0]], 989], [[[5, 0], [5, 0], [5, 0]], 1]]) {
+      const id = await mkOrder({ house, shipping: 149 });
+      await db.sql("UPDATE orders SET discount = $2, coupon_code = 'TEST', total = total - $2 WHERE id = $1", [id, off]);
+      const { snapshot: s } = await inv.issueCustomerInvoice(id, { at: apr1 });
+      assert.equal(s.totals.amount, s.order.total, "the bill is what was paid");
+      assert.equal(s.lines.reduce((n, l) => n + (l.discount ?? 0), 0), off);
+      for (const l of s.lines) assert.ok(l.amount >= 0 && l.taxable + l.cgst + l.sgst + l.igst === l.amount);
+    }
+  });
+
+  process.stdout.write("3b. Sellers' bills\n");
+  const PICKUP = { line1: "5 Shop Road", line2: null, city: "New Delhi", state: "Delhi", pincode: "110001" };
+  // Made-up and valid. Two sellers and Riderzpro use the first one at the same time.
+  const SHARED = COMPANY.INVOICE_GSTIN;
+  const mkVendor = async (id, tax, { status = "approved", pickup = PICKUP } = {}) =>
+    db.sql(
+      `INSERT INTO vendors (id, email, mobile, password_hash, full_name, business_type, status, store_name, onboarding)
+       VALUES ($1,$2,$3,'x','Seller','Partnership',$4,$5,$6)`,
+      [id, `${id}@example.test`, `8${String(++n).padStart(9, "0")}`, status, `Shop ${id}`, JSON.stringify({ ...(tax ? { tax } : {}), shipping: { pickup } })],
+    );
+  const registered = (gstin = SHARED) => ({ gstExempt: false, gstin, legalName: "Example Seller Firm", tradeName: "Unused Trade Name" });
+  /** An order with a part per [vendor, prices]; answers the parts' ids. */
+  const mkParts = async (parts, { state = "Delhi", status = "accepted", customer = null, shipping = 0 } = {}) => {
+    const order = await mkOrder({ house: [], shipping, state });
+    const total = parts.flatMap(([, prices]) => prices).reduce((a, b) => a + b, 0);
+    await db.sql("UPDATE orders SET customer_id = $2, subtotal = $3, total = $3 + shipping WHERE id = $1", [order, customer, total]);
+    const ids = [];
+    for (const [vendor, prices] of parts) {
+      const part = `vor_${order}_${vendor}`;
+      await db.sql("INSERT INTO vendor_orders (id, order_id, vendor_id, subtotal, commission_rate, status, accepted_at) VALUES ($1,$2,$3,$4,10,$5, CASE WHEN $5 = 'new' THEN NULL ELSE now() END)", [part, order, vendor, prices.reduce((a, b) => a + b, 0), status]);
+      for (const [i, price] of prices.entries()) {
+        await db.sql("INSERT INTO order_items (id, order_id, vendor_order_id, product_kind, product_ref, title, unit_price, qty, line_total, hsn, gst_rate) VALUES ($1,$2,$3,'vendor','vp_x',$4,$5,1,$5,'8708',18)", [`itm_${part}_${i}`, order, part, `Item ${i}`, price]);
+      }
+      ids.push(part);
+    }
+    return { order, ids, number: (await db.sql("SELECT number FROM orders WHERE id = $1", [order]))[0].number };
+  };
+  await mkVendor("ven_a", registered());
+  await mkVendor("ven_b", registered());
+
+  await check("two sellers and Riderzpro on one GSTIN: every number is unique, each series has no gaps, 16 characters at most", async () => {
+    const parts = [];
+    for (let i = 0; i < 12; i++) parts.push(...(await mkParts([["ven_a", [1000 + i]], ["ven_b", [500]]])).ids);
+    const own = [];
+    for (let i = 0; i < 5; i++) own.push(await mkOrder());
+    const [made, mine] = await Promise.all([
+      // Each part asked for twice at once: one bill.
+      Promise.all([...parts, ...parts].map((id) => bills.issueSellerBill(id, { at: apr1 }))),
+      Promise.all(own.map((id) => inv.issueCustomerInvoice(id, { at: apr1 }))),
+    ]);
+    const numbers = made.map((m) => m.invoice.number);
+    assert.deepEqual(numbers.slice(0, 24), numbers.slice(24), "the same bill for the same part");
+    const all = [...numbers.slice(0, 24), ...mine.map((m) => m.number)];
+    assert.equal(new Set(all).size, 29);
+    for (const x of all) assert.match(x, /^(RZP|S[0-9A-Z]{2,3})\/27-28\/\d{5}$/);
+    for (const x of all) assert.ok(x.length <= 16);
+    assert.ok(made.every((m) => m.invoice.snapshot.supplier.gstin === SHARED));
+    for (const v of ["ven_a", "ven_b"]) {
+      const rows = await db.sql("SELECT seq, split_part(number, '/', 1) AS prefix FROM seller_bills WHERE vendor_id = $1 ORDER BY seq", [v]);
+      assert.deepEqual(rows.map((r) => r.seq), Array.from({ length: 12 }, (_, i) => i + 1));
+      assert.equal(new Set(rows.map((r) => r.prefix)).size, 1, "one prefix per seller");
+    }
+    const next = await bills.issueSellerBill((await mkParts([["ven_a", [10]]])).ids[0], { at: mar31 });
+    assert.match(next.invoice.number, /^S0\d\/26-27\/00001$/, "each year its own series");
+    assert.deepEqual([gst.sellerPrefix(1), gst.sellerPrefix(36), gst.sellerPrefix(46655)], ["S01", "S10", "SZZZ"]);
+    assert.equal(gst.formatInvoiceNumber("2026-27", 99999, "SZZZ").length, 16);
+  });
+
+  await check("the seller's own details, the store name first, tax split by the GSTIN's state; nothing of Riderzpro", async () => {
+    const [far] = (await mkParts([["ven_a", [1000, 999]]])).ids; // registered in Karnataka, sent to Delhi
+    const s = (await bills.issueSellerBill(far)).invoice.snapshot;
+    assert.deepEqual([s.supplier.tradeName, s.supplier.legalName, s.supplier.state, s.intraState], ["Shop ven_a", "Example Seller Firm", "Karnataka", false]);
+    assert.equal(s.totals.amount, 1999);
+    assert.equal(s.totals.taxable + s.totals.igst, 1999);
+    assert.ok(!JSON.stringify(s).includes(COMPANY.INVOICE_LEGAL_NAME) && !JSON.stringify(s).includes("Riderzpro"));
+    const [near] = (await mkParts([["ven_a", [1000]]], { state: "Karnataka" })).ids;
+    const t = (await bills.issueSellerBill(near)).invoice.snapshot;
+    assert.deepEqual([t.intraState, t.totals.cgst, t.totals.sgst, t.placeOfSupply.code], [true, 76, 76, "29"]);
+    // Frozen: a later change of the seller's details changes nothing on it.
+    await db.sql("UPDATE vendors SET store_name = 'Renamed' WHERE id = 'ven_a'");
+    assert.equal((await bills.vendorSellerBill("ven_a", far)).invoice.snapshot.supplier.tradeName, "Shop ven_a");
+    await db.sql("UPDATE vendors SET store_name = 'Shop ven_a' WHERE id = 'ven_a'");
+  });
+
+  await check("not registered: bill of supply without tax. Not checked yet: a receipt, no number used. Details missing: no bill, and what is missing", async () => {
+    await mkVendor("ven_exempt", { gstExempt: true, gstin: null, legalName: "Example Exempt", tradeName: null });
+    await mkVendor("ven_new", registered(), { status: "submitted" });
+    await mkVendor("ven_none", null);
+    await mkVendor("ven_gap", { ...registered("29AAAAA0000A1ZX"), legalName: " " });
+    const { ids } = await mkParts([["ven_exempt", [1000]], ["ven_new", [1000]], ["ven_none", [1000]], ["ven_gap", [1000]]]);
+    const made = [];
+    for (const id of ids) made.push(await bills.issueSellerBill(id, { at: apr1 }));
+    assert.deepEqual(made.slice(0, 3).map((m) => m.kind), ["supply", "receipt", "receipt"]);
+    assert.match(made[0].invoice.number, /^S\w+\/27-28\/00001$/);
+    for (const m of made.slice(0, 3)) {
+      const { totals, supplier, lines } = m.invoice.snapshot;
+      assert.deepEqual([totals.cgst + totals.sgst + totals.igst, totals.amount, supplier.gstin, lines[0].gstRate], [0, 1000, "", 0]);
+    }
+    assert.equal(made[1].invoice.number, made[2].invoice.number, "a receipt carries the order's number");
+    assert.deepEqual(made[3], { missing: ["the legal name on your GST certificate", "a valid GSTIN"] });
+    const found = await bills.vendorSellerBill("ven_gap", ids[3]);
+    assert.equal(found.state, "incomplete");
+    assert.equal((await db.sql("SELECT count(*)::int AS c FROM seller_bill_series WHERE vendor_id IN ('ven_new','ven_none','ven_gap')"))[0].c, 0);
+    // Filled in later: housekeeping makes it.
+    await db.sql("UPDATE vendors SET onboarding = $1 WHERE id = 'ven_gap'", [JSON.stringify({ tax: registered(), shipping: { pickup: PICKUP } })]);
+    await bills.issueMissingSellerBills();
+    assert.equal((await bills.vendorSellerBill("ven_gap", ids[3])).kind, "invoice");
+  });
+
+  await check("who and when: the seller once accepted, the customer once that part is delivered, nobody else; the app the same", async () => {
+    const { order, ids: [a, b], number } = await mkParts([["ven_a", [1000]], ["ven_b", [700]]], { status: "new", customer: "cus_a", shipping: 149 });
+    const set = (id, status, more = "") => db.sql(`UPDATE vendor_orders SET status = $2${more} WHERE id = $1`, [id, status]);
+    const mine = (part) => bills.customerSellerBill("cus_a", number, part);
+    assert.equal((await bills.vendorSellerBill("ven_a", a)).state, "pending", "not before accepting");
+    assert.equal((await mine(a)).state, "pending");
+    await set(a, "accepted");
+    const copy = await bills.vendorSellerBill("ven_a", a);
+    assert.equal(copy.state, "issued");
+    assert.equal(await bills.vendorSellerBill("ven_b", a), null, "another seller");
+    assert.equal(await bills.adminSellerBill("ord_other", a), null);
+    assert.equal((await bills.adminSellerBill(order, a)).state, "issued");
+    for (const s of ["accepted", "packed", "shipped"]) {
+      await set(a, s);
+      assert.deepEqual(await mine(a), { state: "waiting", orderNumber: number }, s);
+      const seen = JSON.stringify(await app.appInvoice("cus_a", number));
+      assert.ok(!seen.includes(copy.invoice.number) && seen.includes('"state":"pending"'), "nor in the app");
+    }
+    await set(a, "delivered", ", delivered_at = now()");
+    assert.deepEqual((await mine(a)).invoice, copy.invoice, "the very same document");
+    assert.equal(await bills.customerSellerBill("cus_b", number, a), null, "another customer");
+    assert.equal((await mine(b)).state, "pending", "the other seller's part on its own");
+    const inApp = await app.appInvoice("cus_a", number);
+    assert.equal(inApp.state, "pending", "Riderzpro's bill for the delivery charge comes when the whole order is done");
+    assert.deepEqual(inApp.bills.map((x) => [x.key, x.state, x.invoice?.number ?? null]), [["house", "pending", null], [a, "issued", copy.invoice.number], [b, "pending", null]]);
+    await assert.rejects(app.appInvoice("cus_b", number), (e) => e.status === 404);
+    await set(a, "returned", ", returned_at = now()");
+    assert.equal((await mine(a)).mark.state, "returned");
+    // Accepted, billed, then cancelled: marked for the seller; the customer never got it.
+    await set(b, "accepted");
+    await bills.issueSellerBill(b);
+    await set(b, "cancelled", ", cancelled_at = now()");
+    assert.equal((await bills.vendorSellerBill("ven_b", b)).mark.state, "cancelled");
+    assert.equal((await mine(b)).state, "none");
+    // Cancelled before any bill: none, and no number is used.
+    const { ids: [c] } = await mkParts([["ven_b", [5]]], { status: "cancelled" });
+    assert.equal((await bills.vendorSellerBill("ven_b", c)).state, "none");
+  });
+
+  await check("one seller and nothing of Riderzpro's: an installed app shows that seller's bill, once delivered", async () => {
+    const tax = await mkParts([["ven_a", [1000]]], { customer: "cus_a" });
+    assert.equal((await app.appInvoice("cus_a", tax.number)).state, "pending");
+    await db.sql("UPDATE vendor_orders SET status = 'delivered', delivered_at = now() WHERE id = $1", [tax.ids[0]]);
+    await db.sql("UPDATE orders SET status = 'completed' WHERE id = $1", [tax.order]);
+    const a = await app.appInvoice("cus_a", tax.number);
+    assert.deepEqual([a.state, a.invoice.supplier.tradeName, a.invoice.totals.amount], ["issued", "Shop ven_a", 1000]);
+    const exempt = await mkParts([["ven_exempt", [800]]], { customer: "cus_a", status: "delivered" });
+    await db.sql("UPDATE orders SET status = 'completed' WHERE id = $1", [exempt.order]);
+    const e = await app.appInvoice("cus_a", exempt.number);
+    assert.deepEqual([e.state, e.receipt.total, e.receipt.from.name], ["none", 800, "Example Exempt"]);
+    assert.ok(!/gst|tax/i.test(JSON.stringify(e.receipt)));
+  });
+
+  await check("the panel of Riderzpro's own seller: its orders only; a cancelled one's bill is marked", async () => {
+    const id = await mkOrder({ status: "placed" });
+    assert.equal((await inv.houseInvoiceFor(id)).state, "pending");
+    await db.sql("UPDATE orders SET status = 'confirmed' WHERE id = $1", [id]);
+    const made = await inv.houseInvoiceFor(id);
+    assert.deepEqual([made.state, made.mark], ["issued", null]);
+    await db.sql("UPDATE orders SET status = 'cancelled' WHERE id = $1", [id]);
+    assert.equal((await inv.houseInvoiceFor(id)).mark.state, "cancelled");
+    const { order } = await mkParts([["ven_a", [10]]], { shipping: 149 });
+    assert.equal(await inv.houseInvoiceFor(order), null, "nothing of Riderzpro's in it");
+  });
+
   process.stdout.write("4. Order messages (console provider)\n");
   await check("onOrderConfirmedMessages: invoice + email + SMS once; repeats send nothing", async () => {
     const id = await mkOrder();
@@ -323,8 +510,8 @@ try {
     const number = (await db.sql("SELECT number FROM orders WHERE id = $1", [id]))[0].number;
     assert.ok(smsLines[0].includes(`Thanks! Riderzpro order ${number} for Rs 1099 is confirmed. Track: riderzpro.com/account/orders`));
     const mailLine = logs.find((l) => l.startsWith("[mail:dev]"));
-    assert.ok(mailLine.includes(`https://riderzpro.com/account/orders/${number}/invoice`));
-    assert.ok(mailLine.includes(first.invoice));
+    assert.ok(mailLine.includes("Your bill will be in My orders once your order is delivered."));
+    assert.ok(!mailLine.includes("/invoice") && !mailLine.includes(first.invoice), "no bill before delivery");
     assert.equal(sent.length, 0, "nothing reached the network");
     const log = await db.sql("SELECT kind, channel, status FROM message_log WHERE order_id = $1 ORDER BY kind", [id]);
     assert.deepEqual(log.map((r) => [r.kind, r.channel, r.status]), [["order_confirmation", "email", "dev"], ["order_confirmed", "sms", "dev"]]);
@@ -332,7 +519,7 @@ try {
 
   await check("email HTML escapes customer text; no email address → skipped", async () => {
     const o = { id: "x", number: "RZP-ABC123", status: "confirmed", customer_name: "<b>Ravi</b>", customer_phone: "9123456780", customer_email: null, account_email: null, address: "1 <script>", city: "B", state: "Karnataka", pincode: "560001", subtotal: 100, shipping: 0, total: 100, created_at: new Date() };
-    const m = mail.confirmationEmail(o, [{ title: "A & B", variant: null, qty: 1, unit_price: 100, install_price: 0, line_total: 100, seller: null }], null);
+    const m = mail.confirmationEmail(o, [{ title: "A & B", variant: null, qty: 1, unit_price: 100, install_price: 0, line_total: 100, seller: null }]);
     assert.ok(!m.html.includes("<script>") && !m.html.includes("<b>Ravi"));
     assert.ok(m.html.includes("A &amp; B"));
     const id = await mkOrder({ email: null });

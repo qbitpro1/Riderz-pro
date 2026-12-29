@@ -28,7 +28,8 @@ and the database is Postgres on RDS. Port 3000 is closed to the internet; nginx 
 | `CRON_SECRET` (long random text) | strongly | Hema |
 | `NEXT_PUBLIC_SITE_URL` (`https://riderzpro.com`; staging its own address) | yes | Hema |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | **yes**: online payment is the only way to order | Sathwik |
-| `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS` (the registered company, its GSTIN and registered office, exactly as on the GST certificate) | only once registered for GST. Until all three are set (and the GSTIN is valid) customers get an order receipt and nothing mentions GST; orders confirmed after they are set get a tax invoice. Restart after setting them | Owner, Sathwik |
+| `INVOICE_LEGAL_NAME`, `INVOICE_GSTIN`, `INVOICE_ADDRESS` (the registered company, its GSTIN and registered office, exactly as on the GST certificate) | only once registered for GST. Until all three are set (and the GSTIN is valid) customers get an order receipt and nothing mentions GST; orders confirmed after they are set get a tax invoice numbered `RZP/26-27/00001`. Restart after setting them. Customers can open a bill once their goods are delivered, the seller panel and Admin from confirmation on. Marketplace sellers' bills come from each seller's own tax details, never from these | Owner, Sathwik |
+| `SHOW_COMPANY_ON_SITE` | optional: `true` also shows the company name, GSTIN and address from `INVOICE_*` on the Contact, Privacy and Terms pages. Empty: they are on tax invoices only, as the owner asked. The Consumer Protection (E-Commerce) Rules, 2020 ask a shopping site to show its legal name and address, so check this with the accountant or a lawyer; build time | Owner |
 | `RESEND_API_KEY`, `OTP_EMAIL_FROM`, `ORDERS_EMAIL_FROM` (the sending domain verified in Resend, with its DKIM/SPF records added at GoDaddy) | for email codes and order emails | Amrutha |
 | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `MSG91_TEMPLATE_*` incl. `MSG91_TEMPLATE_STORE_RECEIPT` (or `TWILIO_*`) | for SMS | Amrutha |
 | `ANTHROPIC_API_KEY` | optional: Salesman AI Full mode; Ask AI and Basic mode need no key | Owner (`Owner_work.md`) |
@@ -41,7 +42,7 @@ and the database is Postgres on RDS. Port 3000 is closed to the internet; nginx 
 | `UPI_PAYMENTS`, `COD_MAX_TOTAL` | no: customers pay by scanning our UPI code and the team approves each screenshot on Admin → Orders (`src/lib/payments/upi.ts` holds the account). `UPI_PAYMENTS=off` switches it off. Cash on delivery then goes up to ₹10,000, with UPI up to ₹1,000, unless `COD_MAX_TOTAL` says otherwise. Rebuild after a change: the help pages name both | Owner |
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | optional: proves to Google Search Console and Bing that the site is ours, when that is done with a meta tag (steps: `docs/SEO_GUIDE.md`). Restart after setting one | Owner |
 | `ALERT_EMAIL` | strongly: who is emailed about server errors (one email, then a summary every 15 minutes at most). Needs Resend | Owner |
-| `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | **yes** before opening: shown on the Privacy and Terms pages with the company details from `INVOICE_*`; build time | Owner |
+| `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | **yes** before opening: shown on the Privacy and Terms pages; build time | Owner |
 | `GEO_CONTACT_EMAIL` | yes: the contact OpenStreetMap's map services ask for | Owner |
 | `NEXT_PUBLIC_STUDIO_SERVICES_LIVE` | `true` only once Riderzpro does workshop work (PPF, audio, interiors, body kits, tuning, builds); until then those pages lead to the shop (307) and nothing links to them; build time | Owner |
 
@@ -95,7 +96,7 @@ else the last `x-forwarded-for` entry. On a host that is not Vercel, make sure i
 - [ ] Sign in with a mobile/email code (a real code arrives); the account page opens.
 - [ ] Send an enquiry from a product page ("Ask us"); it shows in `/admin/customer-support`.
 - [ ] With Razorpay test keys: pay online with a test card / UPI; the order turns "Paid" and shows in
-      `/admin/orders` and My orders, the confirmation email/SMS arrives, the invoice opens; refund ₹1
+      `/admin/orders` and My orders, the confirmation email/SMS arrives, the bill opens in Admin (for the customer only once the order is delivered); refund ₹1
       from the admin order page.
 - [ ] Seller: sign in, open the Offline Store, place a "pay at counter" order, mark it handed over.
 - [ ] Rider: sign in on a phone, accept a test delivery, share location; the customer's order page

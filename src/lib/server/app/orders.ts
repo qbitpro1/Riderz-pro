@@ -1,10 +1,11 @@
 import "server-only";
 
-import type { InvoiceAnswer, Order, OrderPart, UpiPayment } from "@contract";
+import type { Bill, InvoiceAnswer, Order, OrderPart, UpiPayment } from "@contract";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
 import type { AccountOrderItem } from "@/lib/account/types";
 import { appCustomer } from "./http";
-import { customerInvoiceFor } from "@/lib/server/customer-invoice";
+import { customerInvoiceFor, type FoundBill } from "@/lib/server/customer-invoice";
+import { customerSellerBills } from "@/lib/server/seller-bills";
 import { customerOrderDetail } from "@/lib/server/customers";
 import { ApiError } from "@/lib/server/http";
 import { heldByKey, requestKey } from "@/lib/server/order-once";
@@ -64,10 +65,36 @@ export async function appOrder(customerId: string, number: string): Promise<Orde
   };
 }
 
+/** A bill as the app reads it. One without GST travels as a receipt, which an installed app can already show. */
+function toAppBill(key: string, seller: string, b: FoundBill): Bill {
+  if (b.state === "receipt") return { key, seller, state: "issued", receipt: b.receipt, ...(b.mark ? { mark: b.mark } : {}) };
+  if (b.state === "issued") {
+    const i = b.invoice.snapshot;
+    const mark = b.mark ? { mark: b.mark } : {};
+    if (b.kind === "invoice") return { key, seller, state: "issued", invoice: i, ...mark };
+    const { name, phone, address, city, state, pincode } = i.buyer;
+    return {
+      key, seller, state: "issued", ...mark,
+      receipt: {
+        number: i.number, placedAt: i.order.placedAt, from: { name: i.supplier.legalName, email: i.supplier.email, phone: i.supplier.phone },
+        buyer: { name, phone, address, city, state, pincode },
+        items: i.lines.map((l) => ({ title: l.title, variant: l.variant, qty: l.qty, unitPrice: l.rate, installPrice: 0, amount: l.amount, seller })),
+        subtotal: i.totals.amount, delivery: 0, discount: 0, couponCode: null, total: i.totals.amount, payment: "",
+      },
+    };
+  }
+  return { key, seller, state: b.state === "none" ? "none" : "pending" };
+}
+
+/** Only what is delivered is in the answer: the two finders decide that, as for the website's pages. */
 export async function appInvoice(customerId: string, number: string): Promise<InvoiceAnswer> {
   const found = await customerInvoiceFor(customerId, number);
   if (!found) throw notFound();
-  if (found.state === "issued") return { state: "issued", invoice: found.invoice.snapshot };
+  const own = toAppBill("house", "Riderzpro", found);
+  const sellers = (await customerSellerBills(customerId, number)).map((s) => toAppBill(s.key, s.seller, s.bill));
+  const bills = [...(own.state === "none" ? [] : [own]), ...sellers];
+  const first = own.state === "none" && sellers.length === 1 ? sellers[0] : own;
+  if (first.invoice) return { state: "issued", invoice: first.invoice, bills };
   // An app from before receipts reads "none" and says there is no invoice from Riderzpro, which is so.
-  return found.state === "receipt" ? { state: "none", receipt: found.receipt } : { state: found.state };
+  return first.receipt ? { state: "none", receipt: first.receipt, bills } : { state: first.state === "pending" ? "pending" : "none", bills };
 }

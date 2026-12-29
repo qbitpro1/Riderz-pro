@@ -54,12 +54,12 @@ const loadOrder = (orderId: string) =>
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 /** The email, as HTML and plain text. Exported for the test script. */
-export function confirmationEmail(o: OrderForMail, items: ItemForMail[], invoiceNumber: string | null) {
+export function confirmationEmail(o: OrderForMail, items: ItemForMail[]) {
   const gst = gstRegistered();
-  const paper = invoiceNumber ? `Tax invoice ${invoiceNumber}` : gst ? null : "Order receipt";
   const base = siteUrl();
   const orderUrl = `${base}/account/orders/${encodeURIComponent(o.number)}`;
-  const invoiceUrl = `${orderUrl}/invoice`;
+  // No link to the bill: the customer gets it once the order is delivered.
+  const bill = "Your bill will be in My orders once your order is delivered.";
   const first = o.customer_name.trim().split(/\s+/)[0] || "there";
   const subject = `Order ${o.number} confirmed: ${rupees(o.total)}`;
   const itemText = (i: ItemForMail) =>
@@ -84,8 +84,8 @@ export function confirmationEmail(o: OrderForMail, items: ItemForMail[], invoice
     `+91 ${o.customer_phone}`,
     "",
     `Track your order: ${orderUrl}`,
-    ...(paper ? [`${paper}: ${invoiceUrl}`] : []),
     "(Sign in with the mobile number you ordered with to see it.)",
+    bill,
     "",
     `Questions? Reply to this email, write to ${SITE.email} or call ${SITE.phone}.`,
     "",
@@ -116,12 +116,11 @@ ${row("Items", rupees(o.subtotal))}${row("Delivery", o.shipping ? rupees(o.shipp
 <tr><td style="padding:0 24px 16px;font-size:14px;line-height:1.5"><p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#888">Delivering to</p>
 <p style="margin:6px 0 0">${esc(o.customer_name)}<br>${esc(o.address)}<br>${esc(o.city)}, ${esc(o.state)} ${esc(o.pincode)}<br>+91 ${esc(o.customer_phone)}</p></td></tr>
 <tr><td style="padding:0 24px 24px"><a href="${esc(orderUrl)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px;font-size:14px;font-weight:700">Track your order</a>
-${paper ? `<a href="${esc(invoiceUrl)}" style="display:inline-block;margin-left:8px;color:#111;font-size:14px">${esc(paper)}</a>` : ""}
-<p style="margin:12px 0 0;font-size:12px;color:#777">Sign in with the mobile number you ordered with to see your order.</p></td></tr>
+<p style="margin:12px 0 0;font-size:12px;color:#777">Sign in with the mobile number you ordered with to see your order. ${bill}</p></td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid #eee;font-size:12px;color:#777;line-height:1.5">Questions? Reply to this email, write to ${esc(SITE.email)} or call ${esc(SITE.phone)}.<br>Riderzpro · ${esc(SITE.legalName)}</td></tr>
 </table></td></tr></table></body></html>`;
 
-  return { subject, text, html, orderUrl, invoiceUrl };
+  return { subject, text, html, orderUrl };
 }
 
 const skipped = (reason: string): SendResult => ({ status: "skipped", providerId: null, reason });
@@ -142,8 +141,7 @@ export async function sendOrderConfirmation(orderId: string): Promise<SendResult
         WHERE i.order_id = $1 ORDER BY i.id`,
       [orderId],
     );
-    const inv = await sqlOne<{ number: string }>("SELECT number FROM customer_invoices WHERE order_id = $1", [orderId]);
-    const mail = confirmationEmail(o, items, inv?.number ?? null);
+    const mail = confirmationEmail(o, items);
     return sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, replyTo: SITE.email });
   });
 }

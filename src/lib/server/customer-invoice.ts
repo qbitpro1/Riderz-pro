@@ -11,6 +11,8 @@ import {
   formatInvoiceNumber,
   goodsTax,
   rupeesInWords,
+  type BillKind,
+  type BillMark,
   type CustomerInvoiceSnapshot,
   type InvoiceInputLine,
   type InvoiceSupplier,
@@ -28,6 +30,9 @@ import { newId } from "./security";
  * the delivery charge. Marketplace items are sold and invoiced by their sellers (seller portal), so they
  * are listed on this invoice for reference only, outside its totals. An order with only seller items
  * and free delivery gets no Riderzpro invoice.
+ *
+ * The customer can open it once their goods are delivered; Riderzpro's staff from confirmation on.
+ * A seller's own bill is in seller-bills.ts.
  *
  * Numbers run RZP/<financial year>/<5 digits>, from 00001 each April (India time). The next number is
  * taken from invoice_series inside the same transaction that writes the invoice, holding the order's
@@ -86,20 +91,22 @@ function departmentOf(productRef: string, departments: Map<string, string>): str
 
 /**
  * Spreads a coupon discount over the goods and installation lines in proportion to their amounts
- * (the last one takes the rounding), never more than a line's own amount. Delivery is not
+ * (what rounding leaves over goes to the lines that still have room), never more than a line's own amount. Delivery is not
  * discounted here: a free-delivery coupon already sets the delivery charge to 0.
  */
 function spreadDiscount(input: InvoiceInputLine[], discount: number) {
   const lines = input.filter((l) => l.kind !== "delivery");
   const base = lines.reduce((n, l) => n + l.unitPrice * l.qty, 0);
   if (discount <= 0 || base <= 0) return;
-  let left = Math.min(discount, base);
-  lines.forEach((l, i) => {
-    const amount = l.unitPrice * l.qty;
-    const share = i === lines.length - 1 ? left : Math.min(left, Math.floor((discount * amount) / base));
-    l.discount = Math.min(share, amount);
-    left -= l.discount;
-  });
+  const total = Math.min(discount, base);
+  let left = total;
+  const shares = lines.map((l) => Math.floor((total * l.unitPrice * l.qty) / base));
+  for (const n of shares) left -= n;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const more = Math.min(left, lines[i].unitPrice * lines[i].qty - shares[i]);
+    lines[i].discount = shares[i] + more;
+    left -= more;
+  }
 }
 
 function buildSnapshot(supplier: InvoiceSupplier, o: OrderRow, items: ItemRow[], number: string, issuedAt: Date, departments: Map<string, string>): CustomerInvoiceSnapshot | null {
@@ -214,7 +221,16 @@ export async function issueCustomerInvoice(orderId: string, opts: { at?: Date } 
 /** Statuses at which an invoice is due (it is issued on first view if the hook has not run yet). */
 const INVOICEABLE = new Set(["confirmed", "completed"]);
 
-type Found = { state: "issued"; invoice: IssuedInvoice } | { state: "receipt"; receipt: OrderReceipt } | { state: "pending" | "none"; orderNumber: string };
+/**
+ * A bill as somebody may see it. "pending": the order isn't confirmed. "waiting": it is, but the customer gets
+ * the bill once the goods are delivered. "none": there is nothing to bill, or it was cancelled before any bill.
+ */
+export type FoundBill =
+  | { state: "issued"; kind: BillKind; invoice: IssuedInvoice; mark: BillMark | null }
+  | { state: "receipt"; receipt: OrderReceipt; mark: BillMark | null }
+  /** A seller's tax details are missing: `missing` says which. */
+  | { state: "incomplete"; missing: string[]; orderNumber: string }
+  | { state: "pending" | "waiting" | "none"; orderNumber: string };
 
 /**
  * Called in the transaction that confirms or closes an order: while Riderzpro isn't registered for GST the
@@ -279,33 +295,55 @@ async function receiptFor(orderId: string): Promise<OrderReceipt | null> {
   };
 }
 
-async function findFor(o: { id: string; number: string; status: string } | null): Promise<Found | null> {
+type FindRow = { id: string; number: string; status: string; delivered: boolean; house_returned_at: Date | null; bills: boolean };
+/** `bills`: Riderzpro has, or will have, a bill or a receipt for this order. */
+const FIND_COLS = `o.id, o.number, o.status, (o.house_delivered_at IS NOT NULL OR o.status = 'completed') AS delivered, o.house_returned_at,
+  (o.receipt_at IS NOT NULL OR ${RIDERZPRO_INVOICES}) AS bills`;
+
+async function findFor(o: FindRow | null, who: "customer" | "staff"): Promise<FoundBill | null> {
   if (!o) return null;
+  const orderNumber = o.number;
+  // Decided here, for the website and the app alike: before delivery a customer gets no bill.
+  if (who === "customer" && !o.delivered) {
+    if (o.status === "cancelled") return { state: "none", orderNumber };
+    if (o.status === "placed") return { state: "pending", orderNumber };
+    return { state: o.bills || !gstRegistered() ? "waiting" : "none", orderNumber };
+  }
+  const mark: BillMark | null = o.status === "cancelled" ? { state: "cancelled", at: null } : o.house_returned_at ? { state: "returned", at: new Date(o.house_returned_at).toISOString() } : null;
   const row = await sqlOne<{ number: string; issued_at: Date; snapshot: CustomerInvoiceSnapshot }>(
     "SELECT number, issued_at, snapshot FROM customer_invoices WHERE order_id = $1",
     [o.id],
   );
-  if (row) return { state: "issued", invoice: toIssued(row) };
+  if (row) return { state: "issued", kind: "invoice", invoice: toIssued(row), mark };
   if (INVOICEABLE.has(o.status)) {
     const issued = await issueCustomerInvoice(o.id);
-    if (issued) return { state: "issued", invoice: issued };
-    const receipt = await receiptFor(o.id);
-    return receipt ? { state: "receipt", receipt } : { state: "none", orderNumber: o.number };
+    if (issued) return { state: "issued", kind: "invoice", invoice: issued, mark };
   }
-  return { state: o.status === "cancelled" ? "none" : "pending", orderNumber: o.number };
+  // Also a cancelled order's receipt, marked as cancelled, for the staff.
+  const receipt = await receiptFor(o.id);
+  if (receipt) return { state: "receipt", receipt, mark };
+  return { state: o.status === "placed" ? "pending" : "none", orderNumber };
 }
 
-/** The invoice of one of the customer's own orders (by order number). Another customer's order answers null. */
-export async function customerInvoiceFor(customerId: string, orderNumber: string): Promise<Found | null> {
-  return findFor(
-    await sqlOne<{ id: string; number: string; status: string }>(
-      "SELECT id, number, status FROM orders WHERE number = $1 AND customer_id = $2",
-      [orderNumber, customerId],
-    ),
-  );
+/** Riderzpro's bill of one of the customer's own orders (by order number), once delivered. Another customer's order answers null. */
+export async function customerInvoiceFor(customerId: string, orderNumber: string): Promise<FoundBill | null> {
+  return findFor(await sqlOne<FindRow>(`SELECT ${FIND_COLS} FROM orders o WHERE o.number = $1 AND o.customer_id = $2`, [orderNumber, customerId]), "customer");
 }
 
 /** For the admin area (by order id). */
-export async function adminInvoiceFor(orderId: string): Promise<Found | null> {
-  return findFor(await sqlOne<{ id: string; number: string; status: string }>("SELECT id, number, status FROM orders WHERE id = $1", [orderId]));
+export async function adminInvoiceFor(orderId: string): Promise<FoundBill | null> {
+  return findFor(await sqlOne<FindRow>(`SELECT ${FIND_COLS} FROM orders o WHERE o.id = $1`, [orderId]), "staff");
+}
+
+/** For Riderzpro's own seller panel: only orders with something of Riderzpro's in them, once paid for (as in its list). */
+export async function houseInvoiceFor(orderId: string): Promise<FoundBill | null> {
+  return findFor(
+    await sqlOne<FindRow>(
+      `SELECT ${FIND_COLS} FROM orders o
+        WHERE o.id = $1 AND EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.product_kind = 'house')
+          AND NOT (o.payment_method = 'online' AND o.payment_status IN ('pending','failed'))`,
+      [orderId],
+    ),
+    "staff",
+  );
 }

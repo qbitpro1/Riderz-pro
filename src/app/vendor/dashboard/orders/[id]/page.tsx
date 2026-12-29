@@ -10,7 +10,7 @@ import { fmtDateTime } from "@/components/vendor/orders/format";
 import { rupees } from "@/lib/format";
 import { vendorOrderDetail } from "@/lib/server/orders";
 import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
-import { isOfflineOnly, isShopOpen } from "@/lib/vendor/types";
+import { isShopOpen } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order", robots: { index: false, follow: false } };
@@ -20,8 +20,6 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
   const vendor = await vendorPage(CAN_SEE_DASHBOARD, `/vendor/dashboard/orders/${id}`);
   const order = await vendorOrderDetail(vendor.id, id);
   if (!order) notFound();
-
-  const offlineOnly = isOfflineOnly(vendor.status);
 
   const timeline = [
     { label: "Placed", at: order.createdAt },
@@ -46,9 +44,12 @@ export default async function VendorOrderPage({ params }: { params: Promise<{ id
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={order.status} />
-          <Link href={`/vendor/dashboard/orders/${order.id}/invoice`} className="btn btn-outline btn-sm">
-            <FileText size={14} aria-hidden /> {offlineOnly ? "Print receipt" : <>Print packing slip &amp; invoice</>}
-          </Link>
+          {/* Made when the order is accepted (seller-bills.ts). */}
+          {order.acceptedAt && (
+            <Link href={`/vendor/dashboard/orders/${order.id}/invoice`} className="btn btn-outline btn-sm">
+              <FileText size={14} aria-hidden /> {order.store ? "Bill" : "Bill and packing slip"}
+            </Link>
+          )}
         </div>
       </div>
 

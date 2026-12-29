@@ -1,9 +1,11 @@
 import { fmtDate } from "@/components/vendor/orders/format";
 import { rupees } from "@/lib/format";
+import type { BillMark } from "@/lib/invoice/gst";
 import type { OrderReceipt } from "@/lib/invoice/receipt";
+import { BillMarkNote } from "./CustomerInvoice";
 
 /** The order receipt, in the invoice's frame and print style (class invoice-print). Nothing on it is about tax. */
-export function OrderReceiptView({ r }: { r: OrderReceipt }) {
+export function OrderReceiptView({ r, mark = null }: { r: OrderReceipt; mark?: BillMark | null }) {
   const sum = (label: string, value: string, strong = false) => (
     <div className={`flex justify-between gap-4 ${strong ? "border-t border-tint/15 pt-2 text-base font-bold" : ""}`}>
       <dt className={strong ? "" : "text-dim"}>{label}</dt>
@@ -12,6 +14,7 @@ export function OrderReceiptView({ r }: { r: OrderReceipt }) {
   );
   return (
     <article className="invoice-print card space-y-6 p-5 text-sm md:p-8" aria-labelledby="inv-h">
+      <BillMarkNote mark={mark} what="receipt" />
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-tint/15 pb-4">
         <h1 id="inv-h" className="font-display text-2xl font-extrabold uppercase">Order receipt</h1>
         <dl className="text-xs sm:text-right">

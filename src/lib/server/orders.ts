@@ -22,6 +22,7 @@ import { applyCoupon, recordRedemption } from "./coupons";
 import { emailTeamNewOrder, onOrderConfirmedMessages } from "./order-emails";
 import { codMaxTotal } from "./cod";
 import { giveReceipt } from "./customer-invoice";
+import { tryIssueSellerBill } from "./seller-bills";
 import { codCollection, type CodCollection } from "@/lib/payments/cod-collect";
 import { proofHref, UPI_HOLD_HOURS, UPI_MAX_OPEN, type UpiStatus } from "@/lib/payments/upi";
 import { paysUpi } from "@/lib/payments/ways";
@@ -703,7 +704,7 @@ export async function vendorChangeStatus(
   }
 
   const actor: Actor = { type: "vendor", id: vendorId };
-  return transaction(async (q) => {
+  const now = await transaction(async (q) => {
     const row = (
       await q<{ status: VendorOrderStatus; order_id: string; number: string }>(
         `SELECT vo.status, vo.order_id, o.number FROM vendor_orders vo JOIN orders o ON o.id = vo.order_id
@@ -759,6 +760,8 @@ export async function vendorChangeStatus(
     await audit(actor, `order.${to}`, { vendorId, detail: { vendorOrderId: id, number: row.number, from: row.status, courier, tracking, reason } }, q);
     return to;
   });
+  if (now === "accepted") await tryIssueSellerBill(id);
+  return now;
 }
 
 /**

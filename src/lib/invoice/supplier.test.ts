@@ -26,7 +26,16 @@ describe("registered for GST or not", () => {
     expect(m.gstRegistered()).toBe(true);
     expect(m.invoiceSupplier()).toMatchObject({ gstin: COMPANY.INVOICE_GSTIN, state: "Karnataka", stateCode: "29" });
     expect([m.billFor(null), m.billFor(new Date())]).toEqual(["invoice", "receipt"]);
-    expect(words(m)).toContain(`GSTIN ${COMPANY.INVOICE_GSTIN}`);
     expect(words(m)).toContain("include GST");
+  });
+
+  it("names the company on tax invoices only, unless SHOW_COMPANY_ON_SITE says so", async () => {
+    set();
+    const quiet = words(await load());
+    for (const v of Object.values(COMPANY)) expect(quiet).not.toContain(v);
+    vi.resetModules();
+    vi.stubEnv("SHOW_COMPANY_ON_SITE", "true");
+    const shown = words(await load());
+    for (const v of [`${COMPANY.INVOICE_LEGAL_NAME} (GSTIN ${COMPANY.INVOICE_GSTIN})`, COMPANY.INVOICE_ADDRESS]) expect(shown).toContain(v);
   });
 });

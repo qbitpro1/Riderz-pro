@@ -1623,4 +1623,44 @@ END $$;
 ALTER TABLE coupons ADD CONSTRAINT coupons_percent_check CHECK (kind <> 'percent' OR value BETWEEN 1 AND 99);
 `,
   },
+  {
+    // Sellers' bills for their own parts of an order (src/lib/server/seller-bills.ts), stored once each like
+    // Riderzpro's (008).
+    //   seller_bill_prefixes  each seller's number, given with its first bill and never changed: the prefix of its
+    //                         bill numbers, so no two series meet even when sellers share a GSTIN
+    //   seller_bill_series    the last number used, per seller and financial year
+    //   seller_bills          an order receipt (kind 'receipt') carries the order's number, so it has no seq
+    id: "043_seller_bills",
+    sql: `
+CREATE TABLE seller_bill_prefixes (
+  vendor_id text PRIMARY KEY REFERENCES vendors(id) ON DELETE RESTRICT,
+  no        integer GENERATED ALWAYS AS IDENTITY UNIQUE CHECK (no BETWEEN 1 AND 46655)
+);
+
+CREATE TABLE seller_bill_series (
+  vendor_id text NOT NULL REFERENCES vendors(id) ON DELETE RESTRICT,
+  fy        text NOT NULL CHECK (fy ~ '^[0-9]{4}-[0-9]{2}$'),
+  last_no   integer NOT NULL CHECK (last_no > 0),
+  PRIMARY KEY (vendor_id, fy)
+);
+
+CREATE TABLE seller_bills (
+  id              text PRIMARY KEY,
+  vendor_order_id text NOT NULL UNIQUE REFERENCES vendor_orders(id) ON DELETE RESTRICT,
+  vendor_id       text NOT NULL REFERENCES vendors(id) ON DELETE RESTRICT,
+  kind            text NOT NULL CHECK (kind IN ('invoice','supply','receipt')),
+  number          text NOT NULL CHECK (length(number) <= 16),
+  fy              text NOT NULL,
+  seq             integer,
+  issued_at       timestamptz NOT NULL,
+  total           integer NOT NULL,
+  snapshot        jsonb NOT NULL,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (vendor_id, fy, seq),
+  CHECK ((kind = 'receipt') = (seq IS NULL))
+);
+CREATE UNIQUE INDEX seller_bills_number ON seller_bills (number) WHERE seq IS NOT NULL;
+CREATE INDEX seller_bills_vendor ON seller_bills (vendor_id, issued_at);
+`,
+  },
 ];

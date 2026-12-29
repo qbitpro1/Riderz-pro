@@ -7,6 +7,7 @@ import { newId, sha256 } from "./security";
 import { audit, notifyVendor } from "./vendors";
 import { newOrderNumber, restoreStock, settleOrderStatus, type PlacedOrderRecord } from "./orders";
 import { onlinePaymentsEnabled } from "./payments";
+import { tryIssueSellerBill } from "./seller-bills";
 import { SCREEN_HOURS_DEFAULT } from "@/components/vendor/store-screen/types";
 import { SCREEN_PRODUCT_WHERE, SCREEN_TITLE_SQL } from "./store-screen";
 
@@ -382,6 +383,7 @@ export async function handOverStoreOrder(vendorId: string, vendorOrderId: string
     await settleOrderStatus(q, r.order_id);
     await audit({ type: "vendor", id: vendorId }, "store_order.handed_over", { vendorId, ip, detail: { number: r.number, pay: r.payment_method } }, q);
   });
+  await tryIssueSellerBill(vendorOrderId);
 }
 
 /** Counter orders never handed over (the customer left): cancel and put the stock back. */

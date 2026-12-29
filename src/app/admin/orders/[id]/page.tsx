@@ -62,9 +62,9 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           {order.paymentMethod === "online" ? ` · ${order.upi ? "UPI, " : ""}${order.upi === "submitted" ? "screenshot to check" : PAYMENT_STATUS_LABELS[order.paymentStatus].toLowerCase()}` : ""}
           {order.paymentMethod === "cod" ? ` · Cash on delivery${order.paymentStatus === "paid" ? ", paid" : order.codCollect ? `: collect ${rupees(order.codCollect.total)}` : ""}` : ""}
         </p>
-        {(order.status === "confirmed" || order.status === "completed") && (
+        {order.status !== "placed" && (order.houseItems.length > 0 || order.shipping > 0 || order.bill === "receipt") && (
           <Link href={`/admin/orders/${order.id}/invoice`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
-            {order.bill === "invoice" ? "Customer tax invoice" : "Customer order receipt"}
+            {order.bill === "invoice" ? "Riderzpro bill (tax invoice)" : "Riderzpro bill (order receipt)"}
           </Link>
         )}
 
@@ -94,6 +94,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                   {p.paidOut ? " · paid out" : ""}
                   {order.codCollect && order.paymentStatus !== "paid" && p.status !== "delivered" && order.codCollect.byParcel[p.id] > 0 ? ` · cash to collect ${rupees(order.codCollect.byParcel[p.id])}` : ""}
                 </p>
+                {p.status !== "new" && (
+                  <Link href={`/admin/orders/${order.id}/invoice?part=${p.id}`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
+                    {p.storeName}&apos;s bill
+                  </Link>
+                )}
                 {p.cancelReason && <p className="mt-1 text-xs text-ash">Reason: {p.cancelReason}</p>}
                 <PartActions partId={p.id} status={p.status} paidOnline={paidOnline} />
               </div>

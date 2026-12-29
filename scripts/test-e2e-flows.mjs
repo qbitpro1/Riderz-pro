@@ -996,10 +996,32 @@ await step("seller: sees the order and moves it accepted → packed → shipped 
   const o = (list.orders ?? []).find((x) => JSON.stringify(x).includes(ctx.orderNumber));
   assert.ok(o, "order in seller's list");
   ctx.vendorOrderId = o.id;
+  const sellerPage = `/vendor/dashboard/orders/${o.id}/invoice`;
+  const custPage = `/account/orders/${ctx.orderNumber}/invoice?part=${o.id}`;
+  const BILL_NO = /S[0-9A-Z]{2,3}\/\d\d-\d\d\/\d{5}/;
+  const early = shown((await seller.call("GET", sellerPage)).text);
+  assert.ok(early.includes("The bill is made when you accept the order") && !BILL_NO.test(early), "no bill before the seller accepts");
   await seller.expect(200, "POST", `/api/vendor/orders/${o.id}/status`, { to: "accepted" });
+  const bill = shown((await seller.call("GET", sellerPage)).text);
+  const billNo = bill.match(BILL_NO)?.[0];
+  assert.ok(billNo && bill.includes("Tax invoice") && bill.includes("Packing slip"), "the seller has the bill once it accepts");
+  assert.equal((await shop.call("GET", sellerPage)).status, 404, "not another seller");
+  const refused = async (when) => {
+    const page = shown((await cust.call("GET", custPage)).text);
+    assert.ok(page.includes("Your bill will be here once your order is delivered") && !page.includes(billNo), `no bill for the customer while ${when}`);
+    assert.ok(!(await cust.call("GET", `/account/orders/${ctx.orderNumber}`)).text.includes("View bill"));
+  };
+  await refused("accepted");
   await seller.expect(200, "POST", `/api/vendor/orders/${o.id}/status`, { to: "packed" });
   await seller.expect(200, "POST", `/api/vendor/orders/${o.id}/status`, { to: "shipped", courier: "Delhivery", trackingNumber: "DLV12345" });
+  await refused("shipped");
   await seller.expect(200, "POST", `/api/vendor/orders/${o.id}/status`, { to: "delivered" });
+  assert.ok(shown((await cust.call("GET", custPage)).text).includes(billNo), "the same bill once delivered");
+  assert.ok((await cust.call("GET", `/account/orders/${ctx.orderNumber}`)).text.includes("View bill"));
+  const stranger = client("bill-stranger");
+  await stranger.expect(201, "POST", "/api/account/password/sign-up", { name: "Bill Stranger", identifier: mobile(48), password: "not-my-bill-1" });
+  for (const url of [custPage, `/account/orders/${ctx.orderNumber}/invoice`]) assert.equal((await stranger.call("GET", url)).status, 404, "not another customer");
+  assert.equal((await client("nobody-at-all").call("GET", custPage)).status, 307, "signed out: to the sign-in page");
 });
 
 await step("seller: dashboard stats count the sale", async () => {
@@ -1224,8 +1246,9 @@ await step("cash on delivery: the seller is told what to collect; delivering it 
   assert.equal(part.cod, true, "marked cash on delivery in the seller's list");
   const detail = (await seller.expect(200, "GET", `/api/vendor/orders/${part.id}`)).order;
   assert.equal(detail.codCollect, total, "the parcel collects the items and the delivery charge");
+  await seller.expect(200, "POST", `/api/vendor/orders/${part.id}/status`, { to: "accepted" });
   assert.ok((await seller.call("GET", `/vendor/dashboard/orders/${part.id}/invoice`)).text.includes("Cash on delivery: collect"), "printed on the packing slip");
-  for (const body of [{ to: "accepted" }, { to: "packed" }, { to: "shipped", courier: "Delhivery", trackingNumber: `COD${RUN}` }, { to: "delivered" }]) {
+  for (const body of [{ to: "packed" }, { to: "shipped", courier: "Delhivery", trackingNumber: `COD${RUN}` }, { to: "delivered" }]) {
     await seller.expect(200, "POST", `/api/vendor/orders/${part.id}/status`, body);
   }
   const o = (await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`)).orders[0];
@@ -1754,14 +1777,28 @@ await step("riderzpro store: an order for its product is confirmed and delivered
   assert.ok(page.includes(r.order.number), "it is on the orders page");
   const all = await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`);
   const id = all.orders[0].id;
+  const billPage = `/vendor/dashboard/orders/${id}/invoice`;
+  const billText = async (who, url = billPage) => shown((await who.call("GET", url)).text);
+  assert.ok((await billText(house)).includes("The bill is made when you confirm the order"), "no bill before confirming");
+  assert.ok(!page.includes(billPage), "nor its button");
   await house.expect(200, "POST", `/api/vendor/house/orders/${id}`, { to: "confirmed" });
+  assert.ok((await house.call("GET", "/vendor/dashboard/orders")).text.includes(billPage), "the Bill button");
+  assert.ok((await billText(house)).includes("Order receipt"), "the bill opens once confirmed");
+  assert.equal((await seller.call("GET", billPage)).status, 404, "other sellers never see it");
+  assert.equal((await shop.call("GET", billPage)).status, 404);
+  const custBill = `/account/orders/${r.order.number}/invoice`;
+  assert.ok((await billText(cust, custBill)).includes("Your bill will be here once your order is delivered"), "not for the customer yet");
+  assert.ok((await billText(admin, `/admin/orders/${id}/invoice`)).includes("Order receipt"), "the admin may");
   const move = (body, want = 200) => house.expect(want, "POST", `/api/vendor/house/orders/${id}`, body);
   assert.ok((await move({ to: "shipped", trackingUrl: "javascript:alert(1)" }, 400)).fields.trackingUrl);
   const { order: sent } = await move({ to: "shipped", courier: "Test Courier", trackingNumber: "TC1", trackingUrl: "https://courier.example/TC1" });
   assert.deepEqual([sent.step, sent.own.courier, sent.own.trackingNumber], ["shipped", "Test Courier", "TC1"]);
+  assert.ok(!(await billText(cust, custBill)).includes("Order receipt"), "nor while shipped");
   assert.equal((await move({ to: "delivered" })).order.step, "delivered");
+  assert.ok((await billText(cust, custBill)).includes("Order receipt"), "the customer has it once delivered");
   await move({ to: "returned" }, 400);
   assert.equal((await move({ to: "returned", reason: "Wrong size" })).order.step, "returned");
+  assert.ok((await billText(cust, custBill)).includes("Goods returned"), "marked on the bill");
   assert.equal((await client("nobody").call("POST", `/api/admin/orders/${id}/own-part`, { to: "delivered" })).status, 409, "the open development admin, but the order is past that");
   const done = (await admin.expect(200, "GET", `/api/admin/orders?q=${r.order.number}`)).orders[0];
   assert.deepEqual([done.status, done.paymentStatus], ["completed", "paid"]);
@@ -2296,6 +2333,10 @@ await step("app: order page, tracking and order receipt; a cancelled order's key
   assert.equal((await app.expect(200, "GET", `/me/orders/${ctx.appOrder}/invoice`)).state, "pending");
   const row = (await admin.expect(200, "GET", `/api/admin/orders?q=${ctx.appOrder}`)).orders[0];
   await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "confirmed" });
+  const waiting = await app.expect(200, "GET", `/me/orders/${ctx.appOrder}/invoice`);
+  assert.equal(waiting.state, "pending", "confirmed, not delivered: no bill yet");
+  assert.ok(!waiting.receipt && waiting.bills.every((b) => !b.receipt && !b.invoice));
+  await admin.expect(200, "POST", `/api/admin/orders/${row.id}/own-part`, { to: "delivered" });
   const issued = await app.expect(200, "GET", `/me/orders/${ctx.appOrder}/invoice`);
   // Not registered for GST: an app from before receipts reads "none", a newer one the receipt.
   assert.equal(issued.state, "none");
@@ -2303,7 +2344,6 @@ await step("app: order page, tracking and order receipt; a cancelled order's key
   assert.ok(!/gst|hsn|tax/i.test(JSON.stringify(issued)));
   assert.equal((await app.expect(200, "GET", "/config")).config.gst, false);
   assert.equal((await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`)).order.bill, "receipt");
-  await admin.expect(200, "POST", `/api/admin/orders/${row.id}/order-status`, { to: "completed" });
   const done = (await app.expect(200, "GET", `/me/orders/${ctx.appOrder}`)).order;
   assert.equal(done.status, "completed");
   assert.ok(done.reviews.some((r) => r.productSlug === HOUSE && !r.reviewed));

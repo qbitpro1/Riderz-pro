@@ -281,18 +281,21 @@ export type HouseOrder = {
   own: OwnPart;
   /** Sellers' parts in the same order that are still open: it can't be completed or cancelled before them. */
   openParts: number;
+  /** Its bill can be opened: from confirmation on, also one cancelled after that. */
+  billed: boolean;
 };
 
 type OrderRow = {
   id: string; number: string; status: HouseOrder["status"]; created_at: Date; customer_name: string; customer_phone: string; address: string; city: string; state: string; pincode: string; notes: string | null;
-  payment_method: string; payment_status: string; open_parts: number; upi_proof: UpiProofRow;
+  payment_method: string; payment_status: string; open_parts: number; billed: boolean; upi_proof: UpiProofRow;
 } & OwnPartRow;
 
 /** Orders with something of Riderzpro's in them, newest first. Ones still waiting for their online payment are left out. */
 export async function houseOrders(limit = 200, only?: string): Promise<HouseOrder[]> {
   const rows = await sql<OrderRow>(
     `SELECT o.id, o.number, o.status, o.created_at, o.customer_name, o.customer_phone, o.address, o.city, o.state, o.pincode, o.notes, o.payment_method, o.payment_status, ${OWN_PART_COLS}, ${UPI_PROOF_SQL} AS upi_proof,
-            (SELECT count(*)::int FROM vendor_orders v WHERE v.order_id = o.id AND v.status NOT IN ('delivered','cancelled','returned')) AS open_parts
+            (SELECT count(*)::int FROM vendor_orders v WHERE v.order_id = o.id AND v.status NOT IN ('delivered','cancelled','returned')) AS open_parts,
+            (o.status IN ('confirmed','completed') OR o.receipt_at IS NOT NULL OR EXISTS (SELECT 1 FROM customer_invoices c WHERE c.order_id = o.id)) AS billed
        FROM orders o
       WHERE EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.product_kind = 'house') AND NOT ${AWAITING_PAYMENT_SQL} AND ($1::text IS NULL OR o.id = $1)
       ORDER BY o.created_at DESC LIMIT ${Math.min(500, limit)}`,
@@ -316,6 +319,7 @@ export async function houseOrders(limit = 200, only?: string): Promise<HouseOrde
       step: ownPartStatus(r.status, { shippedAt: r.house_shipped_at, deliveredAt: r.house_delivered_at, returnedAt: r.house_returned_at }),
       own: toOwnPart(r),
       openParts: r.open_parts,
+      billed: r.billed,
     };
   });
 }
