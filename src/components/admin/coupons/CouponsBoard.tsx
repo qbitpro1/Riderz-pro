@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { COUPON_KINDS, COUPON_KIND_LABELS, couponOffer, normaliseCode, type AdminCoupon, type CouponKind } from "@/lib/coupons/types";
@@ -20,6 +20,16 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+
+  // The form is taller than the screen: bring the first box that needs fixing into view.
+  useEffect(() => {
+    if (Object.keys(fields).length === 0) return;
+    const box = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    box?.scrollIntoView({ block: "center" });
+    box?.focus({ preventScroll: true });
+  }, [fields]);
   const [done, setDone] = useState<string | null>(null);
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -28,10 +38,18 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    setBusy("create");
     setError(null);
-    setFields({});
+    setFormError(null);
     setDone(null);
+    const missing: Record<string, string> = {};
+    if (normaliseCode(f.code).length < 3) missing.code = "Enter a code of 3 to 20 letters or numbers";
+    if (f.title.trim().length < 3) missing.title = "Enter a title of at least 3 letters";
+    setFields(missing);
+    if (Object.keys(missing).length > 0) {
+      setFormError("Fill in the boxes marked in red.");
+      return;
+    }
+    setBusy("create");
     try {
       await api("/api/admin/coupons", {
         body: {
@@ -55,8 +73,8 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
     } catch (err) {
       if (err instanceof ApiFailure) {
         setFields(err.fields);
-        setError(err.message);
-      } else setError("Something went wrong. Please try again.");
+        setFormError(err.message);
+      } else setFormError("Something went wrong. Please try again.");
     } finally {
       setBusy(null);
     }
@@ -144,7 +162,7 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
         )}
       </div>
 
-      <form onSubmit={create} noValidate className="card space-y-3 p-5" aria-label="New coupon">
+      <form ref={form} onSubmit={create} noValidate className="card space-y-3 p-5" aria-label="New coupon">
         <h2 className="eyebrow">New coupon</h2>
         <p className="text-xs text-dim">Coupons lower Riderzpro&apos;s own products, installation or delivery, never a marketplace seller&apos;s items.</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -177,10 +195,11 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
           <input type="checkbox" checked={f.public} onChange={set("public")} className="h-4 w-4 accent-[var(--accent)]" />
           Show on the public Offers page
         </label>
-        <button type="submit" className="btn btn-primary" disabled={busy !== null || normaliseCode(f.code).length < 3 || f.title.trim().length < 3}>
+        <button type="submit" className="btn btn-primary" disabled={busy !== null}>
           {busy === "create" ? "Creating…" : "Create coupon"}
         </button>
-        {done && <p role="status" className="text-xs text-accent">{done}</p>}
+        {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
+        {done && <p role="status" className="text-sm text-chalk">✓ {done}</p>}
       </form>
     </div>
   );
