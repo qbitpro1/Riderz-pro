@@ -2,10 +2,11 @@ import type { UpiPayment } from "@contract";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Platform, StyleSheet, View } from "react-native";
 import { api, ApiFailure } from "@/api/client";
 import { useConfig } from "@/api/queries";
+import { upiSent } from "@/features/checkout/place";
 import { haptic } from "@/lib/haptics";
 import { rupees } from "@/lib/money";
 import { pictureFile } from "@/platform/picture";
@@ -20,6 +21,10 @@ import { referenceProblem } from "./upi";
  */
 export function UpiPay({ number, upi, onSent }: { number: string; upi: UpiPayment; onSent: () => void }) {
   const phone = useConfig().data?.support.phone;
+  const sent = upi.status === "submitted" || upi.status === "approved";
+  useEffect(() => {
+    if (sent) upiSent(number);
+  }, [sent, number]);
   if (upi.status === "approved") return null;
   if (upi.status === "submitted") {
     return (

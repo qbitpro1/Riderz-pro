@@ -8,5 +8,5 @@ import { useMe } from "@/stores/session";
 export function useHeldKey(): string | undefined {
   const me = useMe();
   const attempt = useCheckout((s) => s.attempt);
-  return attempt && attempt.number !== null && attempt.customerId === me?.id ? attempt.key : undefined;
+  return attempt && (attempt.number !== null || attempt.upi !== undefined) && attempt.customerId === me?.id ? attempt.key : undefined;
 }

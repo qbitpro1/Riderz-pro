@@ -2349,6 +2349,11 @@ await step("app: paying by UPI: the link carries the exact amount, the screensho
   assert.deepEqual([r.payment, r.paid, r.upi], [null, false, true]);
   const { number } = r.order;
   assert.equal((await app.expect(200, "POST", "/orders", body, key)).order.number, number);
+  // Changing the order after the app's warning gives up the waiting one; without it, it stands.
+  const spare = { "idempotency-key": requestId() };
+  await app.expect(201, "POST", "/orders", body, spare);
+  assert.equal((await app.expect(200, "DELETE", "/orders", undefined, spare)).order.status, "placed");
+  assert.equal((await app.expect(200, "DELETE", "/orders?upi=1", undefined, spare)).order.status, "cancelled");
   const page = async () => (await app.expect(200, "GET", `/me/orders/${number}`)).order;
   const { upiPayment: u } = await page();
   assert.deepEqual([u.status, u.amount, u.canSend, u.payee], ["waiting", total, true, "INDUS ENTERPRISES"]);

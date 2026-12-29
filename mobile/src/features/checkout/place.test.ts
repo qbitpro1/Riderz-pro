@@ -2,7 +2,7 @@ import { api, ApiFailure } from "@/api/client";
 import { payWithRazorpay } from "@/lib/razorpay";
 import { useCart } from "@/stores/cart";
 import { useCheckout, type OrderBody } from "@/stores/checkout";
-import { placeOrder } from "./place";
+import { checkWaitingUpi, placeOrder, upiSent } from "./place";
 
 jest.mock("@/lib/storage", () => ({ readSaved: () => null, save: () => {} }));
 jest.mock("@/platform/vault", () => ({ readSecret: () => null, keepSecret: () => {} }));
@@ -46,13 +46,62 @@ it("cash: places the order, then empties the cart and forgets the key", async ()
   expect([attempt(), inCart(), useCheckout.getState().coupon]).toEqual([null, 0, null]);
 });
 
-it("by UPI: the order is placed and the cart is empty, but it is still to be paid on its own page", async () => {
-  const upi = { order: { number: "RZP-CCCCCC", total: 2499 }, payment: null, paid: false, repeated: false, upi: true };
-  answers({ "POST /orders": [offline(), { ...upi, repeated: true }] });
-  expect((await placeOrder(body({ paymentMethod: "upi" }), "c1", who)).state).toBe("unknown");
-  await expect(placeOrder(body({ paymentMethod: "upi" }), "c1", who)).resolves.toEqual({ state: "placed", number: "RZP-CCCCCC", total: 2499, paid: false, upi: true });
+const upi = { order: { number: "RZP-CCCCCC", total: 2499 }, payment: null, paid: false, repeated: false, upi: true };
+const byUpi = (over: Partial<OrderBody> = {}) => placeOrder(body({ paymentMethod: "upi", ...over }), "c1", who);
+
+it("by UPI: the cart stays until the screenshot is sent, and pressing again is the same order", async () => {
+  answers({ "POST /orders": [offline(), { ...upi, repeated: true }, { ...upi, repeated: true }] });
+  expect((await byUpi()).state).toBe("unknown");
+  const placed = { state: "placed", number: "RZP-CCCCCC", total: 2499, paid: false, upi: true };
+  await expect(byUpi()).resolves.toEqual(placed);
+  expect([attempt()?.upi, inCart()]).toEqual([{ number: "RZP-CCCCCC", total: 2499, lines: [{ id: "a", qty: 1 }] }, 1]);
+  await expect(byUpi()).resolves.toEqual(placed);
   expect(new Set(keys()).size).toBe(1);
-  expect([attempt(), inCart()]).toEqual([null, 0]);
+
+  // Two more of it and another product were added meanwhile: those stay.
+  const a = useCart.getState().lines[0]!;
+  useCart.setState({ lines: [{ ...a, qty: 3 }, { ...a, id: "b" }] });
+  upiSent("RZP-OTHER1");
+  expect(attempt()).not.toBeNull();
+  upiSent("RZP-CCCCCC");
+  expect(useCart.getState().lines.map((l) => [l.id, l.qty])).toEqual([["a", 2], ["b", 1]]);
+  expect([attempt(), useCheckout.getState().coupon]).toEqual([null, null]);
+});
+
+it("by UPI, then another cart: the waiting order is given up and a new one is placed", async () => {
+  const second = { ...upi, order: { number: "RZP-DDDDDD", total: 900 } };
+  // Placed whatever became of the first: with a screenshot sent it stands, and this is another order.
+  for (const status of ["cancelled", "placed"]) {
+    call.mockReset();
+    useCheckout.setState({ attempt: null });
+    answers({ "POST /orders": [upi, second], "DELETE /orders?upi=1": [{ order: { number: "RZP-CCCCCC", total: 2499, status, paid: false, upi: true } }] });
+    await byUpi();
+    expect(await byUpi({ expectedTotal: 900 })).toMatchObject({ state: "placed", number: "RZP-DDDDDD" });
+    expect(new Set(keys()).size).toBe(2);
+    expect([attempt()?.upi?.number, inCart()]).toEqual(["RZP-DDDDDD", 1]);
+  }
+});
+
+it("a waiting UPI order is checked with the server before it is offered again", async () => {
+  const look = (status: string, u: string | null) => ({ order: { status, upiPayment: u && { status: u } } });
+  const cases: [unknown, boolean, number][] = [
+    [look("placed", "waiting"), true, 1],
+    [look("placed", "rejected"), true, 1],
+    [offline(), true, 1],
+    [look("placed", "submitted"), false, 0],
+    [look("confirmed", "approved"), false, 0],
+    [look("cancelled", "waiting"), false, 1],
+    [new ApiFailure("refused", "Order not found.", 404, "not_found"), false, 1],
+  ];
+  const line = useCart.getState().lines;
+  for (const [answer, kept, left] of cases) {
+    useCheckout.setState({ attempt: null });
+    useCart.setState({ lines: line });
+    answers({ "POST /orders": [upi], "GET /me/orders/RZP-CCCCCC": [answer] });
+    await byUpi();
+    await checkWaitingUpi();
+    expect([attempt() !== null, inCart()]).toEqual([kept, left]);
+  }
 });
 
 it("no answer: keeps the cart, and pressing again sends the same key", async () => {

@@ -27,10 +27,11 @@ export const POST = appRoute(async (req) => {
 
 /**
  * DELETE with `Idempotency-Key` → { order } as GET gives it: the shopper won't pay online for that press
- * after all. An unpaid order is cancelled and its stock freed; one that was paid, or is cash, stands.
+ * after all. An unpaid order is cancelled and its stock freed; one that was paid, or is cash, stands. So does
+ * one to be paid by UPI, unless ?upi=1 says the shopper was told that ordering again cancels it.
  */
 export const DELETE = appRoute(async (req) => {
   const me = await requireAppCustomer(req);
   await rateLimit(`order-try:${me.id}`, 60, 10 * 60);
-  return appOk({ order: await giveUpKey(me.id, requestKey(req)) });
+  return appOk({ order: await giveUpKey(me.id, requestKey(req), new URL(req.url).searchParams.get("upi") === "1") });
 });

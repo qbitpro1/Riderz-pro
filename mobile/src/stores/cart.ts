@@ -33,6 +33,8 @@ type CartState = {
   remove: (id: string) => void;
   /** Puts a removed line back where it was. */
   restore: (line: SavedLine, index: number) => void;
+  /** Takes out what was ordered, leaving anything added since. */
+  take: (ordered: { id: string; qty: number }[]) => void;
   clear: () => void;
   /** The account's cart, as the server gave it. */
   replace: (lines: SavedLine[]) => void;
@@ -62,6 +64,10 @@ export const useCart = create<CartState>()(
       restore: (line, index) => {
         const lines = get().lines.filter((l) => l.id !== line.id);
         set({ unsaved: true, lines: [...lines.slice(0, index), line, ...lines.slice(index)] });
+      },
+      take: (ordered) => {
+        const by = new Map(ordered.map((o) => [o.id, o.qty]));
+        set({ unsaved: true, lines: get().lines.map((l) => ({ ...l, qty: l.qty - (by.get(l.id) ?? 0) })).filter((l) => l.qty > 0) });
       },
       clear: () => set({ lines: [], unsaved: true }),
       replace: (lines) => set({ lines, unsaved: false }),

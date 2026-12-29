@@ -7,7 +7,7 @@ import { refreshOrders, useAddresses } from "@/api/account";
 import { useConfig } from "@/api/queries";
 import { usePricedCart } from "@/features/cart/usePricedCart";
 import { useCoupon } from "@/features/checkout/CouponBox";
-import { checkLastPayment, placeOrder, type Outcome } from "@/features/checkout/place";
+import { checkLastPayment, checkWaitingUpi, placeOrder, type Outcome } from "@/features/checkout/place";
 import { Sum } from "@/features/checkout/Sum";
 import { Problem } from "@/features/shop/Problem";
 import { haptic } from "@/lib/haptics";
@@ -33,6 +33,8 @@ export default function Checkout() {
   const address = addresses.data?.find((a) => a.id === chosen.id) ?? addresses.data?.[0];
   const coupon = useCoupon(lines, priced?.ready === true);
   const waiting = useCheckout((s) => s.attempt?.number ?? null);
+  const unpaid = useCheckout((s) => (s.attempt?.upi && s.attempt.customerId === me?.id ? s.attempt.upi : null));
+  const [again, setAgain] = useState(false);
 
   const picker = useRef<SheetRef>(null);
   const [picked, setPicked] = useState<PayBy | null>(null);
@@ -55,8 +57,25 @@ export default function Checkout() {
     };
   }, [waiting, router]);
 
+  useEffect(() => void checkWaitingUpi(), []);
+
   if (!me) return <Redirect href={{ pathname: "/sign-in", params: { next: "/checkout" } }} />;
   if (lines.length === 0 && !busy) return <EmptyState icon={ShoppingBag} title="Your cart is empty" action="Browse products" onAction={() => router.navigate("/categories")} />;
+
+  if (unpaid && !again && !busy) {
+    return (
+      <View style={[styles.page, styles.body, { backgroundColor: c.bg }]}>
+        <Card>
+          <Text variant="heading" accessibilityRole="header">Your order is waiting for payment</Text>
+          <Text color="muted">
+            Order {unpaid.number}, {rupees(unpaid.total)} by UPI. Already paid? Send the payment screenshot on the payment page; don&apos;t pay again.
+          </Text>
+          <Button title="Open the payment page" kind="accent" full onPress={() => router.push({ pathname: "/orders/[number]", params: { number: unpaid.number } })} />
+          <Button title="Change my order instead" kind="ghost" full onPress={() => setAgain(true)} />
+        </Card>
+      </View>
+    );
+  }
 
   const totals = priced?.totals;
   const total = coupon.answer?.total ?? totals?.total ?? null;
@@ -108,6 +127,11 @@ export default function Checkout() {
   return (
     <View style={[styles.page, { backgroundColor: c.bg }]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        {unpaid && again && (
+          <Text variant="small" color="gold">
+            If you order again, order {unpaid.number} is cancelled. Already paid for it? Don&apos;t order again: open it in Orders and send your screenshot.
+          </Text>
+        )}
         <Text variant="heading" accessibilityRole="header">
           Deliver to
         </Text>
@@ -137,7 +161,7 @@ export default function Checkout() {
           Pay with
         </Text>
         <Card style={styles.list} accessibilityRole="radiogroup">
-          {upi && <Way icon={QrCode} title="UPI" body="Google Pay, PhonePe, Paytm or any UPI app. Then send us the payment screenshot." on={pay === "upi"} off={false} onPress={() => setPicked("upi")} />}
+          {upi && <Way icon={QrCode} title="UPI" body="Google Pay, PhonePe, Paytm or any UPI app" on={pay === "upi"} off={false} onPress={() => setPicked("upi")} />}
           {(online || !upi) && <Way icon={CreditCard} title="UPI, card or netbanking" body={online ? "Paid now, through Razorpay" : "Not available right now"} on={pay === "online"} off={!online} onPress={() => setPicked("online")} line={upi} />}
           <Way
             icon={Banknote}

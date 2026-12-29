@@ -1,5 +1,5 @@
 import type { Receipt } from "@contract";
-import { receiptHtml } from "./invoiceHtml";
+import { billsOf, receiptHtml } from "./invoiceHtml";
 
 const receipt: Receipt = {
   number: "RZP-ABC234", placedAt: "2026-12-23T10:00:00.000Z",
@@ -14,4 +14,11 @@ test("the printed receipt has the amounts and nothing about tax, and shows typed
   for (const part of ["Order receipt", "RZP-ABC234", "Cover &amp; bag", "Sold by A &lt;shop&gt;", "Coupon NEW100", "1,049", "Paid online"]) expect(html).toContain(part);
   expect(html).not.toMatch(/gst|hsn|tax/i);
   expect(html).not.toContain("<b>Asha");
+});
+
+test("a cancelled bill says so in print, and an older server's answer is still one bill", () => {
+  expect(receiptHtml(receipt, { state: "cancelled", at: null })).toContain("Cancelled");
+  expect(billsOf({ state: "none", receipt })).toEqual([{ key: "house", seller: "Riderzpro", state: "issued", receipt }]);
+  expect(billsOf({ state: "pending" })).toHaveLength(1);
+  expect(billsOf({ state: "none" })).toEqual([]);
 });

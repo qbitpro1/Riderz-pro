@@ -42,7 +42,7 @@ const GOOGLE_KEEP = ["-if class androidx.credentials.CredentialManager", "-keep 
 const config: ExpoConfig = {
   name,
   slug: "riderzpro",
-  version: "1.0.2",
+  version: "1.0.3",
   // Small fixes reach phones without a store release (EAS Update). The fingerprint makes sure an update only
   // goes to apps built with the same native parts.
   runtimeVersion: { policy: "fingerprint" },

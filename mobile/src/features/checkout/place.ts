@@ -9,6 +9,8 @@ import { newKey, useCheckout, type Attempt, type OrderBody } from "@/stores/chec
  *
  * One press is one order. The press gets a key, is written to the phone, and only then sent. As long as we
  * don't know how it ended, pressing again sends the same key, and the server answers with the same order.
+ * An order to be paid by UPI keeps the cart and its key until the screenshot is sent, so coming back finds
+ * that order instead of an empty cart or a second order.
  * Nothing here decides a price: the server refuses if its total isn't the one the shopper saw.
  */
 
@@ -40,7 +42,8 @@ type Known = { number: string; total: number; status: string; paid: boolean; upi
  * coupon this order needs. A cash order, a paid one and one to be paid by UPI stand.
  */
 async function settleEarlier(a: Attempt): Promise<Known | null> {
-  const { order } = await api<{ order: Known | null }>("/orders", { method: "DELETE", once: a.key });
+  // The shopper was told that ordering again cancels the order waiting for UPI (WaitingOrder in checkout.tsx).
+  const { order } = await api<{ order: Known | null }>(a.upi ? "/orders?upi=1" : "/orders", { method: "DELETE", once: a.key });
   return order;
 }
 
@@ -52,9 +55,12 @@ export async function placeOrder(body: OrderBody, customerId: string, shopper: {
     else {
       try {
         const o = await settleEarlier(attempt);
-        if (o && o.status !== "cancelled") {
-          done();
-          return { state: "placed", number: o.number, total: o.total, paid: o.paid, upi: o.upi === true && !o.paid };
+        if (!attempt.upi && o && o.status !== "cancelled") {
+          const upi = o.upi === true && !o.paid;
+          // An order waiting for UPI isn't made from the cart of now, so that one stays.
+          if (upi) setAttempt(null);
+          else done();
+          return { state: "placed", number: o.number, total: o.total, paid: o.paid, upi };
         }
       } catch (err) {
         return failed(err);
@@ -73,8 +79,10 @@ export async function placeOrder(body: OrderBody, customerId: string, shopper: {
   }
   const { number, total } = placed.order;
   if (!placed.payment) {
-    done();
-    return { state: "placed", number, total, paid: placed.paid, upi: placed.upi === true && !placed.paid };
+    const upi = placed.upi === true && !placed.paid;
+    if (upi) setAttempt({ key, customerId, body, number: null, upi: { number, total, lines: body.lines.map(({ id, qty }) => ({ id, qty })) } });
+    else done();
+    return { state: "placed", number, total, paid: placed.paid, upi };
   }
   setAttempt({ key, customerId, body, number });
   return pay(number, total, placed.payment, shopper);
@@ -138,4 +146,28 @@ export async function checkLastPayment(): Promise<string | null> {
   if (!attempt?.number || !(await isPaid(attempt.number))) return null;
   done();
   return attempt.number;
+}
+
+/** The screenshot for this order is in: only now is what was ordered taken out of the cart. */
+export function upiSent(number: string): void {
+  const { attempt, setAttempt, setCoupon } = useCheckout.getState();
+  if (attempt?.upi?.number !== number) return;
+  useCart.getState().take(attempt.upi.lines);
+  setAttempt(null);
+  setCoupon(null);
+}
+
+/** Before offering the waiting order again: it may have been paid on another device, or run out. */
+export async function checkWaitingUpi(): Promise<void> {
+  const before = useCheckout.getState().attempt;
+  if (!before?.upi) return;
+  try {
+    const { order } = await api<{ order: { status: string; upiPayment?: { status: string } | null } }>(`/me/orders/${before.upi.number}`);
+    const u = order.upiPayment?.status;
+    if (order.status === "placed" && (u === "waiting" || u === "rejected")) return;
+    if (order.status !== "cancelled") return upiSent(before.upi.number);
+  } catch (err) {
+    if (!(err instanceof ApiFailure) || err.status !== 404) return;
+  }
+  if (useCheckout.getState().attempt?.key === before.key) useCheckout.getState().setAttempt(null);
 }

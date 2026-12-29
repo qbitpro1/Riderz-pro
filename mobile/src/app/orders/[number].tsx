@@ -109,7 +109,7 @@ export default function OrderScreen() {
         )}
       </Card>
 
-      {(o.status === "confirmed" || o.status === "completed") && <Button title={o.bill === "invoice" ? "Tax invoice" : "Order receipt"} icon={FileText} kind="outline" full onPress={() => router.push({ pathname: "/orders/invoice", params: { number: o.number } })} />}
+      {o.parts.some((p) => p.deliveredAt !== null) || o.status === "completed" ? <Button title="View bill" icon={FileText} kind="outline" full onPress={() => router.push({ pathname: "/orders/invoice", params: { number: o.number } })} /> : o.status !== "cancelled" && <Text variant="small" color="dim">Your bill will be here once your order is delivered.</Text>}
       <Button title="Order again" icon={RotateCcw} kind="outline" full busy={adding} onPress={() => void again()} />
       <Button title="Get help with this order" icon={MessageCircle} kind="ghost" full onPress={() => router.push({ pathname: "/help/message", params: { order: o.number } })} />
 

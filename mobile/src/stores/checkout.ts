@@ -17,7 +17,8 @@ export type OrderBody = {
  * if the connection drops or the app is closed, the same press is sent again with the same key, and the
  * server answers with the one order it made.
  */
-export type Attempt = { key: string; customerId: string; body: OrderBody; /** Known once the server answered; still unpaid. */ number: string | null };
+export type Attempt = { key: string; customerId: string; body: OrderBody; /** Known once the server answered; still unpaid. */ number: string | null; /** Placed, and waiting for its UPI payment: open until the screenshot is sent. */ upi?: WaitingUpi };
+export type WaitingUpi = { number: string; total: number; lines: { id: string; qty: number }[] };
 
 type CheckoutState = {
   coupon: string | null;
