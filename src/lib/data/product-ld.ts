@@ -39,7 +39,7 @@ function offersLd(detail: ProductDetail) {
     itemCondition: "https://schema.org/NewCondition",
     seller: { "@type": "Organization", name: SITE.name },
     url: absUrl(productHref(detail.slug)),
-    // Cut or painted for one car: the shop's return window (seo.ts) don't apply (/support/returns#made-to-order).
+    // Cut or painted for one car: the shop's return window (seo.ts) doesn't apply (/support/returns#made-to-order).
     ...(detail.availability === "made-to-order"
       ? { hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", applicableCountry: "IN", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted" } }
       : {}),

@@ -49,9 +49,9 @@ This puts products in the Shopping tab and among the pictures in normal search. 
 2. Verify and claim `riderzpro.com`. With Search Console done, it is one click.
 3. Fill in **Shipping** (free from ₹2,000, ₹149 below, India) and **Returns** (same day: 1 day). They must match the website's pages on
    shipping and returns.
-4. Under products, choose to add them **from your website**, so Google reads them from the pages. If that isn't offered, a product file is
-   needed. The website has none yet: it would have to be built.
-5. Leave out products without a photo, and products that are "Coming soon". Google refuses both.
+4. Under **Data sources**, choose **Add products from a file** and enter `https://riderzpro.com/google-products.xml`. The website makes
+   this file itself, with today's prices and stock, and Google fetches it every day.
+5. Products without a photo or price, "Coming soon" and made-to-order products are left out of the file by themselves.
 6. Check **Needs attention** after a few days.
 
 Google also wants a clear way to contact the shop, a return policy, and prices on the page equal to those in the listing. The website has these.
