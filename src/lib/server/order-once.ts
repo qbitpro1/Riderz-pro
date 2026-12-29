@@ -1,13 +1,14 @@
 import "server-only";
 
 import type { PlaceOrderInput } from "@/components/cart/orderSchema";
-import { sql, sqlOne } from "@/lib/db/client";
+import { sql, sqlOne, transaction } from "@/lib/db/client";
+import { invalidateCatalog } from "./catalog";
 import { paysUpi } from "@/lib/payments/ways";
 import { holdMinutes, type OnlinePaymentStart } from "@/lib/payments/types";
 import { codEnabled } from "./cod";
 import { housekeeping } from "./housekeeping";
 import { ApiError, rateLimit } from "./http";
-import { placeOrder, type Held } from "./orders";
+import { cancelUnpaidOnlineOrder, placeOrder, type Held } from "./orders";
 import { CHECKOUT_TIMEOUT_SECONDS, giveUpUnpaidOrder, onlinePaymentsEnabled, releaseUnpaidOrdersSoon, startOnlinePayment } from "./payments";
 import { razorpayKeys } from "./payments-razorpay";
 import { sha256 } from "./security";
@@ -95,15 +96,28 @@ const UNPAID_ONLINE = "o.payment_method = 'online' AND o.payment_status IN ('pen
 /**
  * The shopper changed how they pay (or their cart) before paying: the order of that earlier press is
  * cancelled and its stock is free again, unless Razorpay says it was paid. A cash order, a paid one and one
- * paid by UPI (its customer may be paying it right now) stay as they are. Answers with what the order is now; asking again gives the same answer.
+ * paid by UPI (its customer may be paying it right now) stay as they are; with `upi` the shopper was told it is
+ * cancelled, and it is unless a screenshot was ever sent for it. Answers with what the order is now; asking again gives the same answer.
  */
-export async function giveUpKey(customerId: string | null, key: string): Promise<KnownOrder | null> {
+export async function giveUpKey(customerId: string | null, key: string, upi = false): Promise<KnownOrder | null> {
   const o = await sqlOne<{ id: string; number: string; age_seconds: number }>(
     `SELECT o.id, o.number, extract(epoch FROM now() - o.created_at)::int AS age_seconds FROM orders o WHERE ${MINE} AND ${UNPAID_ONLINE} AND NOT ${IS_UPI}`,
     [customerId, key],
   );
   if (o) await giveUpUnpaidOrder({ id: o.id, number: o.number, ageSeconds: o.age_seconds });
+  if (upi) await giveUpUpiOrder(customerId, key);
   return orderForKey(customerId, key);
+}
+
+/** Its page still takes a screenshot afterwards (UPI_LATE_DAYS), should the money have gone out after all. */
+async function giveUpUpiOrder(customerId: string | null, key: string): Promise<void> {
+  const done = await transaction(async (q) => {
+    const o = (await q<{ id: string }>(`SELECT o.id FROM orders o WHERE ${MINE} AND ${UNPAID_ONLINE} FOR UPDATE`, [customerId, key]))[0];
+    // Read with the order locked, as a screenshot being sent does (submitUpiProof).
+    if (!o || !(await q("SELECT 1 FROM upi_payments WHERE order_id = $1 AND status = 'waiting'", [o.id]))[0]) return false;
+    return cancelUnpaidOnlineOrder(q, o.id, "Customer changed the order before paying");
+  });
+  if (done) invalidateCatalog();
 }
 
 /**

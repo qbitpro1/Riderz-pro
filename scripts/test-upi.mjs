@@ -117,6 +117,32 @@ try {
     const known = await once.giveUpKey(me.id, k);
     assert.deepEqual([known.status, known.upi, known.paid], ["placed", true, false], "changing the cart never cancels an order the customer may be paying");
   });
+  await check("ordering again after the warning cancels the waiting order and frees its stock, but never one with a screenshot", async () => {
+    const [me, other] = [await customer(), await customer()];
+    const press = async (more) => {
+      await sql("DELETE FROM rate_limits");
+      const k = key();
+      const { order } = await once.placeOrderOnce(me.id, k, input(me, more), "t");
+      return { k, number: order.number, id: await one("SELECT id FROM orders WHERE number = $1", [order.number]) };
+    };
+    const before = await stock();
+    const first = await press();
+    assert.equal((await once.placeOrderOnce(me.id, first.k, input(me), "t")).order.number, first.number, "the same press again is the same order");
+    assert.equal(await once.giveUpKey(other.id, first.k, true), null, "not somebody else's");
+    assert.equal((await row(first.id)).status, "placed");
+    const all = await Promise.all([once.giveUpKey(me.id, first.k, true), once.giveUpKey(me.id, first.k, true)]);
+    assert.ok(all.every((k) => k.status === "cancelled"));
+    assert.equal(await stock(), before, "back once, not twice");
+    await send(me, first);
+    assert.equal((await row(first.id)).upi, "submitted", "paid after all: its page still takes the screenshot");
+    const second = await press();
+    await send(me, second);
+    assert.equal((await once.giveUpKey(me.id, second.k, true)).status, "placed", "a screenshot was sent");
+    const third = await press();
+    await Promise.allSettled([send(me, third), once.giveUpKey(me.id, third.k, true)]);
+    const r = await row(third.id);
+    assert.equal(r.upi, "submitted", "sent at the same moment: the screenshot is kept either way");
+  });
   await check("a customer may have three unpaid orders open, not four, even pressing at once", async () => {
     const me = await customer();
     await sql("DELETE FROM rate_limits");

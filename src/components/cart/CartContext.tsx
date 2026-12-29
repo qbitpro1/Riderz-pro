@@ -28,8 +28,12 @@ type CartState = {
   remove: (id: string) => void;
   /** Corrects lines whose price changed in the shop since they were added. */
   reprice: (now: { id: string; price: number; install: number | null }[]) => void;
+  /** Takes out what was ordered, leaving anything added since. */
+  take: (ordered: { id: string; qty: number }[]) => void;
   clear: () => void;
   ready: boolean;
+  /** The cart saved in the account has joined this one, so what is taken out now stays out. */
+  synced: boolean;
   drawerOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
@@ -203,7 +207,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const take = useCallback((ordered: { id: string; qty: number }[]) => {
+    const by = new Map(ordered.map((o) => [o.id, o.qty]));
+    setLines((prev) => prev.map((l) => ({ ...l, qty: l.qty - (by.get(l.id) ?? 0) })).filter((l) => l.qty > 0));
+  }, []);
+
   const clear = useCallback(() => setLines([]), []);
+  const synced = ready && syncedFor !== null && syncedFor === customer?.id;
 
   const value = useMemo<CartState>(() => {
     const count = lines.reduce((n, l) => n + l.qty, 0);
@@ -218,13 +228,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setQty,
       remove,
       reprice,
+      take,
       clear,
       ready,
+      synced,
       drawerOpen,
       openCart,
       closeCart,
     };
-  }, [lines, add, setQty, remove, reprice, clear, ready, drawerOpen, openCart, closeCart]);
+  }, [lines, add, setQty, remove, reprice, take, clear, ready, synced, drawerOpen, openCart, closeCart]);
 
   return (
     <CartCtx.Provider value={value}>

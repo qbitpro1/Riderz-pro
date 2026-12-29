@@ -14,7 +14,7 @@ import { ADDRESS_MAX, type AddressView } from "@/lib/account/types";
 import { rupees } from "@/lib/format";
 import { openCheckout, type RazorpaySuccess } from "@/lib/payments/checkout";
 import { holdMinutes } from "@/lib/payments/types";
-import { forgetAttempt, sendOrder } from "./attempt";
+import { forgetAttempt, keepForUpi, sendOrder } from "./attempt";
 import type { CustomerDetails } from "./orderSchema";
 import { DetectLocation, type DetectedLocation } from "@/components/location/DetectLocation";
 import type { LatLng } from "@/lib/tracking/geo";
@@ -225,9 +225,15 @@ export function CheckoutForm({
     if (err.code === "price_changed") onPriceChanged?.();
   }
 
-  function finish(order: PlacedOrder, details: CustomerDetails) {
-    forgetAttempt();
-    clear();
+  function finish(order: PlacedOrder, details: CustomerDetails, earlier = false) {
+    // Not paid yet: the cart stays until the screenshot is sent. An earlier order isn't made from this cart.
+    if (order.payment === "upi") {
+      if (earlier) forgetAttempt();
+      else keepForUpi({ number: order.number, total: order.total, lines: lines.map((l) => ({ id: l.id, qty: l.qty })) });
+    } else {
+      forgetAttempt();
+      clear();
+    }
     rememberAddress(details);
     setHeld(null);
     setPhase("idle");
@@ -246,7 +252,7 @@ export function CheckoutForm({
     }
     const { number, total } = r.order;
     // Nothing left to pay here: cash on delivery, or the payment had gone through after all.
-    if (!r.payment) return finish({ number, total, payment: r.paid ? "paid" : r.upi ? "upi" : "cod" }, details);
+    if (!r.payment) return finish({ number, total, payment: r.paid ? "paid" : r.upi ? "upi" : "cod" }, details, r.earlier);
 
     const current = { number, total };
     setHeld(current);
@@ -469,9 +475,7 @@ export function CheckoutForm({
                   <Icon name="shield" size={14} />
                   Pay by UPI
                 </span>
-                <span className="mt-0.5 block text-ash">
-                  {customer ? "Next you see our QR code. Scan it with Google Pay, PhonePe, Paytm or any UPI app, then send the payment screenshot." : "Sign in to pay by UPI."}
-                </span>
+                {!customer && <span className="mt-0.5 block text-ash">Sign in to pay by UPI.</span>}
               </span>
             </label>
           )}

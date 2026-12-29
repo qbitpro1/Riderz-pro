@@ -17,13 +17,17 @@ import { CheckoutButton } from "./CheckoutButton";
 import { CheckoutForm, type PlacedOrder } from "./CheckoutForm";
 import { CouponBox, fetchQuote } from "./CouponBox";
 import type { CouponQuote } from "@/lib/coupons/types";
+import { forgetAttempt, waitingUpi, type WaitingUpi } from "./attempt";
+import { WaitingOrder } from "./WaitingOrder";
+import { api, ApiFailure } from "@/lib/vendor/client";
+import type { UpiCustomerView } from "@/lib/payments/upi";
 import { LineAvailability, unavailableSummary, useCartAvailability } from "./CartAvailability";
 
 export function CartView() {
   const gst = useGst();
   const delivery = useDelivery();
   const router = useRouter();
-  const { lines, subtotal, installTotal, setQty, remove, clear, ready, count } = useCart();
+  const { lines, subtotal, installTotal, setQty, remove, take, clear, ready, synced, count } = useCart();
   const availability = useCartAvailability(lines);
   const { problems } = availability;
   /** Every marked line fixed at once: unavailable ones removed, short ones lowered to what is left. */
@@ -35,6 +39,33 @@ export function CartView() {
   };
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const { customer } = useAccount();
+  /** The order made from this cart that still waits for its UPI payment. */
+  const [waiting, setWaiting] = useState<WaitingUpi | null>(null);
+  const [again, setAgain] = useState(false);
+  useEffect(() => {
+    if (!synced) return;
+    const w = waitingUpi();
+    if (!w) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- from browser storage, then checked with the server
+    setWaiting(w);
+    let live = true;
+    // It may have been paid on another device, or run out, since.
+    api<{ order: { status: string }; upi: UpiCustomerView | null }>(`/api/account/orders/${encodeURIComponent(w.number)}`)
+      .then(({ order, upi }) => {
+        if (!live || (order.status === "placed" && (upi?.status === "waiting" || upi?.status === "rejected"))) return;
+        forgetAttempt();
+        setWaiting(null);
+        if (order.status !== "cancelled") take(w.lines);
+      })
+      .catch((err: unknown) => {
+        if (!live || !(err instanceof ApiFailure) || err.status !== 404) return;
+        forgetAttempt();
+        setWaiting(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [synced, take]);
   const [coupon, setCoupon] = useState<CouponQuote | null>(null);
   const [couponNote, setCouponNote] = useState<string | null>(null);
 
@@ -233,11 +264,14 @@ export function CartView() {
 
         <CheckoutButton lines={lines} className="mt-5" />
         <div className="mt-5 border-t border-tint/8 pt-5">
-          <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={(o) => {
+          {waiting && again && (
+            <p className="mb-4 text-xs text-gold">If you order again, order {waiting.number} is cancelled. Already paid for it? Don&apos;t order again: <Link href={`/account/orders/${waiting.number}`} className="underline">send your screenshot</Link>.</p>
+          )}
+          {waiting && !again ? <WaitingOrder order={waiting} onAgain={() => setAgain(true)} /> : <CheckoutForm lines={lines} unavailable={problems.length} totals={{ subtotal, installTotal, shipping, total, discount, couponCode: coupon?.code }} onPlaced={(o) => {
               // Paying by UPI happens on the order's own page, which can be opened again from My orders.
               if (o.payment === "upi") router.push(`/account/orders/${o.number}`);
               setPlaced(o);
-            }} onPriceChanged={availability.refresh} />
+            }} onPriceChanged={availability.refresh} />}
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-dim">
           How payment and refunds work:{" "}

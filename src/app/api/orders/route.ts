@@ -32,11 +32,12 @@ export const POST = route(async (req: Request) => {
 /**
  * DELETE with `Idempotency-Key` → { order: { number, total, status, paid, cod } | null }: the shopper won't
  * pay online for that press after all. An unpaid order is cancelled and its stock and coupon freed; one
- * that was paid, or is cash, stands.
+ * that was paid, or is cash, stands. So does one to be paid by UPI, unless ?upi=1 says the shopper was told
+ * that ordering again cancels it.
  */
 export const DELETE = route(async (req: Request) => {
   guardMutation(req);
   await rateLimit(`order-try:${clientIp(req)}`, 120, 10 * 60);
   const me = await currentCustomer();
-  return ok({ order: await giveUpKey(me?.id ?? null, requestKey(req)) });
+  return ok({ order: await giveUpKey(me?.id ?? null, requestKey(req), new URL(req.url).searchParams.get("upi") === "1") });
 });

@@ -6,12 +6,24 @@ import { Icon } from "@/components/ui/Icon";
 import { rupees } from "@/lib/format";
 import { cleanReference, PROOF_MAX_MB, PROOF_TYPES, REFERENCE_RE, UPI_HOLD_HOURS, UPI_ID, UPI_PAYEE, upiQrHref, type UpiCustomerView } from "@/lib/payments/upi";
 import { api, ApiFailure } from "@/lib/vendor/client";
+import { useCart } from "@/components/cart/CartContext";
+import { forgetAttempt, waitingUpi } from "@/components/cart/attempt";
 
 /**
  * On the customer's order page while it is to be paid by UPI: our QR code, then the screenshot. The team
  * approves it (src/lib/server/upi.ts); nothing here says the order is paid before they do.
  */
 export function UpiPay({ number, upi, phone }: { number: string; upi: UpiCustomerView; phone: string }) {
+  const { take, synced } = useCart();
+  const sent = upi.status === "submitted" || upi.status === "approved";
+  // The screenshot is in: only now is what was ordered taken out of the cart.
+  useEffect(() => {
+    const w = synced && sent ? waitingUpi() : null;
+    if (w?.number !== number) return;
+    take(w.lines);
+    forgetAttempt();
+  }, [synced, sent, number, take]);
+
   if (upi.status === "approved") return null;
   if (upi.status === "submitted") {
     return (
