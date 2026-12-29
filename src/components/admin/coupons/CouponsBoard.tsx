@@ -161,7 +161,7 @@ export function CouponsBoard({ coupons }: { coupons: AdminCoupon[] }) {
               ))}
             </select>
           </div>
-          {f.kind !== "free_shipping" && field("value", f.kind === "percent" ? "Percent off (1–90)" : "Rupees off", { inputMode: "numeric", maxLength: 6 })}
+          {f.kind !== "free_shipping" && field("value", f.kind === "percent" ? "Percent off (1–99)" : "Rupees off", { inputMode: "numeric", maxLength: 6 })}
           {f.kind === "percent" && field("maxDiscount", "Most it can take off (₹, optional)", { inputMode: "numeric", maxLength: 6 })}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">

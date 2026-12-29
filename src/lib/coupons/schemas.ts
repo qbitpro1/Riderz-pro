@@ -34,7 +34,7 @@ export const couponInputSchema = z
     public: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
-    if (v.kind === "percent" && (v.value < 1 || v.value > 90)) ctx.addIssue({ code: "custom", path: ["value"], message: "Use 1 to 90 percent" });
+    if (v.kind === "percent" && (v.value < 1 || v.value > 99)) ctx.addIssue({ code: "custom", path: ["value"], message: "Use 1 to 99 percent" });
     if (v.kind === "flat" && v.value < 1) ctx.addIssue({ code: "custom", path: ["value"], message: "Enter the rupees off" });
     if (v.startsAt && v.endsAt && Date.parse(v.endsAt) <= Date.parse(v.startsAt)) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "The end must be after the start" });
   });

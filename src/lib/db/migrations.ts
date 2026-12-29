@@ -1607,4 +1607,20 @@ ALTER TABLE files ADD CONSTRAINT files_kind_check
   CHECK (kind IN ('doc_pan','doc_gst','doc_cheque','doc_trade_license','doc_brand_auth','doc_hold_reply','logo','banner','product_image','car_photo','build_photo','catalog_photo','payment_proof'));
 `,
   },
+  {
+    // A percent coupon may take off up to 99 percent (it was 90).
+    id: "042_coupon_percent_99",
+    sql: `
+DO $$
+DECLARE c text;
+BEGIN
+  FOR c IN SELECT conname FROM pg_constraint
+            WHERE conrelid = 'coupons'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%percent%90%'
+  LOOP
+    EXECUTE 'ALTER TABLE coupons DROP CONSTRAINT ' || quote_ident(c);
+  END LOOP;
+END $$;
+ALTER TABLE coupons ADD CONSTRAINT coupons_percent_check CHECK (kind <> 'percent' OR value BETWEEN 1 AND 99);
+`,
+  },
 ];
