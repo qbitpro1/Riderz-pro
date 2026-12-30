@@ -3,15 +3,15 @@
 For the owner. No programming needed. Google's rules below were checked on 28 December 2026; Google changes them now
 and then, so follow the Play Console where it says something else.
 
-The app: name **Riderzpro**, package `com.riderzpro.app`, version **1.0.3** (version code 9). The package name can never
+The app: name **Riderzpro**, package `com.riderzpro.app`, version **1.0.4** (version code 10). The package name can never
 be changed after the first upload.
 
 ## What you need first
 
 | Thing | Where it is |
 | --- | --- |
-| The app file for Google Play, `riderzpro-1.0.3-9.aab` | The release folder on the owner's computer, or https://expo.dev → project `riderzpro` → **Builds** |
-| The same app for your own phone, `Riderzpro-1.0.3.apk` | The same places. Not for Google Play |
+| The app file for Google Play, `riderzpro-1.0.4-10.aab` | The release folder on the owner's computer, or https://expo.dev → project `riderzpro` → **Builds** |
+| The same app for your own phone, `Riderzpro-1.0.4.apk` | The same places. Not for Google Play |
 | Name, descriptions, contact details | [mobile/store/listing.md](../mobile/store/listing.md) |
 | Icon and banner | [mobile/store/graphics](../mobile/store/graphics) |
 | Answers about customer data | [mobile/store/privacy-answers.md](../mobile/store/privacy-answers.md) |
@@ -21,7 +21,7 @@ Don't upload an older file, such as 1.0.0. Its texts are out of date.
 
 ## Step 1. Try the app on your own phone
 
-1. Send `Riderzpro-1.0.3.apk` to an Android phone and open it. Allow "Install unknown apps" when Android asks. If an
+1. Send `Riderzpro-1.0.4.apk` to an Android phone and open it. Allow "Install unknown apps" when Android asks. If an
    older Riderzpro is installed, this one replaces it.
 2. The app talks to the real shop: an order you place is a real order. Cancel your test order in Admin afterwards.
 3. Go through this list:
@@ -106,7 +106,7 @@ A wrong answer in Data safety can get the app removed. When the app changes what
 1. **Test and release → Testing → Internal testing → Create new release**.
 2. **Play App Signing**: accept the suggested choice. Google then keeps the key that signs the app on people's phones.
    Our build service, Expo, keeps the upload key.
-3. Upload `riderzpro-1.0.3-9.aab`. Release notes: "First version."
+3. Upload `riderzpro-1.0.4-10.aab`. Release notes: "First version."
 4. Add your own email and a few others as testers, **Save** and **Publish**. Open the test link on your phone.
 5. **Remove the version from step 1 from the phone first.** Google signs its copy with another key, so one can't
    replace the other. Signing in again brings your cart and orders back.
@@ -157,7 +157,7 @@ An organisation account can skip this step, but a week with a few testers is sti
 2. Make the file: in `mobile/`, `npx eas-cli build --platform android --profile production`. There are only a few free
    builds a month.
 3. Test it under Internal testing, then **Production → Create new release**.
-4. New apps and updates must target Android 16 (API 36). Version 1.0.3 does. Google raises this every August.
+4. New apps and updates must target Android 16 (API 36). Version 1.0.4 does. Google raises this every August.
 
 ## If something goes wrong
 
