@@ -250,7 +250,7 @@ export async function placeOrder(
   const upi = input.paymentMethod === "upi";
   const method = upi ? "online" : input.paymentMethod;
   if (!customerId) await checkGuestOrder(input);
-  if (input.lines.some((l) => l.install) && !installsIn(customer.state)) throw new ApiError(400, "no_install_here", noInstallIn(customer.state));
+  if (input.lines.some((l) => l.install) && !installsIn(customer.state, customer.city)) throw new ApiError(400, "no_install_here", noInstallIn(customer.city));
 
   /* ---- 1. price every line from the server's own data ---- */
   const { items, commissions, subtotal, shipping: listShipping, houseItems } = await priceCart(input.lines);

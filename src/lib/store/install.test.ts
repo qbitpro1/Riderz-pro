@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installMode, offeredInstallation } from "./install";
+import { INSTALL_WHERE, installMode, installsIn, offeredInstallation } from "./install";
 
 const d = { department: "multimedia", group: "speakers", title: "Speaker", installation: null } as const;
 
@@ -19,4 +19,12 @@ describe("installMode", () => {
     expect(offeredInstallation(listed)).toBeNull();
     expect(offeredInstallation({ installation: { price: 0, time: null } })).toEqual({ price: 0, time: null });
   });
+});
+
+it("installs in all of Delhi and in the named cities, however they are written", () => {
+  for (const [state, city] of [["Delhi", "Dwarka"], ["Delhi", "New Delhi"], ["Haryana", "Gurgaon"], ["Haryana", "PANIPAT"], ["Uttar Pradesh", "Greater Noida"], ["Uttar Pradesh", "Gautam Buddha Nagar"], ["Rajasthan", "Jaipur "], ["Uttarakhand", "Dehra Dun"]] as const)
+    expect(installsIn(state, city), city).toBe(true);
+  for (const [state, city] of [["Uttar Pradesh", "Lucknow"], ["Rajasthan", "Jodhpur"], ["Rajasthan", "Udaipur"], ["Uttarakhand", "Haridwar"], ["Uttarakhand", "Rishikesh"], ["Karnataka", "Bengaluru"], ["Haryana", ""]] as const)
+    expect(installsIn(state, city), city).toBe(false);
+  expect(INSTALL_WHERE).toContain("in Delhi, Gurugram");
 });

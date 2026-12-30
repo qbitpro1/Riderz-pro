@@ -10,7 +10,7 @@ import { couponOffer } from "@/lib/coupons/types";
 import { SITE } from "@/lib/data/site";
 import { cashLimit, paysCash, paysUpi } from "@/lib/payments/ways";
 import { shownDelivery } from "@/lib/server/site-settings";
-import { INSTALL_WHERE_CITIES } from "@/lib/store/install";
+import { ACROSS_INDIA, INSTALL_WHERE } from "@/lib/store/install";
 import { DISPATCH_PROMISE, deliverySentence } from "@/lib/store/shipping";
 import { productHref } from "@/lib/store/types";
 import { catalogSnapshot, getCatalog } from "../catalog";
@@ -61,13 +61,13 @@ async function topicReply(topic: WebTopic, onlinePay: boolean): Promise<string |
     case "returns":
       return "You can return unused items in their original packaging if you ask on the day of delivery. You pay the return courier if you changed your mind; we pay it if the item is wrong, defective or doesn't fit as we confirmed. Made-to-order items (custom seat covers, painted parts) can only be returned if they're defective or don't fit as specified. If a part we confirmed for your car doesn't fit, tell us the same day: we collect it and refund you in full. Refunds reach you within 5 working days of the item getting back to us. Details: Returns page under Support.";
     case "delivery":
-      return `${deliverySentence(await shownDelivery())} ${DISPATCH_PROMISE.replace("Dispatched", "In-stock orders are dispatched")}. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
+      return `${ACROSS_INDIA} ${deliverySentence(await shownDelivery())} ${DISPATCH_PROMISE.replace("Dispatched", "In-stock orders are dispatched")}. Metro cities take 2–3 working days, other cities 3–6. Made-to-order items show their lead time on the product page.`;
     case "cancel":
       return "Yes, you can cancel free of charge until the order is dispatched. Send us a message from the Contact page with your order number, or call us on " + SITE.phone + ". Made-to-order items can be cancelled until production starts, usually within 24 hours of ordering.";
     case "bill":
       return "Your bill is in My orders once your order is delivered, ready to print or save.";
     case "installation":
-      return `Installation can be added to products marked with the wrench: choose it on the product page, where its price is shown. ${INSTALL_WHERE_CITIES}` + (STUDIO_SERVICES_LIVE ? " For anything else, ask us on the Contact page." : " We don't do other workshop work, such as body kits, paint protection film or tuning.");
+      return `Installation can be added to products marked with the wrench: choose it on the product page, where its price is shown. ${INSTALL_WHERE}` + (STUDIO_SERVICES_LIVE ? " For anything else, ask us on the Contact page." : " We don't do other workshop work, such as body kits, paint protection film or tuning.");
     case "payment":
       return paymentReply(onlinePay);
     case "order_status":

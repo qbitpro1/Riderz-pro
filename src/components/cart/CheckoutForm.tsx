@@ -317,8 +317,8 @@ export function CheckoutForm({
 
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
   // An order waiting for its payment holds its own pieces; the cart check knows (attempt.ts) and doesn't mark them.
-  /** Installation chosen, for a state where Riderzpro doesn't install yet. */
-  const noInstall = Boolean(values.state) && !installsIn(values.state) && lines.some((l) => l.install);
+  /** Installation chosen, for a city where Riderzpro doesn't install yet. */
+  const noInstall = Boolean(values.state && values.city.trim()) && !installsIn(values.state, values.city) && lines.some((l) => l.install);
   const blocked = unavailable > 0 || noInstall;
 
   const checking = useRef(false);
@@ -548,7 +548,7 @@ export function CheckoutForm({
       )}
       {noInstall && (
         <div role="status" className="card border-gold/30 p-3 text-xs leading-relaxed text-chalk">
-          <p>{noInstallIn(values.state)}</p>
+          <p>{noInstallIn(values.city)}</p>
           <button type="button" className="btn btn-outline btn-sm mt-2 min-h-10" onClick={() => reprice(lines.map((l) => ({ id: l.id, price: l.price, install: null })))}>
             Order without installation
           </button>

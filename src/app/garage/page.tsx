@@ -45,7 +45,7 @@ export default async function GaragePage() {
                 </li>
               ))}
             </ol>
-            <InstallAreas className="mt-8" />
+            <InstallAreas className="mt-6" />
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/shop?install=1" className="btn btn-accent btn-sm">
                 Products with installation

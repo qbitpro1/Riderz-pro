@@ -1,4 +1,4 @@
-import { INSTALL_WHERE_CITIES } from "@/lib/store/install";
+import { INSTALL_WHERE } from "@/lib/store/install";
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
@@ -135,7 +135,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "Where do you install?",
-        a: INSTALL_WHERE_CITIES,
+        a: INSTALL_WHERE,
         href: "/support/installation#where",
         hrefLabel: "Where we install",
       },

@@ -1722,13 +1722,18 @@ await step("riderzpro store: installation on, self or not required shows on the 
     assert.ok(on.page.includes("Self installation") && on.page.includes("With installation") && on.page.includes("650"));
     assert.deepEqual([on.app.installChoice, on.app.installation.price], ["offered", 650]);
     assert.equal((await cartCheck(1)).install, 650);
-    // Installation is sold only in the states where it is done; the product itself goes anywhere.
+    // Installation is sold only in the cities where it is done; the product itself goes anywhere.
     const far = { name: "Test Customer", mobile: mobile(houseSeq++), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
     const tooFar = await elsewhere().call("POST", "/api/orders", { customer: far, lines: withIt, paymentMethod: "cod" });
     assert.deepEqual([tooFar.status, tooFar.json?.error], [400, "no_install_here"], JSON.stringify(tooFar.json));
+    const sameState = await elsewhere().call("POST", "/api/orders", { customer: { ...far, city: "Udaipur", state: "Rajasthan", pincode: "313001" }, lines: withIt, paymentMethod: "cod" });
+    assert.equal(sameState.json?.error, "no_install_here", "a city of the state that isn't served");
     const near = await elsewhere().call("POST", "/api/orders", { customer: { ...far, city: "Jaipur", state: "Rajasthan", pincode: "302001" }, lines: withIt, paymentMethod: "cod" });
     assert.notEqual(near.json?.error, "no_install_here");
-    assert.ok(on.page.includes("Installation is available only in Delhi, Haryana, Uttar Pradesh, Rajasthan and Uttarakhand"));
+    const cities = "Delhi, Gurugram, Faridabad, Panipat, Noida, Greater Noida, Ghaziabad, Jaipur and Dehradun";
+    const text = async (path) => (await cust.call("GET", path)).text;
+    assert.ok(!on.page.includes("Panipat") && !(await text("/")).includes("Panipat"), "named on the installation page only");
+    assert.ok((await text("/garage")).includes(cities));
     const self = await set({ mode: "self", price: null });
     assert.ok(self.page.includes("you fit it yourself") && !self.page.includes("With installation"));
     assert.equal(self.app.installChoice, "self");

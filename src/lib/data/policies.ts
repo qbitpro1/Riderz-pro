@@ -1,4 +1,4 @@
-import { INSTALL_WHERE_CITIES } from "@/lib/store/install";
+import { INSTALL_WHERE } from "@/lib/store/install";
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { SITE } from "@/lib/data/site";
 import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
@@ -250,7 +250,7 @@ export const SUPPORT_POLICIES: Policy[] = [
       {
         id: "where",
         heading: "Where we install",
-        body: [INSTALL_WHERE_CITIES],
+        body: [INSTALL_WHERE],
       },
       {
         id: "reschedule",

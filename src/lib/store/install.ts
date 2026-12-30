@@ -23,23 +23,36 @@ export function installMode(d: Pick<ProductDetail, "installMode" | "installation
 }
 
 /**
- * Where Riderzpro fits products today: the owner's list, each state with the cities named on the site. The order
- * is checked by state (orders.ts), as the place and the time are agreed on a call. New state: add it here.
+ * Where Riderzpro fits products today: the owner's list (30 Dec 2026). `cities: null` is the whole state. The
+ * order is checked against it (orders.ts); the products themselves go anywhere in India. New place: add it here.
  */
-export const INSTALL_AREAS = [
-  { state: "Delhi", cities: ["New Delhi", "Dwarka", "Rohini"] },
+export const INSTALL_AREAS: readonly { state: string; cities: readonly string[] | null }[] = [
+  { state: "Delhi", cities: null },
   { state: "Haryana", cities: ["Gurugram", "Faridabad", "Panipat"] },
-  { state: "Uttar Pradesh", cities: ["Noida", "Ghaziabad", "Lucknow"] },
-  { state: "Rajasthan", cities: ["Jaipur", "Jodhpur", "Udaipur"] },
-  { state: "Uttarakhand", cities: ["Dehradun", "Haridwar", "Rishikesh"] },
-] as const;
+  { state: "Uttar Pradesh", cities: ["Noida", "Greater Noida", "Ghaziabad"] },
+  { state: "Rajasthan", cities: ["Jaipur"] },
+  { state: "Uttarakhand", cities: ["Dehradun"] },
+];
 
-const INSTALL_STATES: string[] = INSTALL_AREAS.map((a) => a.state);
-export const installsIn = (state: string): boolean => INSTALL_STATES.includes(state);
+/** Other names these cities go by in an address: as typed, or as the map gives them. */
+const ALSO: Record<string, string[]> = {
+  Gurugram: ["gurgaon"],
+  Noida: ["gautambuddhanagar", "gautambudhnagar", "gautambuddhnagar"],
+  Ghaziabad: ["gaziabad"],
+};
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+
+/** Is installation done at this address? "Sector 62, Noida" and "Dehra Dun" count. */
+export function installsIn(state: string, city: string): boolean {
+  const area = INSTALL_AREAS.find((a) => a.state === state);
+  if (!area) return false;
+  const typed = plain(city);
+  return area.cities === null || area.cities.some((c) => [plain(c), ...(ALSO[c] ?? [])].some((name) => typed.includes(name)));
+}
 
 const listed = (names: readonly string[]) => `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-export const INSTALL_WHERE = `Installation is available only in ${listed(INSTALL_STATES)} right now. Coming to more cities soon.`;
-/** The same with the cities, for the installation pages and Ask AI. */
-export const INSTALL_WHERE_CITIES = `Installation is available right now in ${INSTALL_AREAS.map((a) => `${a.state} (${a.cities.join(", ")})`).join("; ")}. Coming to more cities soon.`;
-/** Why an order with installation can't go to this state. */
-export const noInstallIn = (state: string) => `We can't install in ${state} yet, only in ${listed(INSTALL_STATES)}. You can still order the product on its own.`;
+const PLACES = listed(INSTALL_AREAS.flatMap((a) => a.cities ?? [a.state]));
+export const ACROSS_INDIA = "We deliver products across India.";
+export const INSTALL_WHERE = `Installation is available in ${PLACES}. Coming to more cities soon.`;
+/** Why an order with installation can't go to this address. */
+export const noInstallIn = (city: string) => `We can't install in ${city.trim() || "this city"} yet, only in ${PLACES}. You can still order the product without installation: we deliver across India.`;

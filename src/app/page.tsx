@@ -33,7 +33,6 @@ import {
 import { approvedReviews, siteStats } from "@/lib/server/reviews";
 import { liveVendorItems } from "@/lib/server/marketplace";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
-import { InstallAreas } from "@/components/product/InstallAreas";
 import { paysCash } from "@/lib/payments/ways";
 import { GuideLinks } from "@/components/blog/GuideLinks";
 import { rupees } from "@/lib/format";
@@ -170,7 +169,7 @@ export default async function HomePage() {
               DISPATCH_PROMISE,
               "Fitment-checked for your car",
               freeDeliveryLine(delivery),
-              fitted ? "Installation on marked products" : "Approved sellers only",
+              "We deliver across India",
             ].map((t) => (
               <li key={t} className="flex items-start gap-2 text-xs text-ash">
                 <Icon name="check" size={14} className="mt-0.5 shrink-0 text-accent" />
@@ -418,7 +417,6 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
-            <InstallAreas className="mt-6" />
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/garage" className="btn btn-primary">
                 {STUDIO_SERVICES_LIVE ? "Ask about installation" : "How installation works"}
