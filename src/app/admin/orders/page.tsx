@@ -7,6 +7,8 @@ import { ADMIN_ORDERS_PER_PAGE, listAdminOrders } from "@/lib/server/orders";
 import { VENDOR_ORDER_LABELS } from "@/lib/vendor/types";
 import { PAYMENT_STATUS_LABELS } from "@/lib/payments/types";
 import { PAYMENT_TONE } from "@/components/admin/orders/PaymentCard";
+import { DeleteOrder } from "@/components/admin/orders/DeleteOrder";
+import { can } from "@/lib/admin/roles";
 import { adminPage } from "@/lib/server/admin-auth";
 import { upiToCheckCount } from "@/lib/server/upi";
 
@@ -25,7 +27,7 @@ const ORDER_TONE: Record<OrderStatus, string> = {
 };
 
 export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; upi?: string }> }) {
-  await adminPage("orders.view", "/admin/orders");
+  const me = await adminPage("orders.view", "/admin/orders");
   const sp = await searchParams;
   const status = ORDER_STATUSES.find((s) => s === sp.status);
   const q = (sp.q ?? "").slice(0, 80);
@@ -102,6 +104,11 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                       {p.storeName} · {VENDOR_ORDER_LABELS[p.status]}
                     </li>
                   ))}
+                  {can(me.role, "orders.delete") && (
+                    <li className="ml-auto">
+                      <DeleteOrder id={o.id} number={o.number} customer={o.customerName} total={o.total} paid={o.paymentMethod === "online" && (o.paymentStatus === "paid" || o.paymentStatus === "partially_refunded")} />
+                    </li>
+                  )}
                 </ul>
               </li>
             ))}

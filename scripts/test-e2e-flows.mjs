@@ -36,6 +36,8 @@ const MOCK_PORT = 4601;
 const BASE = `http://localhost:${PORT}`;
 const LOG = path.join(ROOT, ".data", "e2e-dev.log");
 const RUN = Date.now().toString().slice(-6);
+// Each run has its own made-up network, so a run soon after another isn't stopped by the limits per address.
+const NET = (k) => `10.${k * 100 + (Math.floor(Number(RUN) / 250) % 100)}.${Number(RUN) % 250}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEY_ID = "rzp_test_E2EFAKE00000001";
 const KEY_SECRET = "e2e_fake_key_secret_not_real";
@@ -183,7 +185,7 @@ function client(label) {
       cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
       "user-agent": `e2e-${label}`,
       // Each run looks like a new visitor, so a re-run isn't stopped by the per-IP order limit.
-      "x-forwarded-for": `10.88.${Number(RUN) % 250}.${(label.length * 7) % 250 + 1}`,
+      "x-forwarded-for": `${NET(0)}.${(label.length * 7) % 250 + 1}`,
       ...more,
     };
     let payload;
@@ -333,7 +335,7 @@ await step("customer: cart saved to the account and read back", async () => {
 await step("website: one press is one order, also for a guest; another way to pay frees the unpaid order first", async () => {
   // A shopper of their own, each request from a new address, so the other steps keep their share of the order limits.
   let from = 0;
-  const address = () => ({ "x-forwarded-for": `10.89.${Number(RUN) % 250}.${++from}` });
+  const address = () => ({ "x-forwarded-for": `${NET(1)}.${++from}` });
   const buyer = client("web-buyer");
   const { devCode } = await buyer.expect(200, "POST", "/api/account/code/send", { identifier: mobile(76) });
   await buyer.expect(200, "POST", "/api/account/code/verify", { identifier: mobile(76), code: devCode });
@@ -1256,6 +1258,39 @@ await step("upi: scan, pay, send the screenshot; only the team's approval confir
   await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "cancelled" });
   assert.equal((await admin.expect(200, "POST", `/api/admin/orders/${o.id}/refund`, { amount: null, reason: "Sent back by UPI" })).refund.status, "processed");
   assert.equal((await find()).paymentStatus, "refunded");
+
+  // Deleted: gone for the team, the seller and the customer, with its screenshot.
+  assert.equal((await admin.call("DELETE", `/api/admin/orders/${o.id}`, {})).status, 400, "it has to be confirmed");
+  assert.ok((await admin.expect(200, "GET", `/admin/orders/${o.id}`)).includes("Are you sure you want to delete this order?"));
+  assert.equal((await admin.expect(200, "DELETE", `/api/admin/orders/${o.id}`, { confirm: "DELETE" })).deleted.number, number);
+  assert.equal(await find(), undefined);
+  assert.equal(await inbox(), undefined);
+  assert.ok(!JSON.stringify(await buyer.expect(200, "GET", "/api/account/orders")).includes(number));
+  assert.equal(await see(admin), 404, "the screenshot is gone");
+  assert.equal((await admin.call("DELETE", `/api/admin/orders/${o.id}`, { confirm: "DELETE" })).status, 404);
+  assert.equal((await admin.call("GET", `/admin/orders/${o.id}`)).status, 404);
+});
+
+await step("deleting a new order puts its stock back and clears the seller's notice", async () => {
+  const buyer = client("delete-buyer");
+  await buyer.expect(201, "POST", "/api/account/password/sign-up", { name: "Delete Buyer", identifier: mobile(73), password: "take-it-away-1" });
+  const who = { name: "Delete Buyer", mobile: mobile(73), address: "15 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+  const stock = async () => [
+    (await seller.expect(200, "GET", "/api/vendor/products")).products.find((p) => p.id === ctx.product.id).stock,
+    (await admin.expect(200, "GET", "/api/admin/products?q=all-weather-body-cover")).rows.find((r) => r.slug === "all-weather-body-cover").stock,
+  ];
+  const before = await stock();
+  const { order } = await buyer.expect(201, "POST", "/api/orders", { customer: who, lines: [{ id: "all-weather-body-cover", qty: 1, install: false }, { id: `vendor:${ctx.product.slug}`, qty: 1, install: false }], paymentMethod: "cod" });
+  assert.deepEqual(await stock(), before.map((n) => (n === null ? null : n - 1)));
+  const o = (await admin.expect(200, "GET", `/api/admin/orders?q=${order.number}`)).orders[0];
+  const notices = async () => JSON.stringify(await seller.expect(200, "GET", "/api/vendor/notifications")).includes(order.number);
+  assert.equal(await notices(), true);
+  await admin.expect(200, "DELETE", `/api/admin/orders/${o.id}`, { confirm: "DELETE" });
+  assert.deepEqual(await stock(), before);
+  assert.equal(await notices(), false);
+  assert.ok(!(await seller.expect(200, "GET", "/vendor/dashboard/orders")).includes(order.number));
+  assert.ok(!(await admin.expect(200, "GET", "/admin/orders")).includes(order.number));
+  assert.ok((await admin.expect(200, "GET", "/admin/audit")).includes("order.delete"), "who deleted it is on record");
 });
 
 await step("cash on delivery: the seller is told what to collect; delivering it completes and pays the order; an old total is refused", async () => {
@@ -1957,7 +1992,7 @@ function phone(label) {
       method,
       headers: {
         "x-riderzpro-app": "android/1.0.0",
-        "x-forwarded-for": `10.89.${Number(RUN) % 250}.${(label.length * 7) % 250 + 1}`,
+        "x-forwarded-for": `${NET(1)}.${(label.length * 7) % 250 + 1}`,
         ...(p.token ? { authorization: `Bearer ${p.token}` } : {}),
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
         ...headers,

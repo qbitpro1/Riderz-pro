@@ -4,6 +4,7 @@
  *
  *   owner       everything, including the team and the audit log
  *   manager     everything except the team
+ *               (only these two may delete an order)
  *   operations  orders, dispatch, riders, customers, customer and seller messages
  *   catalog     sellers (KYC, products, changes), the catalogue tools, coupons; orders to look at
  *   finance     payouts, refunds, sellers' bank details, reports, the audit log; orders to look at
@@ -19,6 +20,7 @@ export const ADMIN_PERMS = [
   "audit",
   "orders",
   "orders.view",
+  "orders.delete",
   "refunds",
   "dispatch",
   "riders",

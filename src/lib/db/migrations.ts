@@ -1748,4 +1748,13 @@ CREATE UNIQUE INDEX warranty_registrations_same ON warranty_registrations
 CREATE INDEX warranty_registrations_new ON warranty_registrations (created_at DESC);
 `,
   },
+  {
+    // Admin → Orders can delete an order (src/lib/server/order-delete.ts). A numbered tax invoice stays in the invoice
+    // register without its order, so the numbers keep running without a gap.
+    id: "048_delete_orders",
+    sql: `
+ALTER TABLE customer_invoices ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE seller_bills ALTER COLUMN vendor_order_id DROP NOT NULL;
+`,
+  },
 ];

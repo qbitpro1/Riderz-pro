@@ -15,6 +15,7 @@ import { adminOrderDetail } from "@/lib/server/orders";
 import { askReviewOnWhatsApp } from "@/lib/orders/review-link";
 import { canAskReview } from "@/lib/server/review-asks";
 import { adminPaymentSummary } from "@/lib/server/payments";
+import { DeleteOrder } from "@/components/admin/orders/DeleteOrder";
 import { PaymentCard } from "@/components/admin/orders/PaymentCard";
 import { adminPage } from "@/lib/server/admin-auth";
 import { can } from "@/lib/admin/roles";
@@ -153,6 +154,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 <p className="mt-3 text-xs text-dim">
                   Orders with seller parts close on their own once every part is delivered, cancelled or returned.
                 </p>
+              )}
+              {can(me.role, "orders.delete") && (
+                <div className="mt-4 border-t border-tint/8 pt-4">
+                  <DeleteOrder id={order.id} number={order.number} customer={order.customerName} total={order.total} paid={paidOnline} goTo="/admin/orders" />
+                </div>
               )}
             </div>
           </div>

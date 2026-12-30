@@ -616,6 +616,34 @@ try {
     ]);
   });
 
+  await check("deleting an order: gone with everything on it, its numbered bills stay and the numbers run on; not while someone is owed", async () => {
+    const { deleteOrder } = await import("@/lib/server/order-delete");
+    const count = async (table, where, v) => (await db.sql(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [v]))[0].n;
+    const { order, ids, number } = await mkParts([["ven_a", [700]]], { shipping: 40 });
+    const own = await inv.issueCustomerInvoice(order, { at: apr1 });
+    const theirs = (await bills.issueSellerBill(ids[0], { at: apr1 })).invoice;
+    await db.sql("UPDATE vendor_orders SET status = 'delivered', delivered_at = now() WHERE id = $1", [ids[0]]);
+    await assert.rejects(deleteOrder("t", order, "::1"), (e) => e.status === 409 && e.code === "seller_owed");
+    assert.equal(await count("orders", "id = $1", order), 1, "a refusal changes nothing");
+    assert.equal(await count("customer_invoices", "order_id = $1", order), 1);
+    await db.sql("UPDATE vendor_orders SET payout_id = 'pay_x' WHERE id = $1", [ids[0]]);
+    await db.sql("INSERT INTO rider_jobs (id, order_id, rider_id, status, pickup_name, pickup_address, drop_name, drop_address, drop_phone, city, earning, delivery_code, created_by) VALUES ('job_del',$1,'rdr_t','picked_up','R','H','R','M','9123456780','Delhi',60,'4821','admin')", [order]);
+    await assert.rejects(deleteOrder("t", order, "::1"), (e) => e.code === "rider" && /on the way/.test(e.message));
+    await db.sql("UPDATE rider_jobs SET status = 'delivered' WHERE id = 'job_del'");
+    await assert.rejects(deleteOrder("t", order, "::1"), (e) => e.code === "rider" && /paid/.test(e.message));
+    await db.sql("UPDATE rider_jobs SET earning = 0 WHERE id = 'job_del'");
+    assert.deepEqual(await deleteOrder("t", order, "::1"), { number });
+    for (const [table, where] of [["orders", "id = $1"], ["vendor_orders", "order_id = $1"], ["order_items", "order_id = $1"], ["rider_jobs", "order_id = $1"]]) assert.equal(await count(table, where, order), 0, table);
+    assert.equal(await count("customer_invoices", "order_id IS NULL AND number = $1", own.number), 1);
+    assert.equal(await count("seller_bills", "vendor_order_id IS NULL AND number = $1", theirs.number), 1);
+    const seq = (x) => Number(x.split("/")[2]);
+    assert.equal(seq((await inv.issueCustomerInvoice(await mkOrder(), { at: apr1 })).number), seq(own.number) + 1);
+    // Two at once: one deletes it, the other hears that it is gone.
+    const twice = await mkOrder();
+    const both = await Promise.allSettled([deleteOrder("t", twice, "::1"), deleteOrder("t", twice, "::1")]);
+    assert.deepEqual(both.map((x) => x.status).sort(), ["fulfilled", "rejected"]);
+  });
+
   process.stdout.write("5. Sign-in codes (otp.ts)\n");
   await check("console code, then send + verify; wrong code refused; code single-use", async () => {
     logs.length = 0;
