@@ -33,6 +33,8 @@ type CartState = {
   remove: (id: string) => void;
   /** Puts a removed line back where it was. */
   restore: (line: SavedLine, index: number) => void;
+  /** Everything fitted by the shopper: where Riderzpro doesn't install. */
+  withoutInstall: () => void;
   /** Takes out what was ordered, leaving anything added since. */
   take: (ordered: { id: string; qty: number }[]) => void;
   clear: () => void;
@@ -65,6 +67,7 @@ export const useCart = create<CartState>()(
         const lines = get().lines.filter((l) => l.id !== line.id);
         set({ unsaved: true, lines: [...lines.slice(0, index), line, ...lines.slice(index)] });
       },
+      withoutInstall: () => set({ unsaved: true, lines: get().lines.map((l) => (l.install ? { ...l, install: false } : l)) }),
       take: (ordered) => {
         const by = new Map(ordered.map((o) => [o.id, o.qty]));
         set({ unsaved: true, lines: get().lines.map((l) => ({ ...l, qty: l.qty - (by.get(l.id) ?? 0) })).filter((l) => l.qty > 0) });

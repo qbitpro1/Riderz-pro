@@ -1,6 +1,6 @@
 import type { ProductCard, ProductDetail } from "@contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig, useProduct } from "@/api/queries";
@@ -12,12 +12,14 @@ import { Gallery } from "@/features/product/Gallery";
 import { Problem } from "@/features/shop/Problem";
 import { ProductRow } from "@/features/shop/ProductRow";
 import { tappedCard, useWishToggle } from "@/features/shop/actions";
+import { WishSignIn } from "@/features/shop/WishSignIn";
 import { rupees } from "@/lib/money";
 import { count } from "@/lib/report";
 import { countOf, lineFromCard, lineId, MAX_LINES, useCart, useQty } from "@/stores/cart";
+import { useMe } from "@/stores/session";
 import { useShopper, useWished } from "@/stores/shopper";
 import { radius, space, useBigText, useColors } from "@/theme";
-import { AddButton, Button, Pressable, Price, Skeleton, Text, useToast } from "@/ui";
+import { AddButton, Button, Pressable, Price, Skeleton, Text, useToast, type SheetRef } from "@/ui";
 import { ArrowLeft, Heart, Share2, ShieldCheck, Star, Store, Truck, Wrench, type LucideIcon } from "@/ui/icons";
 
 /** Only what a card needs, so a remembered product stays small on the phone. */
@@ -186,10 +188,18 @@ function TopBar({ top, card, share }: { top: number; card?: ProductCard | null; 
   );
 }
 
+/** Saving needs an account; taking off what this phone saved earlier does not. */
 function WishButton({ card }: { card: ProductCard }) {
   const toggle = useWishToggle();
   const on = useWished(card);
-  return <Round icon={Heart} label={on ? "Remove from wishlist" : "Save to wishlist"} filled={on} onPress={() => toggle(card)} />;
+  const me = useMe();
+  const ask = useRef<SheetRef>(null);
+  return (
+    <>
+      <Round icon={Heart} label={on ? "Remove from wishlist" : "Save to wishlist"} filled={on} onPress={() => (me || on ? toggle(card) : ask.current?.present())} />
+      <WishSignIn ref={ask} card={card} />
+    </>
+  );
 }
 
 function Round({ icon: Icon, label, onPress, filled = false }: { icon: LucideIcon; label: string; onPress: () => void; filled?: boolean }) {

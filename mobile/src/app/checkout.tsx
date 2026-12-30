@@ -13,7 +13,7 @@ import { Problem } from "@/features/shop/Problem";
 import { haptic } from "@/lib/haptics";
 import { rupees } from "@/lib/money";
 import { count } from "@/lib/report";
-import { countOf } from "@/stores/cart";
+import { countOf, useCart } from "@/stores/cart";
 import { useCheckout, useCheckoutAddress, type OrderBody, type PayBy } from "@/stores/checkout";
 import { useMe } from "@/stores/session";
 import { radius, space, useColors } from "@/theme";
@@ -194,6 +194,17 @@ export default function Checkout() {
         )}
         {coupon.problem && <Notice text={coupon.problem} action="Open the cart" onPress={() => router.navigate("/cart")} />}
         {outcome && <Result outcome={outcome} />}
+        {outcome?.state === "refused" && outcome.code === "no_install_here" && (
+          <Button
+            title="Order without installation"
+            kind="outline"
+            full
+            onPress={() => {
+              useCart.getState().withoutInstall();
+              setOutcome(null);
+            }}
+          />
+        )}
       </ScrollView>
 
       <View style={[styles.foot, { paddingBottom: bottom + space.md, borderTopColor: c.line }]}>

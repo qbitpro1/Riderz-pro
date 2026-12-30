@@ -1,8 +1,9 @@
-import type { Cart, Customer } from "@contract";
+import type { Cart, Customer, ProductCard } from "@contract";
 import { api, ApiFailure } from "@/api/client";
 import { useCart, type SavedLine } from "@/stores/cart";
 import { useSession } from "@/stores/session";
-import { syncCart } from "./sync";
+import { useShopper } from "@/stores/shopper";
+import { syncCart, wishAfterSignIn } from "./sync";
 
 jest.mock("@/lib/storage", () => ({ readSaved: () => null, save: () => {} }));
 jest.mock("@/platform/vault", () => ({ readSecret: () => null, keepSecret: () => {} }));
@@ -68,4 +69,55 @@ it("afterwards, a change on the website shows here, and one here goes there", as
   useCart.getState().remove("a");
   await syncCart();
   expect(account).toEqual([]);
+});
+
+describe("a heart tapped while signed out", () => {
+  const card = { slug: "cover", seller: null, title: "Cover" } as ProductCard;
+  const sent = () => (api as jest.Mock).mock.calls.filter(([path, o]) => path === "/me/wishlist" && o?.method === "PUT").map(([, o]) => o.body.slug);
+  beforeEach(() => {
+    (api as jest.Mock).mockClear();
+    account = [];
+    useCart.setState({ lines: [], unsaved: false });
+    useShopper.setState({ wishes: [] });
+    wishAfterSignIn(null);
+  });
+
+  it("is saved to the account once they are in, and only once", async () => {
+    wishAfterSignIn(card);
+    expect(sent()).toEqual([]);
+    signIn();
+    await syncCart();
+    expect(sent()).toEqual(["cover"]);
+    useSession.getState().end();
+    useShopper.setState({ wishes: [] });
+    signIn();
+    await syncCart();
+    expect(sent()).toEqual(["cover"]);
+  });
+
+  it("is forgotten when they sign in much later", async () => {
+    const now = jest.spyOn(Date, "now");
+    now.mockReturnValue(1_000_000);
+    wishAfterSignIn(card);
+    now.mockReturnValue(1_000_000 + 31 * 60_000);
+    signIn();
+    await syncCart();
+    now.mockRestore();
+    expect(sent()).toEqual([]);
+  });
+
+  it("does not take off a product that was saved already", async () => {
+    useShopper.setState({ wishes: [card] });
+    wishAfterSignIn(card);
+    signIn();
+    await syncCart();
+    expect(sent()).toEqual(["cover"]);
+  });
+});
+
+it("ordering without installation keeps the products", () => {
+  useCart.setState({ lines: [{ ...line("a", 2), install: true }, line("b", 1)], unsaved: false });
+  useCart.getState().withoutInstall();
+  expect(useCart.getState().lines.map((l) => [l.id, l.qty, l.install])).toEqual([["a", 2, false], ["b", 1, false]]);
+  expect(useCart.getState().unsaved).toBe(true);
 });

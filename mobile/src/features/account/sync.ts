@@ -4,7 +4,7 @@ import { AppState } from "react-native";
 import { api } from "@/api/client";
 import { MAX_LINES, toRequest, useCart, type SavedLine } from "@/stores/cart";
 import { useSession } from "@/stores/session";
-import { useShopper } from "@/stores/shopper";
+import { productKey, useShopper } from "@/stores/shopper";
 
 /** The server's cart line, as the phone keeps it. A line no longer sold keeps the name we knew it by. */
 export function fromServer(cart: Cart, had: SavedLine[]): SavedLine[] {
@@ -69,8 +69,25 @@ export function syncCart(): Promise<void> {
   return running;
 }
 
+/* ---- a product waiting for its shopper to sign in ---- */
+
+/** Signing in later than this no longer saves it: the shopper has moved on. */
+const WISH_KEPT_MS = 30 * 60_000;
+let waiting: { product: ProductCard; at: number } | null = null;
+/** The heart was tapped while signed out: saved once they are in (null: they changed their mind). */
+export const wishAfterSignIn = (product: ProductCard | null): void => {
+  waiting = product && { product, at: Date.now() };
+};
+
 /** Once after signing in: the phone's cart, saved products and car join the account's. */
 async function joinAccount(): Promise<void> {
+  if (waiting && Date.now() - waiting.at < WISH_KEPT_MS) {
+    const { product } = waiting;
+    const { wishes: had, toggleWish } = useShopper.getState();
+    // Into the phone's list first, so the heart fills at once; it goes to the account with the others below.
+    if (!had.some((w) => productKey(w) === productKey(product))) toggleWish(product);
+  }
+  waiting = null;
   const { token } = useSession.getState().session!;
   const { cart } = await api<{ cart: Cart }>("/me/cart");
   const phone = useCart.getState().lines;
