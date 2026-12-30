@@ -91,6 +91,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...market.map((m) => entry(m.path, m.path.split("/").length > 3 ? 0.6 : 0.7, "weekly", m.lastModified ?? undefined)),
     entry("/faq", 0.5, "monthly"),
     entry("/track-order", 0.3, "yearly"),
+    entry("/warranty", 0.4, "monthly"),
     entry("/offers", 0.5, "daily"),
     entry("/assistant", 0.5, "monthly"),
     ...SUPPORT_POLICIES.map((p) => entry(`/support/${p.slug}`, 0.4, "monthly")),

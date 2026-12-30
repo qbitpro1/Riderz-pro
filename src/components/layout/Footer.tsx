@@ -26,6 +26,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "Shipping", href: "/support/shipping" },
       { label: "Returns", href: "/support/returns" },
       { label: "Warranty", href: "/support/warranty" },
+      { label: "Register a product", href: "/warranty" },
       { label: "Why Riderzpro", href: "/why-riderzpro" },
       { label: "Privacy Policy", href: "/legal/privacy" },
       { label: "Terms of Service", href: "/legal/terms" },

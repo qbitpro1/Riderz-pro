@@ -30,6 +30,7 @@ import {
   Activity,
   Smartphone,
   HeartPulse,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import { adminCounts } from "@/lib/server/admin-vendors";
@@ -71,6 +72,7 @@ export default async function AdminHub({ searchParams }: { searchParams: Promise
     { href: "/admin/payouts", perm: "payouts", title: "Payouts", text: "Settlements due and payments made to sellers.", icon: Banknote },
     { href: "/admin/support", perm: "support", title: "Seller support", text: "Tickets raised from the seller portal.", icon: LifeBuoy, count: counts?.tickets },
     { href: "/admin/customers", perm: "customers", title: "Customers", text: "Accounts, their orders, addresses and messages.", icon: Contact },
+    { href: "/admin/warranty", perm: "customers", title: "Product registrations", text: "Buyers from any site who registered for warranty, and who agreed to WhatsApp offers.", icon: ShieldCheck },
     { href: "/admin/reports", perm: "reports", title: "Reports", text: "Sales, commission, payments and riders by date; orders CSV.", icon: ChartColumn },
     { href: "/admin/coupons", perm: "coupons", title: "Coupons", text: "Checkout codes and the public Offers page.", icon: TicketPercent },
     { href: "/admin/delivery", perm: "coupons", title: "Delivery charge", text: "From which amount delivery is free, and the charge below it.", icon: Truck },

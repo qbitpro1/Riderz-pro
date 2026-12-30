@@ -1718,4 +1718,34 @@ ALTER TABLE app_events ADD CONSTRAINT app_events_kind_check
   CHECK (kind IN ('confirmed','shipped','arriving','delivered','cancelled','refunded','review'));
 `,
   },
+  {
+    // Products registered on /warranty, mostly bought from us on another site (src/lib/server/warranty.ts).
+    //   warranty_months   the cover's warranty as promised when it was registered; NULL: none was set then
+    //   offers_*          a separate yes to offers on WhatsApp: the words agreed to, when, and when it was taken back
+    id: "047_warranty_registrations",
+    sql: `
+CREATE TABLE warranty_registrations (
+  id                text PRIMARY KEY,
+  number            text NOT NULL UNIQUE,
+  name              text NOT NULL,
+  phone             text NOT NULL,
+  product           text NOT NULL CHECK (product IN ('car_cover','bike_cover','other')),
+  product_name      text,
+  vehicle           text NOT NULL,
+  bought_from       text NOT NULL,
+  order_ref         text,
+  bought_on         date NOT NULL,
+  warranty_months   integer CHECK (warranty_months BETWEEN 1 AND 36),
+  offers_text       text,
+  offers_at         timestamptz,
+  offers_stopped_at timestamptz,
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  CHECK ((offers_text IS NULL) = (offers_at IS NULL)),
+  CHECK (offers_stopped_at IS NULL OR offers_at IS NOT NULL)
+);
+CREATE UNIQUE INDEX warranty_registrations_same ON warranty_registrations
+  (phone, product, lower(COALESCE(product_name, '')), lower(vehicle), bought_from, bought_on, COALESCE(order_ref, ''));
+CREATE INDEX warranty_registrations_new ON warranty_registrations (created_at DESC);
+`,
+  },
 ];

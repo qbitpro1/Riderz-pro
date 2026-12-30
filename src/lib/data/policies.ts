@@ -205,6 +205,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         body: [
           "The warranty period is set for each product by its maker or seller, and it can be a few months, a year or longer. Where we have it, it is shown on the product page under Product details; if a product page shows no warranty, ask us before you buy and we will confirm it.",
           "The period shown when you ordered is the one that applies to your order.",
+          "You can register a Riderzpro product at riderzpro.com/warranty, wherever you bought it. It isn't required; it puts your purchase on record, so a claim is quicker.",
         ],
       },
       {
@@ -227,7 +228,7 @@ export const SUPPORT_POLICIES: Policy[] = [
         id: "claims",
         heading: "Making a warranty claim",
         body: [
-          "Send us a message from the Contact page with your order number. We confirm how your claim will be handled; where a manufacturer replacement is required, we raise it and hand you the replacement — you never deal with the brand directly.",
+          "Send us a message from the Contact page with your order number or registration number. We confirm how your claim will be handled; where a manufacturer replacement is required, we raise it and hand you the replacement — you never deal with the brand directly.",
         ],
       },
     ],
@@ -358,6 +359,7 @@ export const LEGAL_POLICIES: Policy[] = [
           ...(UPI ? ["If you pay by UPI, we keep the payment screenshot you send us, the transaction ID if you give it, the amount and whether we accepted it. Our team and, once we accept it, the sellers of your order can see the screenshot. It may show your name, UPI ID and bank, so cover anything you don't want us to see except the amount, date, status and transaction ID."] : []),
           ...(ONLINE ? ["Online payments are taken by Razorpay on its own secure page. We never see or store your card, UPI or bank details; we keep the payment reference, amount and status."] : []),
           "If you order on a seller's shop screen in their store, we keep your name and mobile number with that order.",
+          "Products you register: your name, mobile number, the product, your car or bike model, and where and when you bought it. If you tick the box for offers, we also keep what you agreed to and when.",
           "Enquiries that reach us through the website, by phone or by email, with the vehicle details we need to confirm fitment (make, model, variant and year).",
         ],
       },
@@ -383,6 +385,7 @@ export const LEGAL_POLICIES: Policy[] = [
           "To run your account, fulfil orders, confirm fitment, take payments and refunds, schedule installation bookings, honour warranties and answer your messages.",
           "To keep the site secure: sign-in codes, limits on repeated attempts and a record of account and order changes.",
           "To contact you about an order or enquiry you started. We do not add you to marketing lists without your consent.",
+          `To send you offers on WhatsApp, only if you ticked that box when you registered a product. Registering doesn't depend on it. To stop, reply STOP to an offer, or call ${SITE.phone} or write to ${SITE.email}.`,
         ],
       },
       {
@@ -391,6 +394,7 @@ export const LEGAL_POLICIES: Policy[] = [
         body: [
           "The seller of any marketplace item you order (your name, phone and delivery address, to fulfil it), our delivery riders and logistics partners, for delivery.",
           `Service providers who process it for us: ${ONLINE ? "Razorpay (payments), " : ""}our email and SMS providers (sign-in codes, order confirmations and delivery alerts), Anthropic (the AI assistant) and OpenStreetMap services (maps, routes and turning a location into an address).`,
+          "WhatsApp (Meta) and the service we send through, only if you agreed to offers on WhatsApp: they get your mobile number and the message.",
           "Google, only if you choose \"Continue with Google\": Google learns that you signed in to Riderzpro, under its own privacy policy. We don't tell Google what you look at or buy.",
           "Google Translate, only if you choose a language other than English: the text of the pages you view, including your own account and order pages, is sent to Google to be translated, under Google's privacy policy. Switch back to English to stop it.",
           "We never sell personal data, and we do not share your vehicle details with third-party marketers.",
@@ -401,6 +405,7 @@ export const LEGAL_POLICIES: Policy[] = [
         heading: "How long we keep it",
         body: [
           "Sign-in codes: one day. Sign-in sessions: until they expire or you sign out. Rider location: as described above.",
+          "Registered products: four years from the purchase, or until you ask us to delete them. Deleting your account doesn't remove them, as you can register without one.",
           "Orders, invoices and payment records: as long as tax and accounting law requires.",
           "Your account until you delete it. You can delete it yourself under My account → Settings; order records we must keep by law are kept without your account.",
         ],

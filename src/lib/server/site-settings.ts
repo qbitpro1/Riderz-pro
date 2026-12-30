@@ -3,6 +3,7 @@ import "server-only";
 import { sql, sqlOne } from "@/lib/db/client";
 import { readAppHome, type AppHomeSettings } from "@/lib/app-home";
 import { DEFAULT_DELIVERY, readDelivery, type DeliveryRule } from "@/lib/store/shipping";
+import { readWarranty, type WarrantySettings } from "@/lib/warranty/types";
 import { audit } from "./vendors";
 
 /**
@@ -19,6 +20,9 @@ import { audit } from "./vendors";
  *
  *   delivery            from which amount delivery is free, and the charge below it. Set on Admin →
  *                       Delivery charge (owner only).
+ *
+ *   warranty            how long covers are under warranty, and the coupon shown to people who agree to offers when
+ *                       they register one. Set on Admin → Product registrations (owner only).
  *
  * seller_covers_only and delivery are read on almost every shop page, so the values are kept in memory and asked again
  * at most once a second: a change shows on every server within a second.
@@ -123,4 +127,22 @@ export async function setDelivery(rule: DeliveryRule, by: { email: string }, ip:
   );
   shared.delivery = null;
   await audit({ type: "admin", id: by.email }, "settings.delivery", { detail: rule, ip });
+}
+
+/* ------------------------------------------------------ product registrations */
+
+const WARRANTY = "warranty";
+
+export async function warrantySetting(): Promise<WarrantySettings> {
+  const r = await sqlOne<{ value: unknown }>("SELECT value FROM site_settings WHERE key = $1", [WARRANTY]);
+  return readWarranty(r?.value);
+}
+
+export async function setWarranty(value: WarrantySettings, by: { email: string }, ip: string | null): Promise<void> {
+  await sql(
+    `INSERT INTO site_settings (key, value, updated_at, updated_by) VALUES ($1, $2::jsonb, now(), $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+    [WARRANTY, JSON.stringify(value), by.email],
+  );
+  await audit({ type: "admin", id: by.email }, "settings.warranty", { detail: value, ip });
 }

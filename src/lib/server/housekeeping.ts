@@ -12,6 +12,7 @@ import { sendDailyShopSummaries } from "./store-summary";
 import { checkReceipts, sendAppNews } from "./app/push";
 import { askForReviews } from "./review-asks";
 import { VISIT_DAYS } from "./site-visits";
+import { KEEP_YEARS } from "@/lib/warranty/types";
 
 /**
  * HOUSEKEEPING
@@ -53,6 +54,7 @@ const STEPS: Step[] = [
   { name: "rate limits", run: () => sql("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'") },
   { name: "salesman log", run: () => sql(`DELETE FROM salesman_turns WHERE created_at < now() - make_interval(days => ${SALESMAN_LOG_DAYS})`) },
   { name: "shop offers", run: () => sql("DELETE FROM store_offers WHERE used_order_id IS NULL AND expires_at < now() - interval '7 days'") },
+  { name: "old product registrations", run: () => sql(`DELETE FROM warranty_registrations WHERE bought_on < current_date - make_interval(years => ${KEEP_YEARS})`) },
   { name: "review requests", run: () => askForReviews() }, // before the notifications: it adds some
   { name: "app notifications", run: () => sendAppNews() },
   { name: "app notification receipts", run: () => checkReceipts() },

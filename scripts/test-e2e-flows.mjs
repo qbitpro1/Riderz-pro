@@ -2614,6 +2614,61 @@ await step("app: deleting the account signs the phone out and keeps the orders",
 
 /* ------------------------------------------------- WhatsApp forms are saved too */
 
+await step("warranty: a product bought anywhere is registered once; only a yes to offers gets the coupon and the list", async () => {
+  // Who may NOT open the admin side can't be asked here: without ADMIN_USER, development lets everybody in as the owner.
+  const guest = client("warranty-guest");
+  const day = (back) => new Date(Date.now() + 5.5 * 3600e3 - back * 86400e3).toISOString().slice(0, 10);
+  const phoneNo = `98${RUN}21`.slice(0, 10);
+  const other = `97${RUN}22`.slice(0, 10);
+  const one = { name: `=Cover ${RUN}`, mobile: phoneNo, product: "car_cover", vehicle: "Hyundai Creta", boughtFrom: "meesho", orderRef: "M-1", boughtOn: day(3), terms: true, offers: false };
+  const send = (body, status = 201) => guest.expect(status, "POST", "/api/warranty", body);
+  const code = `WARR${RUN}`;
+  await admin.expect(201, "POST", "/api/admin/coupons", { code, title: "Thank you", kind: "flat", value: 100, minOrder: 499 });
+  const set = (body) => admin.call("PUT", "/api/admin/settings/warranty", body);
+  try {
+    assert.equal((await set({ coverMonths: null, couponCode: null })).status, 200);
+    const before = (await send({ ...one, vehicle: "Before A Period" })).registration;
+    assert.equal(before.until, null, "no period is promised before one is set");
+    assert.equal((await set({ coverMonths: 6, couponCode: "NOSUCHCODE" })).status, 400);
+    assert.equal((await set({ coverMonths: 0, couponCode: null })).status, 400);
+    assert.equal((await set({ coverMonths: 6, couponCode: code })).status, 200);
+    assert.ok((await guest.call("GET", "/warranty?from=meesho")).text.includes("6 months"));
+
+    for (const bad of [{ mobile: "12345" }, { boughtOn: day(-2) }, { boughtOn: "2026-02-30" }, { boughtOn: "2015-01-01" }, { boughtFrom: "elsewhere" }, { product: "other" }, { vehicle: "" }, { terms: false }]) {
+      assert.equal((await guest.call("POST", "/api/warranty", { ...one, ...bad })).status, 400, JSON.stringify(bad));
+    }
+    const first = (await send(one)).registration;
+    assert.match(first.number, /^REG-[A-Z2-9]{8}$/);
+    assert.ok(first.until > day(-170) && first.until < day(-190), first.until);
+    assert.deepEqual([first.offers, first.coupon], [false, null], "no coupon without a yes");
+    const again = (await send({ ...one, vehicle: "hyundai creta", offers: true })).registration;
+    assert.equal(again.number, first.number, "the same purchase is one registration");
+    assert.deepEqual(again.coupon, { code, offer: "₹100 off", minOrder: 499 });
+    await send(one);
+    await send({ ...one, mobile: other, name: `Quiet ${RUN}` });
+
+    const list = async () => (await admin.call("GET", "/api/admin/warranty/export")).text;
+    const csv = await list();
+    assert.ok(csv.includes(`91${phoneNo}`), "leaving the box empty later doesn't take the yes back");
+    assert.ok(csv.includes(`"'=Cover ${RUN}"`), "a name can't run as a formula");
+    assert.ok(!csv.includes(other), "nobody who didn't agree");
+
+    const page = (await admin.call("GET", `/admin/warranty?q=${phoneNo}`)).text;
+    assert.ok(page.includes(first.number) && page.includes(before.number) && !page.includes(other));
+    const id = /war_[A-Za-z0-9_-]+/.exec((await admin.call("GET", `/admin/warranty?q=${first.number}`)).text)[0];
+    await admin.expect(200, "POST", `/api/admin/warranty/${id}`, { action: "stop_offers" });
+    assert.ok(!(await list()).includes(phoneNo), "stopped");
+    await send(one);
+    assert.ok(!(await list()).includes(phoneNo), "and stays stopped without a new yes");
+    await admin.expect(200, "POST", `/api/admin/warranty/${id}`, { action: "remove" });
+    assert.equal((await admin.call("POST", `/api/admin/warranty/${id}`, { action: "remove" })).status, 404);
+    assert.equal((await admin.call("GET", "/api/admin/warranty/qr?from=meesho")).status, 200);
+    assert.equal((await admin.call("GET", "/api/admin/warranty/qr?from=evil")).status, 400);
+  } finally {
+    await set({ coverMonths: 1, couponCode: null });
+  }
+});
+
 await step("requests: a WhatsApp form is saved for the admin and can be marked contacted", async () => {
   const guest = client("lead-guest");
   await guest.expect(201, "POST", "/api/leads", {

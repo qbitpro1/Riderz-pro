@@ -13,5 +13,6 @@ function onUse<T>(load: () => Promise<T>) {
 
 export const accountChecks = onUse(() => import("@/lib/account/schemas"));
 export const orderChecks = onUse(() => import("@/components/cart/orderSchema"));
+export const warrantyChecks = onUse(() => import("@/lib/warranty/schema"));
 
 export const NO_CONNECTION = "We couldn't reach the site. Check your connection and try again.";
