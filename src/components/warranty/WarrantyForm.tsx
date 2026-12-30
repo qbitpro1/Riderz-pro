@@ -8,7 +8,7 @@ import { CheckField, focusFirstInvalid, Notice, SelectField, TextField, validate
 import { NO_CONNECTION, warrantyChecks } from "@/lib/client/checks";
 import { SITE } from "@/lib/data/site";
 import { api, ApiFailure } from "@/lib/vendor/client";
-import { dayText, OFFERS_LABEL, OFFERS_NOTE, PRODUCTS, SHOPS, type Registered, type Shop } from "@/lib/warranty/types";
+import { dayText, OFFERS_LABEL, PRODUCTS, SHOPS, type Registered, type Shop } from "@/lib/warranty/types";
 
 const EMPTY = { name: "", mobile: "", product: "", productName: "", vehicle: "", boughtFrom: "", orderRef: "", boughtOn: "" };
 
@@ -18,8 +18,8 @@ export function WarrantyForm({ from, cars, today, oldest, gift }: { from: Shop |
   const { customer } = useAccount();
   const [v, setV] = useState({ ...EMPTY, boughtFrom: from ?? "" });
   const [terms, setTerms] = useState(true);
-  // Never ticked for them: offers go only to people who asked for them (OFFERS_LABEL).
-  const [offers, setOffers] = useState(false);
+  // Ticked to begin with, as the owner wants; who unticks it isn't asked again.
+  const [offers, setOffers] = useState(true);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,21 +45,6 @@ export function WarrantyForm({ from, cars, today, oldest, gift }: { from: Shop |
     });
   };
   const id = (k: string) => `${uid}-${k}`;
-  const perk = gift ? `Get a coupon for ${gift} your next order.` : `Deals on covers and accessories for your ${v.vehicle.trim() || "car or bike"}.`;
-
-  /** Skipped the box: asked once more, on the next screen. The same purchase sent again only adds the yes. */
-  async function sayYes() {
-    setBusy(true);
-    setError(null);
-    try {
-      const { registration } = await api<{ registration: Registered }>("/api/warranty", { body: { ...v, name, mobile, terms: true, offers: true } });
-      setDone(registration);
-    } catch (err) {
-      setError(err instanceof ApiFailure ? err.message : NO_CONNECTION);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -99,14 +84,6 @@ export function WarrantyForm({ from, cars, today, oldest, gift }: { from: Shop |
           Take a screenshot of this page and keep your bill. For help with fitting or a claim, call <a href={SITE.phoneHref} className="whitespace-nowrap text-accent underline underline-offset-4">{SITE.phone}</a> or{" "}
           <Link href="/contact" className="text-accent underline underline-offset-4">send us a message</Link> with this number.
         </p>
-        {!done.offers && (
-          <div className="rounded-sm border-2 border-accent/50 bg-accent/5 p-4">
-            <p className="text-base font-bold text-chalk">Want to hear about new offers?</p>
-            <p className="mt-1 text-sm text-ash">{perk} {OFFERS_NOTE}</p>
-            {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
-            <button type="button" className="btn btn-primary btn-sm mt-3" disabled={busy} onClick={sayYes}>{busy ? "Saving…" : "Yes, keep me updated"}</button>
-          </div>
-        )}
         {done.coupon && (
           <div className="border-t border-tint/10 pt-4">
             <p className="text-sm">
@@ -119,7 +96,7 @@ export function WarrantyForm({ from, cars, today, oldest, gift }: { from: Shop |
         {done.offers && <p className="text-xs text-ash">We&apos;ll send offers on WhatsApp. To stop them, reply STOP to any of them, or call or write to us.</p>}
         <div className="flex flex-wrap gap-3 pt-1">
           <Link href="/shop" className="btn btn-primary btn-sm">See accessories</Link>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => { setV((x) => ({ ...EMPTY, name: x.name, mobile: x.mobile, boughtFrom: x.boughtFrom })); setOffers(false); setDone(null); }}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => { setV((x) => ({ ...EMPTY, name: x.name, mobile: x.mobile, boughtFrom: x.boughtFrom })); setOffers(true); setDone(null); }}>
             Register another
           </button>
         </div>
@@ -147,18 +124,14 @@ export function WarrantyForm({ from, cars, today, oldest, gift }: { from: Shop |
         <TextField id={id("mobile")} label="Mobile number" type="tel" inputMode="tel" value={mobile} onChange={set("mobile")} maxLength={16} autoComplete="tel-national" error={errors.mobile} />
         <TextField className="sm:col-span-2" id={id("orderRef")} label="Order number" optional value={v.orderRef} onChange={set("orderRef")} maxLength={40} autoComplete="off" hint="It's on your bill or in the app you ordered from." error={errors.orderRef} />
       </div>
-      <div className="border-t border-tint/10 pt-4">
+      <div className="space-y-3 border-t border-tint/10 pt-4">
         <CheckField id={id("terms")} checked={terms} onChange={(e) => setTerms(e.target.checked)} error={terms ? undefined : errors.terms}>
           I agree to Riderzpro&apos;s <Link href="/legal/terms" target="_blank" className="text-accent underline underline-offset-4">terms and conditions</Link>.
         </CheckField>
+        <CheckField id={id("offers")} checked={offers} onChange={(e) => setOffers(e.target.checked)}>
+          {OFFERS_LABEL}.{gift ? ` Get a coupon for ${gift} your next order.` : ""}
+        </CheckField>
       </div>
-      <label htmlFor={id("offers")} className={`flex cursor-pointer items-start gap-3 rounded-sm border-2 p-4 transition-colors ${offers ? "border-accent bg-accent/10" : "border-accent/50 bg-accent/5 hover:border-accent"}`}>
-        <input id={id("offers")} type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--accent)]" checked={offers} onChange={(e) => setOffers(e.target.checked)} />
-        <span>
-          <span className="block text-base font-bold leading-snug text-chalk">{OFFERS_LABEL}</span>
-          <span className="mt-1 block text-sm leading-snug text-ash">{perk}</span>
-        </span>
-      </label>
       <button type="submit" className="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>{busy ? "Registering…" : "Register"}</button>
     </form>
   );

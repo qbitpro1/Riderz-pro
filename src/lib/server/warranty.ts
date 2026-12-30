@@ -14,7 +14,7 @@ import { audit } from "./vendors";
  * PRODUCT REGISTRATIONS
  *
  * Someone who bought one of our products, here or on another site, registers it on /warranty. The registration never
- * depends on agreeing to offers: that is a separate box, off until they tick it, and the words, the time and any later
+ * depends on agreeing to offers: that is a separate box they can untick, and the words, the time and any later
  * "stop" are kept. Only people who said yes, and haven't stopped, are in the offers list.
  *
  * The number isn't checked with a code, so the first message sent to it should say who it is from and how to stop.

@@ -359,7 +359,7 @@ export const LEGAL_POLICIES: Policy[] = [
           ...(UPI ? ["If you pay by UPI, we keep the payment screenshot you send us, the transaction ID if you give it, the amount and whether we accepted it. Our team and, once we accept it, the sellers of your order can see the screenshot. It may show your name, UPI ID and bank, so cover anything you don't want us to see except the amount, date, status and transaction ID."] : []),
           ...(ONLINE ? ["Online payments are taken by Razorpay on its own secure page. We never see or store your card, UPI or bank details; we keep the payment reference, amount and status."] : []),
           "If you order on a seller's shop screen in their store, we keep your name and mobile number with that order.",
-          "Products you register: your name, mobile number, the product, your car or bike model, and where and when you bought it. If you tick the box for offers, we also keep what you agreed to and when.",
+          "Products you register: your name, mobile number, the product, your car or bike model, and where and when you bought it. If you leave the box for offers ticked, we also keep what you agreed to and when.",
           "Enquiries that reach us through the website, by phone or by email, with the vehicle details we need to confirm fitment (make, model, variant and year).",
         ],
       },
@@ -385,7 +385,7 @@ export const LEGAL_POLICIES: Policy[] = [
           "To run your account, fulfil orders, confirm fitment, take payments and refunds, schedule installation bookings, honour warranties and answer your messages.",
           "To keep the site secure: sign-in codes, limits on repeated attempts and a record of account and order changes.",
           "To contact you about an order or enquiry you started. We do not add you to marketing lists without your consent.",
-          `To send you offers on WhatsApp, only if you ticked that box when you registered a product. Registering doesn't depend on it. To stop, reply STOP to an offer, or call ${SITE.phone} or write to ${SITE.email}.`,
+          `To send you offers on WhatsApp, if the box for offers was ticked when you registered a product. You can untick it, and registering doesn't depend on it. To stop, reply STOP to an offer, or call ${SITE.phone} or write to ${SITE.email}.`,
         ],
       },
       {

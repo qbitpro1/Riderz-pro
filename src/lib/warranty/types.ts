@@ -25,11 +25,11 @@ export const productLabel = (v: string) => PRODUCTS.find((p) => p.value === v)?.
 export const shopLabel = (v: string) => SHOPS.find((s) => s.value === v)?.label ?? v;
 export const isShop = (v: unknown): v is Shop => SHOPS.some((s) => s.value === v);
 
-/** The box for offers, and the line under the form that says who sends them and how. Never tick it for them. */
+/** The box for offers, and the line under the form that says who sends them and how. The form ticks it to begin with. */
 export const OFFERS_LABEL = "Keep me updated about new offers";
 export const OFFERS_NOTE = "Offers come from Riderzpro on WhatsApp, and you can stop them at any time.";
-/** What the shopper agreed to, word for word: stored with their yes. */
-export const OFFERS_TEXT = `${OFFERS_LABEL}. ${OFFERS_NOTE}`;
+/** Stored with their yes: the words, and that the box came ticked, so these can be told apart from boxes people ticked themselves. */
+export const OFFERS_TEXT = `${OFFERS_LABEL}. ${OFFERS_NOTE} (box ticked to begin with)`;
 
 /** Registrations are deleted this long after the purchase: longer than any warranty below. */
 export const KEEP_YEARS = 4;
