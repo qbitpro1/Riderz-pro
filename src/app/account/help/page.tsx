@@ -1,3 +1,4 @@
+import { ORDER_NUMBER } from "@/lib/orders/number";
 import type { Metadata } from "next";
 import { AccountShell } from "@/components/account/AccountShell";
 import { HelpForm } from "@/components/account/HelpForm";
@@ -20,7 +21,7 @@ export default async function HelpPage({ searchParams }: Search) {
   return (
     <AccountShell me={me} title="Help">
       <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
-        <HelpForm orderNumber={/^RZP-[A-Z0-9]{6}$/.test(order) ? order : ""} />
+        <HelpForm orderNumber={ORDER_NUMBER.test(order) ? order : ""} />
         <div>
           <h2 className="font-display text-lg font-extrabold uppercase tracking-tight text-chalk">Your messages</h2>
           {tickets.length === 0 ? (

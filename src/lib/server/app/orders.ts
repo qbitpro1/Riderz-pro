@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ORDER_NUMBER } from "@/lib/orders/number";
 import type { Bill, InvoiceAnswer, Order, OrderPart, UpiPayment } from "@contract";
 import { placeOrderSchema } from "@/components/cart/orderSchema";
 import type { AccountOrderItem } from "@/lib/account/types";
@@ -28,7 +29,7 @@ export async function heldFor(req: Request): Promise<Held | null> {
 
 /* --------------------------------------------------------------- my orders */
 
-const NUMBER_RE = /^RZP-[A-Z0-9]{6}$/;
+const NUMBER_RE = ORDER_NUMBER;
 const notFound = () => new ApiError(404, "not_found", "Order not found.");
 
 export function orderNumber(raw: string): string {

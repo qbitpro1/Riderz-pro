@@ -34,6 +34,7 @@ import { approvedReviews, siteStats } from "@/lib/server/reviews";
 import { liveVendorItems } from "@/lib/server/marketplace";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
 import { paysCash } from "@/lib/payments/ways";
+import { ReviewAsk } from "@/components/account/ReviewAsk";
 import { GuideLinks } from "@/components/blog/GuideLinks";
 import { rupees } from "@/lib/format";
 import { pageMeta } from "@/lib/data/seo";
@@ -179,6 +180,8 @@ export default async function HomePage() {
           </ul>
         </div>
       </section>
+
+      <ReviewAsk className="shell pt-8" />
 
       {covers.length > 0 && (
         <section className="covers-show section relative overflow-hidden bg-void" aria-label="Car and bike covers">

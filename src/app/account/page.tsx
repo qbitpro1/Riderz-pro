@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountShell } from "@/components/account/AccountShell";
+import { ReviewAsk } from "@/components/account/ReviewAsk";
 import { OrderList } from "@/components/account/OrderList";
 import { customerPage, listAddresses, listCustomerOrders } from "@/lib/server/customers";
 
@@ -21,6 +22,7 @@ export default async function AccountPage() {
 
   return (
     <AccountShell me={me} title="Your account">
+      <ReviewAsk className="mb-6" />
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
           <li key={c.title}>

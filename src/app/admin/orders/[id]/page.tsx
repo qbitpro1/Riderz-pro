@@ -12,6 +12,8 @@ import { OwnPartMoves } from "@/components/admin/orders/OwnPartMoves";
 import { ownPartStatus } from "@/lib/orders/own-part";
 import { cityLine, rupees } from "@/lib/format";
 import { adminOrderDetail } from "@/lib/server/orders";
+import { askReviewOnWhatsApp } from "@/lib/orders/review-link";
+import { canAskReview } from "@/lib/server/review-asks";
 import { adminPaymentSummary } from "@/lib/server/payments";
 import { PaymentCard } from "@/components/admin/orders/PaymentCard";
 import { adminPage } from "@/lib/server/admin-auth";
@@ -47,7 +49,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const me = await adminPage("orders.view", "/admin/orders");
   const order = await adminOrderDetail((await params).id);
   if (!order) notFound();
-  const payment = await adminPaymentSummary(order.id);
+  const [payment, askReview] = await Promise.all([adminPaymentSummary(order.id), canAskReview(order.id)]);
   const ownStep = ownPartStatus(order.status, order.own);
   const paidOnline = order.paymentMethod === "online" && (order.paymentStatus === "paid" || order.paymentStatus === "partially_refunded");
 
@@ -116,6 +118,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
               </p>
               <p className="mt-2 text-sm tnum">+91 {order.customerPhone}</p>
               {order.customerEmail && <p className="text-sm">{order.customerEmail}</p>}
+              {askReview && (
+                <a href={askReviewOnWhatsApp({ number: order.number, name: order.customerName, phone: order.customerPhone })} target="_blank" rel="noreferrer noopener" className="btn btn-outline btn-sm mt-3">
+                  Ask for a review on WhatsApp
+                </a>
+              )}
               {order.notes && <p className="mt-3 border-t border-tint/8 pt-3 text-xs text-ash">Note: {order.notes}</p>}
             </div>
 

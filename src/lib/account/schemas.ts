@@ -3,6 +3,7 @@
  * /api/account routes (the check that counts). Client-safe, but it brings zod (90 KB) along: pages for
  * shoppers load it when a form is used (src/lib/client/checks.ts).
  */
+import { ORDER_NUMBER, ORDER_NUMBER_HINT } from "@/lib/orders/number";
 import { z } from "@/lib/zod";
 import { MEDIA, type MediaKey } from "@/lib/media";
 import { TICKET_TOPICS, type TicketTopic } from "./topics";
@@ -135,7 +136,7 @@ export const ticketSchema = z.object({
     .max(20)
     .optional()
     .transform((v) => (v ? v.toUpperCase() : null))
-    .refine((v) => v === null || /^RZP-[A-Z0-9]{6}$/.test(v), "Order numbers look like RZP-ABC234"),
+    .refine((v) => v === null || ORDER_NUMBER.test(v), ORDER_NUMBER_HINT),
   topic: z.enum(TICKET_TOPICS.map((t) => t.value) as [TicketTopic, ...TicketTopic[]], {
     error: "Pick what it's about",
   }),

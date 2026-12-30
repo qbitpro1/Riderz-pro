@@ -157,6 +157,45 @@ try {
     assert.equal(JSON.stringify(await sql("SELECT * FROM vendors ORDER BY id")), before);
   });
 
+  process.stdout.write("2b. Numbers and reviews\n");
+  await check("order numbers count up one by one, also when many are placed at once, and a refused order leaves no gap", async () => {
+    const place = async () => Number((await orders.placeOrder(input((await customer()).mobile, slugs[0]))).number.slice(4));
+    const first = await place();
+    assert.ok(first > 103000);
+    await assert.rejects(orders.placeOrder(input((await customer()).mobile, slugs[0], { lines: [{ id: slugs[0], qty: 9999, install: false }] })));
+    await setStock(slugs[1], 0);
+    await assert.rejects(orders.placeOrder(input((await customer()).mobile, slugs[1])));
+    await setStock(slugs[1], 30);
+    const many = await Promise.all(Array.from({ length: 8 }, place));
+    assert.deepEqual(many.sort((a, b) => a - b), Array.from({ length: 8 }, (_, n) => first + 1 + n));
+  });
+  await check("a delivered order is asked about once: next day, in the daytime, on the phone; never after a review or a return", async () => {
+    const asks = await import("@/lib/server/review-asks");
+    const who = await customer();
+    const o = await orders.placeOrder(input(who.mobile, slugs[2]), who.id);
+    const day = (n, hour) => { const d = new Date(Date.now() + n * 86_400_000); d.setUTCHours(hour, 0, 0, 0); return d; };
+    const events = () => one("SELECT count(*)::int FROM app_events WHERE order_id = $1 AND kind = 'review'", [o.id]);
+    await sql("INSERT INTO customer_sessions (token_hash, customer_id, expires_at) VALUES ($1, $2, now() + interval '1 day')", [`s_${who.mobile}`, who.id]);
+    await sql("INSERT INTO app_push_tokens (token, customer_id, session_hash, platform) VALUES ($1, $2, $3, 'android')", [`t_${who.mobile}`, who.id, `s_${who.mobile}`]);
+    assert.equal(await asks.reviewAsk(who.id), null, "not before it has arrived");
+    await sql("UPDATE orders SET status = 'completed', payment_status = 'paid', house_delivered_at = now() WHERE id = $1", [o.id]);
+    assert.equal((await asks.reviewAsk(who.id)).number, o.number);
+    assert.equal(await asks.canAskReview(o.id), true);
+    await asks.askForReviews(new Date());
+    assert.equal(await events(), 0, "not on the day itself");
+    await asks.askForReviews(day(2, 20)); // 1:30 at night in India
+    assert.equal(await events(), 0, "not at night");
+    await asks.askForReviews(day(2, 6)); // 11:30 in the morning
+    await asks.askForReviews(day(3, 6));
+    assert.equal(await events(), 1, "once");
+    await sql("UPDATE orders SET house_returned_at = now() WHERE id = $1", [o.id]);
+    assert.equal(await asks.reviewAsk(who.id), null, "it came back");
+    await sql("UPDATE orders SET house_returned_at = NULL WHERE id = $1", [o.id]);
+    await sql("INSERT INTO reviews (id, customer_id, order_id, name, rating, body) VALUES ($1, $2, $3, 'Buyer', 2, 'It took too long')", [`rev_${who.mobile}`, who.id, o.id]);
+    assert.equal(await asks.reviewAsk(who.id), null, "already reviewed");
+    assert.equal(await asks.canAskReview(o.id), false);
+  });
+
   process.stdout.write("3. Paying\n");
   await check("the order asks Razorpay to collect the money by itself", async () => {
     await online(slugs[0], await customer());

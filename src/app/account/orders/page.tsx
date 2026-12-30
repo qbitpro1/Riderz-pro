@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountShell } from "@/components/account/AccountShell";
+import { ReviewAsk } from "@/components/account/ReviewAsk";
 import { OrderList } from "@/components/account/OrderList";
 import { customerPage, listCustomerOrders } from "@/lib/server/customers";
 
@@ -12,6 +13,7 @@ export default async function OrdersPage() {
   const orders = await listCustomerOrders(me.id);
   return (
     <AccountShell me={me} title="Your orders">
+      <ReviewAsk className="mb-6" />
       {orders.length ? (
         <OrderList orders={orders} />
       ) : (

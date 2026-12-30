@@ -1702,4 +1702,20 @@ ALTER TABLE vendors ADD COLUMN store_only boolean NOT NULL DEFAULT false;
 ALTER TABLE vendors ADD CONSTRAINT vendors_store_only_check CHECK (NOT store_only OR status IN ('draft','suspended'));
 `,
   },
+  {
+    // Order numbers count up, one after another (nextOrderNumber in src/lib/server/orders.ts). They go on from the
+    // 3,000 orders sold before the website, so the first is RZP-103001. Orders from before keep their numbers.
+    // "review": the app asks for a review a day after delivery (src/lib/server/review-asks.ts).
+    id: "046_order_counter",
+    sql: `
+CREATE TABLE order_counter (
+  one  boolean PRIMARY KEY DEFAULT true CHECK (one),
+  last integer NOT NULL
+);
+INSERT INTO order_counter (last) VALUES (103000);
+ALTER TABLE app_events DROP CONSTRAINT app_events_kind_check;
+ALTER TABLE app_events ADD CONSTRAINT app_events_kind_check
+  CHECK (kind IN ('confirmed','shipped','arriving','delivered','cancelled','refunded','review'));
+`,
+  },
 ];

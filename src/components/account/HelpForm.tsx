@@ -88,7 +88,7 @@ export function HelpForm({ orderNumber = "", compact = false }: { orderNumber?: 
         <TextField id={id("name")} label="Name" value={v.name} onChange={set("name")} maxLength={80} autoComplete="name" error={errors.name} />
         <TextField id={id("mobile")} label="Mobile" type="tel" inputMode="tel" value={v.mobile} onChange={set("mobile")} maxLength={16} autoComplete="tel-national" error={errors.mobile} />
         <TextField id={id("email")} label="Email" optional type="email" value={v.email} onChange={set("email")} maxLength={254} autoComplete="email" error={errors.email} />
-        <TextField id={id("order")} label="Order number" optional value={v.orderNumber} onChange={set("orderNumber")} maxLength={10} placeholder="RZP-ABC234" error={errors.orderNumber} />
+        <TextField id={id("order")} label="Order number" optional value={v.orderNumber} onChange={set("orderNumber")} maxLength={10} placeholder="RZP-103001" error={errors.orderNumber} />
       </div>
       <SelectField id={id("topic")} label="What is it about?" value={v.topic} onChange={set("topic")} error={errors.topic}>
         <option value="">Choose one</option>

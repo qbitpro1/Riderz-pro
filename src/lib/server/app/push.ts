@@ -11,7 +11,7 @@ import { sql } from "@/lib/db/client";
  * order number and what happened, never a name, address or phone number: it shows on a locked screen.
  */
 
-type Kind = "confirmed" | "shipped" | "arriving" | "delivered" | "cancelled" | "refunded";
+type Kind = "confirmed" | "shipped" | "arriving" | "delivered" | "cancelled" | "refunded" | "review";
 
 /** What the phone shows. */
 export function pushText(kind: Kind, number: string, part: boolean): { title: string; body: string } {
@@ -29,6 +29,8 @@ export function pushText(kind: Kind, number: string, part: boolean): { title: st
       return { title: "Order cancelled", body: `${some} ${number} was cancelled. Open it for details.` };
     case "refunded":
       return { title: "Refund sent", body: `Your refund for ${number} is on its way to you.` };
+    case "review":
+      return { title: "How was your order?", body: `Tap to rate ${number}. Good or bad, it helps other shoppers.` };
   }
 }
 

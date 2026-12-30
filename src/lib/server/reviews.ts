@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ORDER_NUMBER, ORDER_NUMBER_HINT } from "@/lib/orders/number";
 import { z } from "@/lib/zod";
 import { sql, sqlOne } from "@/lib/db/client";
 import { ApiError, rateLimit } from "./http";
@@ -147,7 +148,7 @@ export async function reviewTargets(customerId: string, orderNumber: string): Pr
 const text = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 
 export const reviewSchema = z.object({
-  orderNumber: z.string().trim().toUpperCase().regex(/^RZP-[A-Z0-9]{6}$/, "Order numbers look like RZP-ABC234"),
+  orderNumber: z.string().trim().toUpperCase().regex(ORDER_NUMBER, ORDER_NUMBER_HINT),
   productSlug: z.string().trim().max(200).nullable(),
   rating: z.number().int().min(1, "Pick 1 to 5 stars").max(5, "Pick 1 to 5 stars"),
   title: text(80),

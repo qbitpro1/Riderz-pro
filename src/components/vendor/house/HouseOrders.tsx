@@ -6,6 +6,7 @@ import { FileText } from "lucide-react";
 import { rupees } from "@/lib/format";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { OwnPartActions, OwnPartFacts } from "@/components/orders/OwnPartActions";
+import { askReviewOnWhatsApp } from "@/lib/orders/review-link";
 import { UpiProof } from "@/components/vendor/orders/UpiProof";
 import type { HouseOrder } from "@/lib/server/house-store";
 
@@ -97,6 +98,14 @@ function Order({ o, onMoved }: { o: HouseOrder; onMoved: (now: HouseOrder) => vo
           <FileText size={14} aria-hidden /> Bill
         </Link>
       )}
+      {o.step === "delivered" &&
+        (o.reviewed ? (
+          <span className="ml-3 text-xs text-ash">Reviewed by the customer</span>
+        ) : (
+          <a href={askReviewOnWhatsApp({ number: o.number, name: o.customer.name, phone: o.customer.phone })} target="_blank" rel="noreferrer noopener" className="btn btn-outline btn-sm ml-2 mt-3">
+            Ask for a review on WhatsApp
+          </a>
+        ))}
       {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
     </li>
   );

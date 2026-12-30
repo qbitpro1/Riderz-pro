@@ -5,7 +5,7 @@ import type { VendorSelf } from "@/lib/vendor/types";
 import { ApiError } from "./http";
 import { newId, sha256 } from "./security";
 import { audit, notifyVendor } from "./vendors";
-import { newOrderNumber, restoreStock, settleOrderStatus, type PlacedOrderRecord } from "./orders";
+import { nextOrderNumber, restoreStock, settleOrderStatus, type PlacedOrderRecord } from "./orders";
 import { onlinePaymentsEnabled } from "./payments";
 import { tryIssueSellerBill } from "./seller-bills";
 import { SCREEN_HOURS_DEFAULT } from "@/components/vendor/store-screen/types";
@@ -293,7 +293,7 @@ export async function placeStoreOrder(vendor: VendorSelf, input: StoreCheckoutIn
                              subtotal, shipping, total, discount, payment_method, channel)
          VALUES ($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9,$10,0,$11,$12,$13,'store') ON CONFLICT (number) DO NOTHING RETURNING number`,
         [
-          orderId, newOrderNumber(), input.customer.name, input.customer.mobile,
+          orderId, await nextOrderNumber(q), input.customer.name, input.customer.mobile,
           `In store: ${vendor.storeName ?? "seller"}${pickup?.line1 ? `, ${pickup.line1}` : ""}`.slice(0, 240),
           pickup?.city ?? "In store", pickup?.state ?? "Delhi", pickup?.pincode ?? "000000",
           `Bought on the shop screen${discount ? ` · special price ${discount} off` : ""}`,

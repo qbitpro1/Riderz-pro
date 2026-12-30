@@ -1863,7 +1863,7 @@ await step("riderzpro store: an order for its product is confirmed and delivered
 
 await step("reviews: only delivered orders can be reviewed, once; nothing shows before approval", async () => {
   const page = await cust.call("GET", `/account/orders/${ctx.orderNumber}`);
-  assert.ok(page.text.includes("Review your order"), "delivered order offers a review");
+  assert.ok(page.text.includes("How was your order?"), "delivered order offers a review");
   const body = `Seat covers fitted perfectly, run ${RUN}. Delivery was quick.`;
   await cust.expect(201, "POST", "/api/account/reviews", { orderNumber: ctx.orderNumber, productSlug: null, rating: 5, title: "Great fit", body, name: "Test Customer", city: "Bengaluru", vehicle: "Mahindra Thar" });
   const again = await cust.call("POST", "/api/account/reviews", { orderNumber: ctx.orderNumber, productSlug: null, rating: 5, body, name: "Test Customer" });
@@ -1884,10 +1884,20 @@ await step("reviews: a Riderzpro product review after the order is completed; ra
   // The order was placed on another mobile; it still joins the signed-in account. Paid, so it is confirmed already.
   const early = await cust.call("POST", "/api/account/reviews", { orderNumber: number, productSlug: HOUSE, rating: 4, body: "Good leather, stitching is neat.", name: "Test Customer" });
   assert.equal(early.status, 409, "not before the order is completed");
+  assert.match(number, /^RZP-10[3-9]\d{3}$/, "order numbers count up");
+  const asked = async () => (await cust.expect(200, "GET", "/api/account/reviews")).ask?.number ?? null;
+  assert.notEqual(await asked(), number, "nobody is asked before the order has arrived");
   const o = (await admin.expect(200, "GET", `/api/admin/orders?q=${number}`)).orders.find((x) => x.number === number);
   await admin.expect(200, "POST", `/api/admin/orders/${o.id}/order-status`, { to: "completed" });
+  assert.equal(await asked(), number, "a delivered order is asked about");
+  assert.equal((await client("nobody").expect(200, "GET", "/api/account/reviews")).ask, null);
+  assert.ok((await cust.call("GET", `/account/orders/${number}?stars=4`)).text.includes("How was your order?"));
+  const whatsapp = (await admin.call("GET", `/admin/orders/${o.id}`)).text;
+  assert.ok(whatsapp.includes("Ask for a review on WhatsApp") && whatsapp.includes(encodeURIComponent(`/account/orders/${number}#review`)));
   await cust.expect(201, "POST", "/api/account/reviews", { orderNumber: number, productSlug: HOUSE, rating: 4, title: "Neat stitching", body: `Good leather, stitching is neat. ${RUN}`, name: "Test Customer" });
 
+  assert.notEqual(await asked(), number, "and not again once it is reviewed");
+  assert.ok(!(await admin.call("GET", `/admin/orders/${o.id}`)).text.includes("Ask for a review on WhatsApp"));
   const pending = await admin.expect(200, "GET", "/api/admin/reviews?status=pending");
   const mine = pending.items.filter((x) => x.body.includes(RUN));
   assert.equal(mine.length, 2, "both reviews wait for the admin");

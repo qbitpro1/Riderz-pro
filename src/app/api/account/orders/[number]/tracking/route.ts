@@ -1,3 +1,4 @@
+import { ORDER_NUMBER } from "@/lib/orders/number";
 import { ApiError, ok, rateLimit, route } from "@/lib/server/http";
 import { requireCustomer } from "@/lib/server/customers";
 import { customerTracking } from "@/lib/server/tracking";
@@ -14,7 +15,7 @@ type Ctx = { params: Promise<{ number: string }> };
 export const GET = route(async (_req: Request, { params }: Ctx) => {
   const me = await requireCustomer();
   const number = (await params).number.toUpperCase();
-  if (!/^RZP-[A-Z0-9]{6}$/.test(number)) throw new ApiError(404, "not_found", "Order not found.");
+  if (!ORDER_NUMBER.test(number)) throw new ApiError(404, "not_found", "Order not found.");
   await rateLimit(`track:${me.id}`, 40, 60);
   const tracking = await customerTracking(me.id, number);
   if (!tracking) throw new ApiError(404, "not_found", "Order not found.");

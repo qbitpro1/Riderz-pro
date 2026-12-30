@@ -1,7 +1,6 @@
 import "server-only";
 
 import { installsIn, noInstallIn } from "@/lib/store/install";
-import { randomInt } from "node:crypto";
 import { sql, transaction, type Query, containsPattern } from "@/lib/db/client";
 import { checkBuyable, parseLineId } from "@/lib/shopify/variants";
 import { shippingFor } from "@/lib/store/shipping";
@@ -44,10 +43,15 @@ const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOStrin
 
 /* ------------------------------------------------------------ place order */
 
-/** Unambiguous: no 0/O, 1/I/L. */
-const NUMBER_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const newOrderNumber = () =>
-  "RZP-" + Array.from({ length: 6 }, () => NUMBER_ALPHABET[randomInt(0, NUMBER_ALPHABET.length)]).join("");
+/**
+ * RZP-103001, RZP-103002, …: the next order's number, taken inside its transaction, so an order that falls through
+ * leaves no gap. Orders wait here for each other, for the moment one takes to be written. Always six digits: the
+ * app and the order pages know numbers by their length (ORDER_NUMBER in lib/orders/number.ts).
+ */
+export async function nextOrderNumber(q: Query): Promise<string> {
+  const [c] = await q<{ last: number }>("UPDATE order_counter SET last = last + 1 RETURNING last");
+  return `RZP-${c!.last}`;
+}
 
 type PricedItem = {
   kind: "house" | "vendor";
@@ -291,7 +295,7 @@ export async function placeOrder(
     }
     let number = "";
     for (let attempt = 0; attempt < 8 && !number; attempt++) {
-      const candidate = newOrderNumber();
+      const candidate = await nextOrderNumber(q);
       const rows = await q<{ number: string }>(
         `INSERT INTO orders (id, number, customer_name, customer_phone, customer_email, address, city, state, pincode, notes, subtotal, shipping, total, customer_id,
                              payment_method, channel, delivery_lat, delivery_lng, delivery_geo, delivery_geo_at, discount, coupon_code, request_key, request_hash)

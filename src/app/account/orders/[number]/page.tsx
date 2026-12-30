@@ -1,3 +1,4 @@
+import { ORDER_NUMBER } from "@/lib/orders/number";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,13 +19,14 @@ import { EnquiryButton } from "@/components/enquiry/Enquiry";
 export const metadata: Metadata = { title: "Order details", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Params = { params: Promise<{ number: string }> };
+type Params = { params: Promise<{ number: string }>; searchParams: Promise<{ stars?: string | string[] }> };
 
-export default async function OrderPage({ params }: Params) {
+export default async function OrderPage({ params, searchParams }: Params) {
   const number = (await params).number.toUpperCase();
   const me = await customerPage(`/account/orders/${encodeURIComponent(number)}`);
-  const order = /^RZP-[A-Z0-9]{6}$/.test(number) ? await customerOrderDetail(me.id, number) : null;
+  const order = ORDER_NUMBER.test(number) ? await customerOrderDetail(me.id, number) : null;
   if (!order) notFound();
+  const stars = Number((await searchParams).stars);
   const [payment, review, upi] = await Promise.all([customerOrderPayment(me.id, order.number), reviewTargets(me.id, order.number), upiForCustomer(me.id, order.number)]);
   // Live map while a Riderzpro rider has the delivery (it polls, and stops once delivered).
   const riding = order.parts.some((p) => p.rider?.status === "accepted" || p.rider?.status === "picked_up");
@@ -49,7 +51,7 @@ export default async function OrderPage({ params }: Params) {
             <Part key={p.key} part={p} orderStatus={order.status} number={order.number} />
           ))}
           {review && review.targets.length > 0 && (
-            <ReviewForm orderNumber={order.number} targets={review.targets} defaultName={me.name ?? order.name} defaultVehicle={me.car?.label ?? ""} />
+            <ReviewForm orderNumber={order.number} targets={review.targets} defaultName={me.name ?? order.name} defaultVehicle={me.car?.label ?? ""} stars={Number.isInteger(stars) && stars >= 1 && stars <= 5 ? stars : 0} />
           )}
         </div>
 

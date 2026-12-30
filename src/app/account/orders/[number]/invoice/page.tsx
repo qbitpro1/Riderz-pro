@@ -1,3 +1,4 @@
+import { ORDER_NUMBER } from "@/lib/orders/number";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BillView, isBill } from "@/components/invoice/BillView";
@@ -16,7 +17,7 @@ export default async function OrderInvoicePage({ params, searchParams }: Props) 
   const number = (await params).number.toUpperCase();
   const { part } = await searchParams;
   const me = await customerPage(`/account/orders/${encodeURIComponent(number)}/invoice${typeof part === "string" ? `?part=${encodeURIComponent(part)}` : ""}`);
-  const found = !/^RZP-[A-Z0-9]{6}$/.test(number) ? null : part === undefined ? await customerInvoiceFor(me.id, number) : await customerSellerBill(me.id, number, String(part));
+  const found = !ORDER_NUMBER.test(number) ? null : part === undefined ? await customerInvoiceFor(me.id, number) : await customerSellerBill(me.id, number, String(part));
   if (!found) notFound();
 
   return (

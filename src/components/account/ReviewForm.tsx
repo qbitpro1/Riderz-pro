@@ -12,11 +12,11 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 /** Review what you received (order page). One review per product per order; shown after an admin approves it. */
-export function ReviewForm({ orderNumber, targets, defaultName, defaultVehicle }: { orderNumber: string; targets: ReviewTargetView[]; defaultName: string; defaultVehicle: string }) {
+export function ReviewForm({ orderNumber, targets, defaultName, defaultVehicle, stars = 0 }: { /** Picked already, on the card that asked. */ stars?: number; orderNumber: string; targets: ReviewTargetView[]; defaultName: string; defaultVehicle: string }) {
   const [list, setList] = useState(targets);
   const open = list.filter((t) => !t.reviewed);
   const [target, setTarget] = useState<string>(open[0] ? open[0].productSlug ?? "" : "");
-  const [rating, setRating] = useState(0);
+  const [rating, setRating] = useState(stars);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [name, setName] = useState(defaultName);
@@ -46,8 +46,8 @@ export function ReviewForm({ orderNumber, targets, defaultName, defaultVehicle }
   };
 
   return (
-    <section className="card p-4 sm:p-5" aria-labelledby="review-title">
-      <h2 id="review-title" className="text-xs font-bold uppercase tracking-[0.12em] text-dim">Review your order</h2>
+    <section id="review" className="card scroll-mt-28 p-4 sm:p-5" aria-labelledby="review-title">
+      <h2 id="review-title" className="text-xs font-bold uppercase tracking-[0.12em] text-dim">How was your order?</h2>
       {list.some((t) => t.reviewed) && (
         <ul className="mt-3 space-y-1 text-xs text-ash">
           {list.filter((t) => t.reviewed).map((t) => (
