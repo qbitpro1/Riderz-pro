@@ -5,7 +5,6 @@ import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { AWAITING_PAYMENT_SQL } from "@/lib/server/orders";
 import { DashboardShell } from "@/components/vendor/dashboard/DashboardShell";
 import { holdMessagesForVendor } from "@/lib/server/vendor-hold";
-import { isOfflineOnly, kycHref } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
@@ -34,9 +33,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       city={vendor.city}
       slug={vendor.slug}
       house={vendor.house}
-      tier={vendor.tier}
-      status={frozen ? "suspended" : isOfflineOnly(vendor.status) ? "offline" : "approved"}
-      kyc={isOfflineOnly(vendor.status) ? { href: kycHref(vendor.status), waiting: vendor.status === "submitted" || vendor.status === "under_review", changes: vendor.status === "changes_requested" } : null}
+      tier={vendor.storeOnly ? null : vendor.tier}
+      storeOnly={vendor.storeOnly}
+      status={frozen ? "suspended" : "approved"}
       unreadNotifications={Number(unread?.n ?? 0)}
       newOrders={Number(fresh?.n ?? 0)}
       holdMessages={hold}

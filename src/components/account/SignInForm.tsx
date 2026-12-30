@@ -180,7 +180,7 @@ export function SignInForm({
           ))}
         </ul>
         <p className="mt-6 text-xs text-dim">
-          Selling on Riderzpro? <Link href="/vendor/auth" className="text-accent underline underline-offset-4">Seller sign in</Link>
+          Selling on Riderzpro? <Link href="/vendor/auth" className="text-accent underline underline-offset-4">Online seller sign in</Link>
         </p>
       </aside>
 

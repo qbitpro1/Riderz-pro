@@ -1,6 +1,6 @@
 "use client";
 
-import { isOfflineOnly, isShopOpen, storeHref } from "@/lib/vendor/types";
+import { isShopOpen, storeHref } from "@/lib/vendor/types";
 import { AlertTriangle, ArrowLeft, Check, Eye, EyeOff, FileText, ShieldCheck, ZoomIn } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -402,13 +402,13 @@ export default function VendorReview({ review, holdMessages }: { review: Review;
             {status === "suspended" ? (
               <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => decide({ action: "reinstate" }, "Freeze lifted. The seller is back where they were.")}>Lift freeze</button>
             ) : null}
-            {isOfflineOnly(status) && vendor.slug ? (
-              <p className="mt-3 text-sm text-ash">Their Offline Store screen is open, with payment at the counter. Nothing of theirs is on the website.</p>
+            {vendor.storeOnly && status !== "suspended" ? (
+              <p className="mt-3 text-sm text-ash">An Offline Store: its stock shows only on the screen in its own shop, with payment at the counter. No KYC, and nothing of it on the website.</p>
             ) : null}
             {isShopOpen(status) && (vendor.slug || status === "approved") ? (
               <button type="button" className="btn btn-outline btn-block mt-3 border-danger/50 text-danger" disabled={busy} onClick={() => setDialog("suspend")}>Freeze account</button>
             ) : null}
-            {status === "draft" || status === "rejected" ? <p className="text-sm text-ash">{status === "draft" ? "Not submitted yet." : "Declined. The seller can fix the details, re-upload documents and resubmit; it comes back to Needs action when they do."}</p> : null}
+            {!vendor.storeOnly && (status === "draft" || status === "rejected") ? <p className="text-sm text-ash">{status === "draft" ? "Not submitted yet." : "Declined. The seller can fix the details, re-upload documents and resubmit; it comes back to Needs action when they do."}</p> : null}
           </section>
 
           <section className="card p-4 text-sm">

@@ -13,7 +13,7 @@
 import type { MediaKey } from "@/lib/media";
 import type { CategorySlug } from "@/lib/data/products";
 
-export type BrandSlug = "riderzpro" | "recoil" | "autoform" | "blaupunkt";
+export type BrandSlug = "riderzpro" | "recoil" | "autoform" | "blaupunkt" | "qubo";
 
 /**
  * How we're allowed to describe our relationship with the brand. These are
@@ -110,6 +110,19 @@ export const BRANDS: Brand[] = [
     state: "live",
     provenance:
       "Imported from the Blaupunkt Brochure 2026 supplied by the distributor. MRP and specifications are reproduced as printed; a model is only listed where the catalogue gives it a photograph of its own.",
+  },
+  {
+    slug: "qubo",
+    name: "Qubo",
+    position: "Selected range",
+    tagline: "Dash cams, front and rear.",
+    blurb: "Qubo dash cams from 2K to 4K: front only or front and rear, with GPS or 4G on some models.",
+    storeHref: null,
+    storeLabel: null,
+    image: "cockpitScreen",
+    categories: ["multimedia"],
+    state: "live",
+    provenance: "Sold by Riderzpro. Specifications are as the maker gives them.",
   },
 ];
 

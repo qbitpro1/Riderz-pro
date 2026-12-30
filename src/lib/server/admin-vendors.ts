@@ -17,7 +17,6 @@ import {
   OPEN_SHOP_STATUSES,
   VENDOR_STATUSES,
   VENDOR_TIERS,
-  isOfflineOnly,
   type DocumentKind,
   type OnboardingSectionId,
   type VendorProduct,
@@ -62,10 +61,8 @@ export type VendorListItem = {
   screenProducts: number | null;
 };
 
-/** "offline": open shops not approved for the website yet (they sell on their own screen only). */
+/** "offline": Offline Store accounts (their own shop's screen, never the website). */
 export type VendorFilter = "queue" | "offline" | "all" | VendorStatus;
-
-const OFFLINE_ONLY_STATUSES = VENDOR_STATUSES.filter(isOfflineOnly);
 
 export function parseVendorFilter(raw: string | null | undefined): VendorFilter {
   if (raw === "all" || raw === "offline") return raw;
@@ -82,8 +79,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
     params.push(QUEUE_STATUSES);
     where.push(`v.status = ANY($${params.length}::text[])`);
   } else if (filter === "offline") {
-    params.push(OFFLINE_ONLY_STATUSES);
-    where.push(`v.status = ANY($${params.length}::text[]) AND v.slug IS NOT NULL`);
+    where.push("v.store_only AND v.status <> 'suspended'");
   } else if (filter !== "all") {
     params.push(filter);
     where.push(`v.status = $${params.length}`);
@@ -111,17 +107,17 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
     mobile_verified_at: Date | null;
     live_products: string;
     screen_products: string;
-    slug: string | null;
+    store_only: boolean;
   }>(
     `SELECT v.id, v.store_name, v.full_name, v.email, v.mobile, v.business_type, v.city, v.status, v.submitted_at, v.created_at,
             v.email_verified_at, v.mobile_verified_at,
             (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND p.status = 'live') AS live_products,
-            (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND ${SCREEN_PRODUCT_WHERE} AND p.stock > 0) AS screen_products, v.slug
+            (SELECT count(*) FROM vendor_products p WHERE p.vendor_id = v.id AND ${SCREEN_PRODUCT_WHERE} AND p.stock > 0) AS screen_products, v.store_only
      FROM vendors v ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
      ORDER BY v.submitted_at ASC NULLS LAST, v.created_at DESC LIMIT 200`,
     params,
   );
-  const countRows = await sql<{ status: VendorStatus; n: string; shops: string }>("SELECT status, count(*) AS n, count(slug) AS shops FROM vendors GROUP BY status");
+  const countRows = await sql<{ status: VendorStatus; n: string; shops: string }>("SELECT status, count(*) AS n, count(*) FILTER (WHERE store_only) AS shops FROM vendors GROUP BY status");
   const counts: Record<string, number> = {};
   let all = 0;
   for (const c of countRows) {
@@ -129,7 +125,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
     all += Number(c.n);
   }
   counts.all = all;
-  counts.offline = countRows.reduce((s, c) => s + (isOfflineOnly(c.status) ? Number(c.shops) : 0), 0);
+  counts.offline = countRows.reduce((s, c) => s + (c.status === "suspended" ? 0 : Number(c.shops)), 0);
   counts.queue = QUEUE_STATUSES.reduce((s, k) => s + (counts[k] ?? 0), 0);
   return {
     counts,
@@ -147,7 +143,7 @@ export async function listVendors(filter: VendorFilter, q: string): Promise<{ it
       emailVerified: Boolean(r.email_verified_at),
       mobileVerified: Boolean(r.mobile_verified_at),
       liveProducts: Number(r.live_products),
-      screenProducts: r.slug && isOfflineOnly(r.status) ? Number(r.screen_products) : null,
+      screenProducts: r.store_only ? Number(r.screen_products) : null,
     })),
   };
 }
@@ -438,7 +434,7 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
           {
             type: "account",
             title: "Your account is frozen",
-            body: `Your Offline Store screen is closed and your products are hidden until this is resolved. Message from Riderzpro: ${input.reason}. Reply with any documents from your dashboard.`,
+            body: `${row.store_only ? "Your Offline Store screen is closed and your" : "Your"} products are hidden until this is resolved. Message from Riderzpro: ${input.reason}. Reply with any documents from your dashboard.`,
             link: "/vendor/dashboard",
           },
           q,
@@ -454,8 +450,10 @@ export async function decideVendor(vendorId: string, input: VendorDecision, acto
           {
             type: "account",
             title: "Your store is active again",
-            body: row.status_before_suspension && row.status_before_suspension !== "approved"
-              ? "Your suspension has been lifted. Your Offline Store is open again. Finish KYC to sell online."
+            body: row.store_only
+              ? "Your suspension has been lifted. Your Offline Store is open again."
+              : row.status_before_suspension && row.status_before_suspension !== "approved"
+              ? "Your suspension has been lifted. Finish KYC to sell online."
               : "Your suspension has been lifted. Live products are back on the shop.",
             link: "/vendor/dashboard",
           },

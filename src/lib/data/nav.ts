@@ -102,7 +102,8 @@ export const PARTNERS_NAV: NavSection = {
   title: "Partners",
   links: [
     { label: "Sell on Riderzpro", href: "/vendor" },
-    { label: "Vendor Sign In", href: "/vendor/auth" },
+    { label: "Online seller sign in", href: "/vendor/auth" },
+    { label: "Offline Store login", href: "/offline-store" },
     { label: "Ride with Riderzpro", href: "/rider" },
   ],
 };

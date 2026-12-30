@@ -1691,4 +1691,15 @@ CREATE TABLE site_errors (
 CREATE INDEX site_errors_last ON site_errors (last_at);
 `,
   },
+  {
+    // Two kinds of seller account that never mix (src/lib/vendor/types.ts):
+    //   store_only = false  sells on the Riderzpro website, after KYC
+    //   store_only = true   the Offline Store: its own stock on the screen in its own shop, never on the website.
+    //                       It has no KYC, so it can't reach a status that sells online.
+    id: "045_store_only_accounts",
+    sql: `
+ALTER TABLE vendors ADD COLUMN store_only boolean NOT NULL DEFAULT false;
+ALTER TABLE vendors ADD CONSTRAINT vendors_store_only_check CHECK (NOT store_only OR status IN ('draft','suspended'));
+`,
+  },
 ];

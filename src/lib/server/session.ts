@@ -6,7 +6,7 @@ import { sql, sqlOne } from "@/lib/db/client";
 import { ApiError } from "./http";
 import { newToken, sha256 } from "./security";
 import { toVendorSelf, type VendorRow } from "./vendors";
-import { OPEN_SHOP_STATUSES, isOfflineOnly, isShopOpen, vendorHome, type VendorSelf, type VendorStatus } from "@/lib/vendor/types";
+import { DOORS, OPEN_SHOP_STATUSES, isOfflineOnly, isShopOpen, vendorHome, type VendorSelf, type VendorStatus } from "@/lib/vendor/types";
 
 /**
  * VENDOR SESSIONS
@@ -108,13 +108,13 @@ const heldOnScreen = (session: { vendor: VendorSelf; locked: boolean }) =>
   session.locked && isShopOpen(session.vendor.status) && session.vendor.slug !== null;
 
 /**
- * May this vendor use something open to `allow`? Whatever approved stores use (the dashboard, products,
- * the screen) belongs to a shop, so an unapproved seller also needs a shop: accounts older than naming
- * the shop at sign-up get one from the Store step of the application.
+ * May this vendor use something open to `allow`? The application (KYC) is for online sellers only, and the
+ * panel opens to them once they are approved; an Offline Store has the panel from its first day.
  */
 function mayUse(vendor: VendorSelf, allow: readonly VendorStatus[]): boolean {
   if (!allow.includes(vendor.status)) return false;
-  return vendor.slug !== null || !allow.includes("approved") || !isOfflineOnly(vendor.status);
+  if (vendor.storeOnly) return allow.includes("approved") || allow.includes("suspended");
+  return !allow.includes("approved") || !isOfflineOnly(vendor.status);
 }
 
 /**
@@ -132,8 +132,15 @@ export async function requireVendor(
     throw new ApiError(423, "store_screen_locked", "This device is showing your store screen. Unlock it with your password first.");
   }
   if (allow && !mayUse(vendor, allow)) {
-    throw new ApiError(403, "not_allowed", notAllowedMessage(vendor.status, allow));
+    throw new ApiError(403, "not_allowed", vendor.storeOnly && vendor.status !== "suspended" ? "This is for sellers on the Riderzpro website, not for an Offline Store." : notAllowedMessage(vendor.status, allow));
   }
+  return vendor;
+}
+
+/** An Offline Store account, for what only the shop's own screen uses. */
+export async function requireStore(allow: readonly VendorStatus[] = CAN_RUN_SHOP, opts: { whileLocked?: boolean } = {}): Promise<VendorSelf> {
+  const vendor = await requireVendor(allow, opts);
+  if (!vendor.storeOnly) throw new ApiError(403, "not_a_store", "This belongs to the Offline Store, which has an account of its own.");
   return vendor;
 }
 
@@ -141,14 +148,13 @@ export async function requireVendor(
 function notAllowedMessage(status: VendorStatus, allow: readonly VendorStatus[]): string {
   // Onboarding routes never allow approved stores; every other restricted route does.
   const onboardingRoute = !allow.includes("approved");
-  if (allow.includes(status)) return "Name your shop first: fill in the Store step of your seller application.";
   switch (status) {
     case "suspended":
-      return "Your store is suspended: your products are hidden from the Riderzpro website and the Offline Store. Contact seller support.";
+      return "Your account is suspended and your products are hidden. Contact seller support.";
     case "rejected":
       return onboardingRoute
         ? "Your seller profile was declined."
-        : "Your seller profile was declined. Update your details, re-upload the documents and resubmit to open your shop again.";
+        : "Your seller profile was declined. Update your details, re-upload the documents and resubmit.";
     case "submitted":
     case "under_review":
       return onboardingRoute
@@ -167,7 +173,7 @@ function notAllowedMessage(status: VendorStatus, allow: readonly VendorStatus[])
 
 /** Statuses that may edit onboarding answers. A declined (rejected) seller fixes everything and resubmits. */
 export const CAN_EDIT_ONBOARDING: readonly VendorStatus[] = ["draft", "changes_requested", "rejected"];
-/** Statuses that may run their own shop: products, stock, categories, the store screen and its orders. No approval needed. */
+/** Statuses that may look after products, stock and orders (an online seller: once approved, see mayUse). */
 export const CAN_RUN_SHOP: readonly VendorStatus[] = OPEN_SHOP_STATUSES;
 /** Statuses that may open the seller dashboard (a suspended store sees it frozen). */
 export const CAN_SEE_DASHBOARD: readonly VendorStatus[] = [...OPEN_SHOP_STATUSES, "suspended"];
@@ -178,14 +184,24 @@ export const CAN_SEE_PAYOUTS: readonly VendorStatus[] = ["approved", "suspended"
 
 /**
  * For vendor pages (server components): the signed-in vendor, or a redirect —
- * to /vendor/auth when signed out, to the vendor's own home when their status
+ * to the sign-in page when signed out, to the vendor's own home when their status
  * does not allow this page.
  */
 export async function vendorPage(allow?: readonly VendorStatus[], here = "/vendor/dashboard"): Promise<VendorSelf> {
   const session = await currentSession();
-  if (!session) redirect(`/vendor/auth?next=${encodeURIComponent(here)}`);
+  if (!session) redirect(`${STORE_PAGE.test(here) ? DOORS.store : DOORS.seller}?next=${encodeURIComponent(here)}`);
   const { vendor } = session;
   if (heldOnScreen(session)) redirect(storeScreenHref(vendor));
   if (allow && !mayUse(vendor, allow)) redirect(vendorHome(vendor));
+  return vendor;
+}
+
+/** Pages of the panel that only an Offline Store has. */
+const STORE_PAGE = /^\/(store|vendor\/dashboard\/(store-screen|salesman-ai))(\/|$)/;
+
+/** vendorPage for those pages: an online seller goes to its own home. */
+export async function storePage(here: string, allow: readonly VendorStatus[] = CAN_RUN_SHOP): Promise<VendorSelf> {
+  const vendor = await vendorPage(allow, here);
+  if (!vendor.storeOnly) redirect(vendorHome(vendor));
   return vendor;
 }

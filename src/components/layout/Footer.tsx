@@ -15,7 +15,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   },
   { title: "Shop by", links: SHOP_BY_LINKS },
   { title: "Services", links: SERVICES_NAV.links },
-  { title: "Partners", links: [...PARTNERS_NAV.links, { label: "Offline Store login", href: "/vendor/offline-store" }] },
+  { title: "Partners", links: PARTNERS_NAV.links },
   {
     title: "Support",
     links: [

@@ -15,7 +15,6 @@ import {
   MoreHorizontal,
   Package,
   Settings,
-  ShieldCheck,
   Tags,
   Wallet,
   Warehouse,
@@ -24,7 +23,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { api } from "@/lib/vendor/client";
-import { offlineStoreHref, storeHref } from "@/lib/vendor/types";
+import { DOORS, doorOf, offlineStoreHref, storeHref } from "@/lib/vendor/types";
 import { FrozenAccountLock, type HoldMessageView } from "@/components/vendor/hold/HoldThread";
 
 type Props = {
@@ -35,10 +34,9 @@ type Props = {
   /** Riderzpro's own store: no payouts to itself, no shop screen, no support desk to write to. */
   house: boolean;
   tier: string | null;
-  /** "offline": the shop is open but not approved for the website, so online orders, payouts and the online store are hidden. */
-  status: "approved" | "offline" | "suspended";
-  /** Set while `status` is "offline": where KYC carries on, and whether it waits on our team or on the seller. */
-  kyc: { href: string; waiting: boolean; changes: boolean } | null;
+  /** An Offline Store: its stock and its shop screen, nothing about selling online. Otherwise an online seller, without a screen. */
+  storeOnly: boolean;
+  status: "approved" | "suspended";
   unreadNotifications: number;
   newOrders: number;
   /** While frozen (suspended): the conversation with the admin, shown in place of every page. */
@@ -48,7 +46,7 @@ type Props = {
 
 type Item = { href: string; label: string; icon: LucideIcon; badge?: number };
 
-export function DashboardShell({ storeName, city, slug, house, tier, status, kyc, unreadNotifications, newOrders, holdMessages, children }: Props) {
+export function DashboardShell({ storeName, city, slug, house, storeOnly, tier, status, unreadNotifications, newOrders, holdMessages, children }: Props) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -67,24 +65,26 @@ export function DashboardShell({ storeName, city, slug, house, tier, status, kyc
   }, [more]);
 
   const base = "/vendor/dashboard";
-  const notHouse = new Set(["payments", "store-screen", "salesman-ai", "support"].map((p) => `${base}/${p}`));
-  const allItems: Item[] = [
+  const portal = storeOnly ? "Offline Store" : "Online seller";
+  const items: Item[] = [
     { href: base, label: "Overview", icon: LayoutDashboard },
     { href: `${base}/orders`, label: "Orders", icon: Package, badge: newOrders },
     { href: `${base}/products`, label: "Products", icon: Boxes },
     { href: `${base}/inventory`, label: "Inventory", icon: Warehouse },
     { href: `${base}/pricing`, label: "Pricing", icon: Tags },
-    // Payouts come with selling online.
-    ...(status === "offline" ? [] : [{ href: `${base}/payments`, label: "Payments", icon: Wallet }]),
+    ...(storeOnly || house ? [] : [{ href: `${base}/payments`, label: "Payments", icon: Wallet }]),
     { href: `${base}/notifications`, label: "Notifications", icon: Bell, badge: unreadNotifications },
-    { href: `${base}/store-screen`, label: "Offline Store", icon: MonitorSmartphone },
-    { href: `${base}/salesman-ai`, label: "Salesman AI", icon: Sparkles },
+    ...(storeOnly
+      ? [
+          { href: `${base}/store-screen`, label: "Shop screen", icon: MonitorSmartphone },
+          { href: `${base}/salesman-ai`, label: "Salesman AI", icon: Sparkles },
+        ]
+      : []),
     { href: `${base}/settings`, label: "Settings", icon: Settings },
-    { href: `${base}/support`, label: "Support", icon: LifeBuoy },
+    ...(house ? [] : [{ href: `${base}/support`, label: "Support", icon: LifeBuoy }]),
   ];
-  const items = house ? allItems.filter((i) => !notHouse.has(i.href)) : allItems;
-  // Phone bottom bar: Overview, Orders, Products and the Offline Store; the rest sit under "More".
-  const phoneBar = [base, `${base}/orders`, `${base}/products`, house ? `${base}/inventory` : `${base}/store-screen`];
+  // Phone bottom bar: Overview, Orders, Products and the shop screen (online: Inventory); the rest sit under "More".
+  const phoneBar = [base, `${base}/orders`, `${base}/products`, storeOnly ? `${base}/store-screen` : `${base}/inventory`];
   const primary = phoneBar.map((h) => items.find((i) => i.href === h)!);
   const rest = items.filter((i) => !phoneBar.includes(i.href));
 
@@ -101,7 +101,7 @@ export function DashboardShell({ storeName, city, slug, house, tier, status, kyc
     }
     // A full page load (not a client navigation), so nothing of the seller's session stays in memory;
     // `replace` keeps Back from returning to the dashboard.
-    window.location.replace(new URL("/vendor/auth", window.location.origin));
+    window.location.replace(new URL(DOORS[doorOf({ storeOnly })], window.location.origin));
   }
 
   const badge = (n?: number) =>
@@ -112,21 +112,21 @@ export function DashboardShell({ storeName, city, slug, house, tier, status, kyc
       </span>
     ) : null;
 
-  // The Offline Store screen (the seller's own shop): separate from online selling, so it sits apart and highlighted.
+  // The screen the shop's customers use: apart from the menu, and highlighted.
   const offlineStore =
-    status !== "suspended" && slug && !house ? (
+    storeOnly && status !== "suspended" && slug ? (
       <Link
         href={offlineStoreHref(slug)}
         className="flex min-h-11 items-center gap-3 rounded-[2px] border border-accent/60 bg-accent/10 px-3 text-sm font-bold text-chalk transition-colors hover:bg-accent/20"
       >
         <MonitorSmartphone size={18} className="text-accent" aria-hidden />
-        Offline Store
+        Open shop screen
       </Link>
     ) : null;
 
   // The public storefront on the Riderzpro website.
   const onlineStore =
-    status === "approved" && slug ? (
+    !storeOnly && status === "approved" && slug ? (
       <Link
         href={storeHref(slug)}
         className="flex min-h-11 items-center gap-3 rounded-[2px] px-3 text-sm font-semibold text-ash transition-colors hover:bg-tint/5 hover:text-chalk"
@@ -148,10 +148,10 @@ export function DashboardShell({ storeName, city, slug, house, tier, status, kyc
         {/* Sidebar (desktop) */}
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-tint/10 bg-carbon lg:flex">
           <div className="border-b border-tint/10 p-4">
-            <Link href="/vendor/dashboard" aria-label="Riderzpro seller portal, overview" className="mb-3 inline-block">
+            <Link href="/vendor/dashboard" aria-label={`Riderzpro ${portal}, overview`} className="mb-3 inline-block">
               <Logo className="h-9" />
             </Link>
-            <p className="eyebrow">Seller portal</p>
+            <p className="eyebrow">{portal}</p>
             <p className="mt-1 truncate font-display text-base font-extrabold text-chalk" title={storeName}>
               {storeName}
             </p>
@@ -184,7 +184,7 @@ export function DashboardShell({ storeName, city, slug, house, tier, status, kyc
           {/* Sticky header */}
           <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-tint/10 bg-void/95 px-4 backdrop-blur md:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <Link href="/vendor/dashboard" aria-label="Riderzpro seller portal, overview" className="shrink-0 lg:hidden">
+              <Link href="/vendor/dashboard" aria-label={`Riderzpro ${portal}, overview`} className="shrink-0 lg:hidden">
                 <Logo className="h-8" />
               </Link>
               <p className="truncate text-sm font-bold text-chalk lg:hidden">{storeName}</p>
@@ -222,24 +222,6 @@ export function DashboardShell({ storeName, city, slug, house, tier, status, kyc
           </header>
 
           <div className="px-4 py-5 pb-28 md:px-6 md:py-6 lg:pb-10">
-            {kyc && (
-              <aside aria-label="KYC" className="mb-5 flex flex-col gap-3 rounded-[4px] border border-gold/40 bg-gold/10 p-4 sm:flex-row sm:items-center sm:justify-between md:mb-6">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck size={20} className="mt-0.5 shrink-0 text-gold" aria-hidden />
-                  <div>
-                    <p className="text-sm font-bold text-chalk">Offline Store active. {kyc.waiting ? "We're checking your KYC so you can sell online." : "Finish KYC to sell online."}</p>
-                    <p className="mt-0.5 text-sm text-ash">
-                      {kyc.changes
-                        ? "Our team asked for a few changes to your application. Your shop screen keeps working meanwhile."
-                        : "Your shop screen works now, with payment at your counter. Selling on the Riderzpro website and payouts open once our team approves your KYC."}
-                    </p>
-                  </div>
-                </div>
-                <Link href={kyc.href} className="btn btn-outline btn-sm shrink-0">
-                  {kyc.waiting ? "See KYC status" : kyc.changes ? "Fix and resubmit" : "Finish KYC"}
-                </Link>
-              </aside>
-            )}
             {status === "suspended" ? <FrozenAccountLock initialMessages={holdMessages ?? []} /> : children}
           </div>
         </div>

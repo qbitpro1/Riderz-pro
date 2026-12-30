@@ -15,7 +15,7 @@ export async function BrandStrip({ exclude = [] as string[] }) {
   const brands = BRANDS.filter((b) => !exclude.includes(b.slug));
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {brands.map((b, i) => {
         const count = CATALOG_BY_BRAND[b.slug]?.length ?? 0;
         return (
@@ -23,7 +23,7 @@ export async function BrandStrip({ exclude = [] as string[] }) {
             <Reveal delay={i * 55} className="h-full">
               <article className="card card-hover flex h-full flex-col">
                 <Link data-theme="dark" href={`/brands/${b.slug}`} className="relative block aspect-[16/9] overflow-hidden bg-graphite">
-                  <Photo media={b.image} sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 92vw" className="zoom opacity-80" />
+                  <Photo media={b.image} sizes="(min-width:1024px) 20vw, (min-width:640px) 50vw, 92vw" className="zoom opacity-80" />
                   <div className="absolute inset-0 scrim-soft" />
                   <div className="absolute inset-x-0 bottom-0 p-4">
                     <p className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.03em]">

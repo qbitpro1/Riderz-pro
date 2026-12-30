@@ -103,7 +103,8 @@ browser and had demo passwords and OTPs; none of its plumbing is used here.
 | Who | URL | What |
 |---|---|---|
 | Public | `/vendor` | "Sell on Riderzpro" landing |
-| Public | `/vendor/auth` | Sign in / sign up / reset password |
+| Public | `/vendor/auth` | Online sellers: sign in / sign up / reset password |
+| Public | `/offline-store` | Offline Store: the same, for shops that only keep their stock here and show it on their own screen (`vendors.store_only`; no KYC, never on the website) |
 | Vendor | `/vendor/onboarding` | KYC, six steps (draft, changes requested, declined); needed to sell online |
 | Vendor | `/vendor/pending` | Review status, timeline, what happens next |
 | Public | `/sellers/[slug]` | Seller storefront (online marketplace) |

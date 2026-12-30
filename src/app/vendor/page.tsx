@@ -8,9 +8,9 @@ import { SectionHead } from "@/components/ui/Section";
 import { pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Sell on Riderzpro: Online Across India and in Your Own Shop",
+  title: "Sell on Riderzpro: Car & Bike Accessories Across India",
   description:
-    "Show your stock in your own shop on a tablet or TV with the Offline Store screen from the day you sign up, and get verified to sell your car and bike accessories online across India.",
+    "Sell your car and bike accessories on the Riderzpro website to customers across India: a short KYC, your own store page, and payouts to your bank after delivery.",
   path: "/vendor",
 });
 
@@ -34,31 +34,13 @@ const ONLINE: Card[] = [
   },
 ];
 
-const OFFLINE: Card[] = [
-  {
-    icon: "car",
-    title: "An order screen for your shop",
-    body: "Show your available stock on a tablet or TV in your store. Customers browse by category, add products to an order and show it at your counter.",
-  },
-  {
-    icon: "build",
-    title: "One catalogue, two places",
-    body: "The products you list for the website appear on the screen too. A product that runs out of stock leaves both by itself.",
-  },
-  {
-    icon: "wrench",
-    title: "Locked to your store",
-    body: "The screen runs full screen and only your password closes it, so customers never reach your dashboard. An unattended order clears itself.",
-  },
-];
-
 const STEPS = [
-  { n: "01", t: "Sign up", b: "Name your shop and create your seller account with an email and mobile number." },
-  { n: "02", t: "Add products", b: "Add your products with photos, price, stock and the cars they fit. They are on your shop screen as soon as you save them." },
-  { n: "03", t: "Open your Offline Store", b: "Sign in on your shop's tablet or TV and tap Open Offline Store the same day. Walk-in customers order on the screen and pay at your counter." },
-  { n: "04", t: "Complete KYC to sell online", b: "Six short steps: tax details, store, pickup address, bank account and documents." },
-  { n: "05", t: "Get approved", b: "Our team reviews applications in 1 to 2 working days and tells you if anything needs fixing." },
-  { n: "06", t: "Sell across India", b: "Send your products for review and they go on the Riderzpro website. Accept orders, pack, ship and get paid after delivery." },
+  { n: "01", t: "Sign up", b: "Name your store and create your online seller account with an email and mobile number." },
+  { n: "02", t: "Complete KYC", b: "Six short steps: tax details, store, pickup address, bank account and documents." },
+  { n: "03", t: "Get approved", b: "Our team reviews applications in 1 to 2 working days and tells you if anything needs fixing." },
+  { n: "04", t: "Add products", b: "Add your products with photos, price, stock and the cars they fit, one by one or from a sheet." },
+  { n: "05", t: "Go live", b: "We check each product, then it goes on the Riderzpro website with your store name on it." },
+  { n: "06", t: "Sell across India", b: "Accept orders, pack, ship and get paid after delivery." },
 ];
 
 function CardGrid({ cards }: { cards: Card[] }) {
@@ -93,27 +75,20 @@ export default function VendorLandingPage() {
     <>
       <PageHero
         eyebrow="Sell on Riderzpro"
-        title="SELL ONLINE. SERVE WALK-INS."
-        blurb="Show your stock in your own shop on a tablet or TV from the day you sign up. Get verified once, and sell your accessories to customers across India on Riderzpro too."
+        title="SELL ON RIDERZPRO."
+        blurb="Get verified once, and sell your car and bike accessories to customers across India on the Riderzpro website."
         media="heroWorkshopNight"
         size="md"
         actions={[
-          { href: "/vendor/auth?mode=signup", label: "Become a vendor", variant: "primary" },
-          { href: "/vendor/auth", label: "Vendor sign in", variant: "outline" },
+          { href: "/vendor/auth?mode=signup", label: "Become an online seller", variant: "primary" },
+          { href: "/vendor/auth", label: "Online seller sign in", variant: "outline" },
         ]}
       />
 
       <section className="section">
         <div className="shell">
-          <SectionHead eyebrow="1. Sell online" title="YOUR PRODUCTS ON RIDERZPRO, ACROSS INDIA." />
+          <SectionHead eyebrow="Online sellers" title="YOUR PRODUCTS ON RIDERZPRO, ACROSS INDIA." />
           <CardGrid cards={ONLINE} />
-        </div>
-      </section>
-
-      <section className="section border-t border-tint/8">
-        <div className="shell">
-          <SectionHead eyebrow="2. Offline Store screen" title="YOUR STOCK ON A SCREEN IN YOUR SHOP." />
-          <CardGrid cards={OFFLINE} />
         </div>
       </section>
 
@@ -157,12 +132,28 @@ export default function VendorLandingPage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/vendor/auth?mode=signup" className="btn btn-primary">
-                Become a vendor
+                Become an online seller
               </Link>
               <Link href="/vendor/auth" className="btn btn-outline">
-                Vendor sign in
+                Online seller sign in
               </Link>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section border-t border-tint/8">
+        <div className="shell">
+          <div className="card flex flex-col items-start justify-between gap-4 p-5 md:flex-row md:items-center md:p-6">
+            <div>
+              <p className="font-display text-lg font-extrabold uppercase">Only have a shop?</p>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-ash">
+                The Offline Store is separate, with its own login: keep your stock on Riderzpro and show all of it on a screen in your shop. Nothing goes on the website.
+              </p>
+            </div>
+            <Link href="/offline-store" className="btn btn-outline shrink-0">
+              See Offline Store
+            </Link>
           </div>
         </div>
       </section>

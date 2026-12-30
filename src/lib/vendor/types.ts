@@ -24,16 +24,18 @@ export const VENDOR_STATUSES = [
 export type VendorStatus = (typeof VENDOR_STATUSES)[number];
 
 /**
- * OFFLINE STORE AND WEBSITE ARE SEPARATE GATES
+ * OFFLINE STORE AND WEBSITE ARE SEPARATE ACCOUNTS (`storeOnly`)
  *
- * A shop's own screen opens the moment it registers: in these statuses the seller may add products,
- * run the screen and take counter orders, with no admin approval. Declined and frozen sellers may not.
- * Selling on the Riderzpro website, paying on the screen, payouts and bank details still need
- * "approved" (the website's gate is LIVE_PRODUCT_WHERE, src/lib/server/vendor-products.ts).
+ *   Online seller   signs in at /vendor/auth, passes KYC and sells on the Riderzpro website. No shop screen.
+ *                   Its panel opens once it is "approved" (session.ts); until then it has its application.
+ *   Offline Store   signs in at /offline-store. The shop lists its stock, looks after it and shows it on the
+ *                   screen in its own shop from the day it registers, with no approval. It stays "draft" (or
+ *                   "suspended") for ever: the database refuses anything else, and the website's own gate
+ *                   (LIVE_PRODUCT_WHERE, src/lib/server/vendor-products.ts) wants "approved".
  */
 export const OPEN_SHOP_STATUSES = ["draft", "submitted", "under_review", "changes_requested", "approved"] as const satisfies readonly VendorStatus[];
 export const isShopOpen = (status: VendorStatus): boolean => (OPEN_SHOP_STATUSES as readonly VendorStatus[]).includes(status);
-/** An open shop that isn't approved for the website yet. */
+/** Open, but nothing of it is on the website: an Offline Store, or an online seller whose KYC isn't through. */
 export const isOfflineOnly = (status: VendorStatus): boolean => status !== "approved" && isShopOpen(status);
 
 export const BUSINESS_TYPES = ["Individual", "Proprietorship", "Partnership", "Private Limited", "LLP", "Public Limited"] as const;
@@ -144,19 +146,21 @@ export type VendorSelf = {
   rejectionReason: string | null;
   submittedAt: string | null;
   approvedAt: string | null;
+  /** An Offline Store account: its own shop's stock and screen, never the website. */
+  storeOnly: boolean;
   /** Riderzpro itself: its products are the site's own range, and it pays itself no commission. */
   house: boolean;
 };
 
-/**
- * Where a signed-in vendor belongs. An open shop goes to its dashboard, approved or not. A seller who
- * signed up before shops were named at sign-up has no shop yet and goes to the application to name it.
- */
-export function vendorHome({ status, slug }: { status: VendorStatus; slug: string | null }): string {
-  if (status === "rejected") return "/vendor/onboarding";
-  if (slug || status === "approved" || status === "suspended") return "/vendor/dashboard";
-  return kycHref(status);
+/** Where a signed-in vendor belongs: an Offline Store and an approved seller in the panel, others at their application. */
+export function vendorHome({ status, storeOnly }: { status: VendorStatus; storeOnly: boolean }): string {
+  return storeOnly || status === "approved" || status === "suspended" ? "/vendor/dashboard" : kycHref(status);
 }
+
+/** The two sign-in pages. */
+export type VendorDoor = "seller" | "store";
+export const DOORS: Record<VendorDoor, string> = { seller: "/vendor/auth", store: "/offline-store" };
+export const doorOf = (v: { storeOnly: boolean }): VendorDoor => (v.storeOnly ? "store" : "seller");
 
 /** Where an unapproved seller carries on with KYC: the application to fill in, or its review status. */
 export const kycHref = (status: VendorStatus): string =>

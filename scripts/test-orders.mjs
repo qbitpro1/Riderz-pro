@@ -146,7 +146,7 @@ try {
   await check("a fresh database gets the store, with a login nobody knows and no real contact details", async () => {
     await indus.ensureIndusStore();
     const v = (await sql("SELECT * FROM vendors WHERE slug = 'indus-enterprises'"))[0];
-    assert.equal(v.status, "approved");
+    assert.deepEqual([v.status, v.store_only], ["draft", true], "an Offline Store, never on the website");
     assert.match(v.email, /@example\.com$/);
     assert.ok(v.password_hash.startsWith("scrypt$") && !(await verifyPassword("", v.password_hash)));
   });

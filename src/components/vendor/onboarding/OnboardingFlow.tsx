@@ -120,7 +120,7 @@ export function OnboardingFlow({ initial }: { initial: OnboardingState }) {
             {vendor.rejectionReason || "No reason was recorded. Please contact seller support."}
           </p>
           <p className="mt-3 text-xs text-ash">
-            Please review your details, re-upload the documents and resubmit. Your shop screen opens again when you resubmit; selling online opens once your profile is approved.
+            Please review your details, re-upload the documents and resubmit. Selling opens once your profile is approved.
           </p>
         </div>
       )}

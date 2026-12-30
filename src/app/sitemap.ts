@@ -52,6 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry("/ppf/films", 0.8),
     entry("/ppf/guide", 0.75),
     entry("/vendor", 0.6, "monthly"),
+    entry("/offline-store", 0.5, "monthly"),
     entry("/shop", 0.9),
     entry("/collections", 0.8),
     entry("/build", 0.9),

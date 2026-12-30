@@ -7,7 +7,7 @@ import { WaitingOrders } from "@/components/vendor/orders/WaitingOrders";
 import { listVendorOrders, ordersWaitingForApproval } from "@/lib/server/orders";
 import { missingForInvoice } from "@/lib/server/seller-bills";
 import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
-import { isOfflineOnly, isShopOpen } from "@/lib/vendor/types";
+import { isShopOpen } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Orders", robots: { index: false, follow: false } };
@@ -27,7 +27,7 @@ export default async function VendorOrdersPage() {
       </div>
     );
   }
-  const offlineOnly = isOfflineOnly(vendor.status);
+  const offlineOnly = vendor.storeOnly;
   const [orders, waiting] = await Promise.all([listVendorOrders(vendor.id), ordersWaitingForApproval(vendor.id)]);
   const { tax, shipping } = vendor.onboarding;
   const missing = !offlineOnly && tax && !tax.gstExempt ? missingForInvoice(tax, shipping?.pickup) : [];

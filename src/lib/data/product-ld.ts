@@ -105,6 +105,8 @@ const KIND: Record<string, { word: string; said: RegExp }> = {
 
 export function fullName(d: ProductDetail): string {
   const kind = KIND[`${d.department}/${d.group}`];
+  // Its names leave the brand out, and "Qubo dash cam" is what people search for.
+  if (d.brand === "qubo" && !/qubo/i.test(d.title)) return `Qubo ${d.title}`;
   return !kind || kind.said.test(d.title) ? d.title : `${d.title.replace(/(\d)\s?inch\b/gi, "$1 inch")} ${kind.word}`;
 }
 

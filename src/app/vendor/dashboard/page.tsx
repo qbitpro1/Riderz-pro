@@ -9,7 +9,7 @@ import { screenProducts } from "@/lib/server/store-screen";
 import { shopDaySummary } from "@/lib/server/store-summary";
 import { ShopScreenToday } from "@/components/vendor/dashboard/ShopScreenToday";
 import { rupees } from "@/lib/format";
-import { VENDOR_ORDER_LABELS, isOfflineOnly, isShopOpen, type VendorOrderStatus } from "@/lib/vendor/types";
+import { VENDOR_ORDER_LABELS, isShopOpen, type VendorOrderStatus } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,11 @@ export default async function OverviewPage() {
   const vendor = await vendorPage(CAN_SEE_DASHBOARD, "/vendor/dashboard");
   if (vendor.house) return <HouseOverview data={await houseOverview()} />;
   const open = isShopOpen(vendor.status);
-  const offlineOnly = isOfflineOnly(vendor.status);
+  const offlineOnly = vendor.storeOnly;
   const [{ kpis, recentOrders, attention }, onScreen, shopToday] = await Promise.all([
     vendorOverview(vendor.id, vendor.commissionRate, offlineOnly),
-    screenProducts(vendor.id),
-    open ? shopDaySummary(vendor.id) : null,
+    offlineOnly ? screenProducts(vendor.id) : [],
+    offlineOnly && open ? shopDaySummary(vendor.id) : null,
   ]);
   const base = "/vendor/dashboard";
 
@@ -38,7 +38,7 @@ export default async function OverviewPage() {
     lowStock,
     { label: "Commission rate", value: kpis.commissionRate === null ? "Not set" : `${kpis.commissionRate}%`, icon: IndianRupee },
   ];
-  // Before approval there are no website orders, reviews or commission: only the shop screen's numbers.
+  // An Offline Store has no website orders, reviews or commission: only the shop screen's numbers.
   const shopOnly = [
     { label: "On your shop screen", value: String(onScreen.length), icon: MonitorSmartphone, href: `${base}/products` },
     { label: "Orders to hand over", value: String(kpis.ordersInProgress), icon: ClipboardList, href: `${base}/orders`, hot: kpis.ordersInProgress > 0 },
@@ -64,8 +64,8 @@ export default async function OverviewPage() {
         <h1 className="display-3 mt-1">Welcome back, {vendor.storeName ?? "seller"}</h1>
       </div>
 
-      {/* Online marketplace: the public storefront, then the Offline Store screen for the seller's own shop. */}
-      {vendor.status === "approved" && vendor.slug && (
+      {/* An online seller has its page on the website; an Offline Store has its shop screen. Never both. */}
+      {!offlineOnly && vendor.status === "approved" && vendor.slug && (
         <section aria-labelledby="online-store" className="card p-5 md:p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -81,18 +81,17 @@ export default async function OverviewPage() {
         </section>
       )}
 
-      {/* The Offline Store screen: a separate tool for the seller's physical shop. */}
-      <section aria-labelledby="offline-store" className="rounded-[4px] border-2 border-accent/60 bg-accent/10 p-5 md:p-6">
+      {offlineOnly && <section aria-labelledby="offline-store" className="rounded-[4px] border-2 border-accent/60 bg-accent/10 p-5 md:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex gap-4">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[2px] bg-accent text-on-accent">
               <MonitorSmartphone size={24} aria-hidden />
             </span>
             <div>
-              <h2 id="offline-store" className="font-display text-xl font-extrabold uppercase text-chalk">Offline Store</h2>
+              <h2 id="offline-store" className="font-display text-xl font-extrabold uppercase text-chalk">Your shop screen</h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ash">
-                For your own shop: show your available stock to customers who walk in. Open it on a tablet or TV: customers browse,
-                ask Salesman AI, and {offlineOnly ? "order, then pay at your counter" : "order and pay right there or at your counter"}. Closing the screen needs your password.
+                Show all your available stock to customers who walk in. Open it on a tablet or TV: customers browse,
+                ask Salesman AI, and order, then pay at your counter. Closing the screen needs your password.
               </p>
               <p className="mt-2 text-sm font-semibold text-chalk">
                 {onScreen.length === 0
@@ -104,7 +103,7 @@ export default async function OverviewPage() {
           {open && vendor.slug ? (
             <div className="flex shrink-0 flex-col gap-2">
               <Link href={offlineStoreHref(vendor.slug)} className="btn btn-primary">
-                Open Offline Store <ArrowRight size={16} aria-hidden />
+                Open shop screen <ArrowRight size={16} aria-hidden />
               </Link>
               {onScreen.length === 0 && (
                 <Link href={`${base}/products/new`} className="btn btn-outline btn-sm">
@@ -112,14 +111,14 @@ export default async function OverviewPage() {
                 </Link>
               )}
               <Link href="/vendor/dashboard/store-screen" className="btn btn-outline btn-sm">
-                AI and payment settings
+                Screen settings
               </Link>
             </div>
           ) : (
             <p className="text-sm text-danger">Available again once your store is reinstated.</p>
           )}
         </div>
-      </section>
+      </section>}
 
       {shopToday && <ShopScreenToday s={shopToday} />}
 

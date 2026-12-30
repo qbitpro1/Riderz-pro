@@ -219,7 +219,7 @@ export function ProductsList({ initial, readOnly, offlineOnly, initialStatus }: 
       {shown.length === 0 ? (
         products.length === 0 ? (
           <EmptyState title="No products yet">
-            Add your first product. It shows on your Offline Store screen as soon as you save it with stock{offlineOnly ? "." : "; after a quick review by the Riderzpro team it also goes live on the Riderzpro website."}
+            {offlineOnly ? "Add your first product. It shows on your shop screen as soon as you save it with stock." : "Add your first product. After a quick review by the Riderzpro team it goes live on the website."}
             {!readOnly && (
               <div className="mt-4">
                 <Link href={`${base}/new`} className="btn btn-primary btn-sm">

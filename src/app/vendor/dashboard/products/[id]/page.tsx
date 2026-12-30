@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { getProduct } from "@/lib/server/vendor-catalogue";
 import { ProductForm } from "@/components/vendor/dashboard/ProductForm";
-import { isOfflineOnly, screenNotice } from "@/lib/vendor/types";
+import { screenNotice } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export default async function EditProductPage({
       product={product}
       commissionRate={vendor.commissionRate}
       readOnly={vendor.status === "suspended"}
-      offlineOnly={isOfflineOnly(vendor.status)}
+      offlineOnly={vendor.storeOnly}
       notice={notice}
     />
   );

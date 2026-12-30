@@ -1,7 +1,7 @@
 import { DISPATCH_PROMISE } from "@/lib/store/shipping";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/PageHero";
 import { FitsYourCar } from "@/components/product/FitsYourCar";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -13,8 +13,9 @@ import { absUrl, breadcrumbLd, ldJson, pageMeta } from "@/lib/data/seo";
 import { DEPARTMENT_BY_SLUG, departmentHref } from "@/lib/data/taxonomy";
 import { groupPageHref } from "@/lib/data/shelves";
 import { rupees } from "@/lib/format";
+import { getProductDetail } from "@/lib/server/catalog";
 import { liveVendorProduct } from "@/lib/server/marketplace";
-import type { ProductImage } from "@/lib/store/types";
+import { productHref, type ProductImage } from "@/lib/store/types";
 import { fileHref, PART_TYPE_LABELS, storeHref, vendorProductHref } from "@/lib/vendor/types";
 
 // Rendered per request: stock and approvals change without a deploy.
@@ -44,7 +45,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function VendorProductPage({ params }: { params: Params }) {
   const { slug, product } = await params;
   const page = await liveVendorProduct(slug, product);
-  if (!page) notFound();
+  if (!page) {
+    // Riderzpro took it into its own range under the same name: old links and search results lead there.
+    if (await getProductDetail(product)) permanentRedirect(productHref(product));
+    notFound();
+  }
   const { product: p, seller, options } = page;
   const optionLabel = p.variant ? [p.variant.colour, p.variant.size, p.variant.carName].filter(Boolean).join(" · ") : "";
 

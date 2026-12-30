@@ -1,7 +1,6 @@
 import { BulkImport } from "@/components/admin/products/BulkImport";
 import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { CatalogueImport } from "@/components/vendor/dashboard/CatalogueImport";
-import { isOfflineOnly } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +15,5 @@ export default async function ImportProductsPage() {
       </div>
     );
   }
-  return <CatalogueImport readOnly={vendor.status === "suspended"} offlineOnly={isOfflineOnly(vendor.status)} storeName={vendor.storeName} />;
+  return <CatalogueImport readOnly={vendor.status === "suspended"} offlineOnly={vendor.storeOnly} storeName={vendor.storeName} />;
 }

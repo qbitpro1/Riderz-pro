@@ -29,11 +29,11 @@ export const POST = route(async (req: Request) => {
 
   const allowed =
     kind === "product_image"
-      ? CAN_RUN_SHOP.includes(vendor.status)
+      ? CAN_RUN_SHOP.includes(vendor.status) && (vendor.storeOnly || CAN_SELL.includes(vendor.status))
       : kind === "doc_hold_reply"
         ? vendor.status === "suspended"
       : isDocument(kind)
-        ? CAN_EDIT_ONBOARDING.includes(vendor.status)
+        ? CAN_EDIT_ONBOARDING.includes(vendor.status) && !vendor.storeOnly
         : CAN_EDIT_ONBOARDING.includes(vendor.status) || CAN_SELL.includes(vendor.status);
   if (!allowed) throw new ApiError(403, "not_allowed", "You can't upload this file right now.");
 

@@ -164,7 +164,7 @@ export async function seedDemoStore(input: z.infer<typeof demoStoreSchema>, by: 
       store: { ...ONBOARDING.store!, ...(vendor.onboarding?.store ?? {}), storeName: DEMO_NAME, slug: DEMO_SLUG },
     };
     await sql(
-      `UPDATE vendors SET store_name = $2, slug = $3, onboarding = $4::jsonb, status = 'approved',
+      `UPDATE vendors SET store_name = $2, slug = $3, onboarding = $4::jsonb, status = 'draft', store_only = true,
               commission_rate = COALESCE(commission_rate, $5), tier = COALESCE(tier, 'standard'),
               approved_at = COALESCE(approved_at, now()), approved_by = COALESCE(approved_by, $6),
               changes_requested = NULL, rejection_reason = NULL, updated_at = now()
@@ -198,9 +198,9 @@ export async function seedDemoStore(input: z.infer<typeof demoStoreSchema>, by: 
     await sql(
       `INSERT INTO vendors (id, email, mobile, password_hash, full_name, business_type, status, email_verified_at, mobile_verified_at,
                             store_name, slug, onboarding, current_step, completed_steps, commission_rate, tier,
-                            submitted_at, approved_at, approved_by)
-       VALUES ($1, $2, $3, $4, $5, 'Proprietorship', 'approved', now(), now(), $6, $7, $8::jsonb, 6, '{1,2,3,4,5,6}',
-               $9, 'standard', now(), now(), $10)`,
+                            submitted_at, approved_at, approved_by, store_only)
+       VALUES ($1, $2, $3, $4, $5, 'Proprietorship', 'draft', now(), now(), $6, $7, $8::jsonb, 6, '{1,2,3,4,5,6}',
+               $9, 'standard', now(), now(), $10, true)`,
       [id, input.email, input.mobile, await hashPassword(input.password), `${DEMO_NAME} (demo)`, DEMO_NAME, DEMO_SLUG,
         JSON.stringify(ONBOARDING), DEFAULT_COMMISSION_RATE, by.id],
     );

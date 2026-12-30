@@ -36,6 +36,7 @@ export type VendorRow = {
   tier: VendorTier | null;
   holiday_mode: boolean;
   house: boolean;
+  store_only: boolean;
   changes_requested: ChangesRequested | null;
   rejection_reason: string | null;
   status_before_suspension: VendorStatus | null;
@@ -71,6 +72,7 @@ export function toVendorSelf(r: VendorRow): VendorSelf {
     submittedAt: iso(r.submitted_at),
     approvedAt: iso(r.approved_at),
     house: r.house === true,
+    storeOnly: r.store_only === true,
   };
 }
 

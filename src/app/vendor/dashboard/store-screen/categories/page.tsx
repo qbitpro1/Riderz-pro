@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
+import { CAN_SEE_DASHBOARD, storePage } from "@/lib/server/session";
 import { listStoreCategories } from "@/lib/server/store-categories";
 import { isShopOpen } from "@/lib/vendor/types";
 import { OfflineStoreNav } from "@/components/vendor/store-settings/OfflineStoreNav";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Shop categories", robots: { index: false } };
 
 export default async function StoreCategoriesPage() {
-  const vendor = await vendorPage(CAN_SEE_DASHBOARD, "/vendor/dashboard/store-screen/categories");
+  const vendor = await storePage("/vendor/dashboard/store-screen/categories", CAN_SEE_DASHBOARD);
   const categories = await listStoreCategories(vendor.id);
   const open = isShopOpen(vendor.status);
   return (

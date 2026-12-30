@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { currentSession } from "@/lib/server/session";
 import { screenCategories, screenFitment, screenProducts, screenStore } from "@/lib/server/store-screen";
-import { isShopOpen, vendorHome } from "@/lib/vendor/types";
+import { DOORS, isShopOpen, vendorHome } from "@/lib/vendor/types";
 import { StoreScreen } from "@/components/vendor/store-screen/StoreScreen";
 import { payOptions, storeSettings } from "@/lib/server/store-sales";
 
@@ -23,9 +23,9 @@ export const metadata: Metadata = {
 export default async function StoreScreenPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const session = await currentSession();
-  if (!session) redirect(`/vendor/auth?next=${encodeURIComponent(`/store/${slug}`)}`);
+  if (!session) redirect(`${DOORS.store}?next=${encodeURIComponent(`/store/${slug}`)}`);
   const { vendor } = session;
-  if (!isShopOpen(vendor.status) || !vendor.slug) redirect(vendorHome(vendor));
+  if (!vendor.storeOnly || !isShopOpen(vendor.status) || !vendor.slug) redirect(vendorHome(vendor));
   if (vendor.slug !== slug) redirect(`/store/${vendor.slug}`);
 
   const [products, categories, settings] = await Promise.all([screenProducts(vendor.id), screenCategories(vendor.id), storeSettings(vendor.id)]);

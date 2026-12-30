@@ -468,7 +468,7 @@ await step("seller: sign-up names the shop, creates a draft account and signs in
   const noCity = await seller.call("POST", "/api/vendor/auth/signup", { ...account, city: "" });
   assert.equal(noCity.status, 400, "the city is needed");
   const signup = await seller.expect(201, "POST", "/api/vendor/auth/signup", account);
-  assert.equal(signup.next, "/vendor/dashboard", "straight to the shop's dashboard");
+  assert.equal(signup.next, "/vendor/onboarding", "on to KYC");
   const me = await seller.expect(200, "GET", "/api/vendor/me");
   ctx.vendorId = me.vendor.id;
   assert.equal(me.vendor.status, "draft");
@@ -479,18 +479,18 @@ await step("seller: sign-up names the shop, creates a draft account and signs in
   assert.ok(taken.json.fields?.storeName, "the message is on the shop name");
 });
 
-/* --------------------------------- a shop that is never approved (Offline Store) */
+/* --------------------------------- an Offline Store: an account of its own, never on the website */
 
 const shop = client("shop");
 const tablet = client("shop-tablet");
 const shopEmail = `shop${RUN}@example.test`;
-const shopLogin = { identifier: shopEmail, password: "testpass12345" };
+const shopLogin = { identifier: shopEmail, password: "testpass12345", door: "store" };
 const SHOP_SLUG = `walk-in-cars-${RUN}`;
 const buy = (pay, qty = 1) => ({ lines: [{ id: ctx.shopProduct.id, qty }], customer: { name: "Walk In", mobile: mobile(5) }, pay });
 
 await step("offline shop: registers, adds a product and sees it on its screen with no admin action", async () => {
   const signup = await shop.expect(201, "POST", "/api/vendor/auth/signup", {
-    storeName: `Walk In Cars ${RUN}`, fullName: "Shop Owner", businessType: "Proprietorship", city: "Bengaluru", email: shopEmail, mobile: mobile(4), password: "testpass12345", acceptTerms: true,
+    storeName: `Walk In Cars ${RUN}`, fullName: "Shop Owner", businessType: "Proprietorship", city: "Bengaluru", email: shopEmail, mobile: mobile(4), password: "testpass12345", acceptTerms: true, door: "store",
   });
   assert.equal(signup.next, "/vendor/dashboard");
   ctx.shopId = (await shop.expect(200, "GET", "/api/vendor/me")).vendor.id;
@@ -559,11 +559,26 @@ await step("offline shop: takes payment at the counter only; the sale is handed 
   assert.equal((await shop.expect(200, "GET", "/api/vendor/products")).products.find((x) => x.id === ctx.shopProduct.id).stock, 3, "stock went down");
 });
 
-await step("offline shop: dashboard says finish KYC; website orders, payouts and bank stay closed", async () => {
+await step("two doors: each login works only on its own page, and says so only to somebody with the password", async () => {
+  const wrong = await client("wrong-door").call("POST", "/api/vendor/auth/signin", { ...shopLogin, door: "seller" });
+  assert.deepEqual([wrong.status, wrong.json.error], [409, "wrong_door"]);
+  const guess = await client("wrong-door-guess").call("POST", "/api/vendor/auth/signin", { ...shopLogin, password: "not-the-password", door: "seller" });
+  assert.equal(guess.status, 401, "a wrong password never tells which kind of account it is");
+  const online = await client("wrong-door-online").call("POST", "/api/vendor/auth/signin", { identifier: sellerEmail, password: "testpass12345", door: "store" });
+  assert.equal(online.json.error, "wrong_door");
+  const page = await cust.call("GET", "/offline-store");
+  assert.ok(page.text.includes("Offline Store account") && page.text.includes("Go to online seller sign in"));
+  const seller = await cust.call("GET", "/vendor/auth");
+  assert.ok(seller.text.includes("Online seller account") && seller.text.includes("Go to Offline Store login"));
+  const old = await fetch(`${BASE}/vendor/offline-store`, { redirect: "manual" });
+  assert.equal(old.headers.get("location")?.replace(BASE, ""), "/offline-store");
+});
+
+await step("offline shop: its panel has no KYC, website orders, payouts or bank", async () => {
   const page = await shop.call("GET", "/vendor/dashboard");
   assert.equal(page.status, 200);
-  assert.ok(page.text.includes("Offline Store active.") && page.text.includes("Finish KYC to sell online"), "the KYC banner");
-  for (const hidden of ["/vendor/dashboard/payments", "View my online store", "Commission rate", "Products live"]) {
+  assert.ok(page.text.includes("Your shop screen") && page.text.includes("Open shop screen"));
+  for (const hidden of ["KYC", "/vendor/dashboard/payments", "View my online store", "Commission rate", "Products live"]) {
     assert.ok(!page.text.includes(hidden), `"${hidden}" is not shown`);
   }
   const settings = await shop.call("GET", "/vendor/dashboard/settings");
@@ -574,6 +589,9 @@ await step("offline shop: dashboard says finish KYC; website orders, payouts and
   for (const path of ["products", "products/new", "inventory", "pricing", "orders", "store-screen", "store-screen/categories", "salesman-ai", "support", "notifications"]) {
     assert.equal((await shop.call("GET", `/vendor/dashboard/${path}`)).status, 200, `${path} opens`);
   }
+  assert.equal((await shop.call("GET", "/api/vendor/onboarding")).status, 403, "no seller application");
+  assert.equal((await shop.call("POST", "/api/vendor/onboarding/submit")).status, 403);
+  assert.equal((await admin.call("POST", `/api/admin/vendors/${ctx.shopId}/decision`, { action: "approve", commissionRate: 10, tier: "standard" })).status, 409, "nobody can put it on the website by approving it");
 });
 
 /**
@@ -606,11 +624,11 @@ await step("offline shop: its products never show on the website (shop, search, 
 await step("admin: lists offline-only shops; a freeze closes the screen and lifting it doesn't approve the seller", async () => {
   const list = await admin.expect(200, "GET", `/api/admin/vendors?status=offline&q=${shopEmail}`);
   const row = list.items.find((v) => v.id === ctx.shopId);
-  assert.ok(row, "in the offline-only list");
+  assert.ok(row, "in the list of Offline Stores");
   assert.equal(row.screenProducts, 2);
   assert.ok(list.counts.offline >= 1, "counted");
   const page = await admin.call("GET", `/admin/vendors?status=offline&q=${shopEmail}`);
-  assert.ok(page.text.includes("Offline only") && page.text.includes(`Walk In Cars ${RUN}`), "the admin page shows it");
+  assert.ok(page.text.includes("Offline Stores") && page.text.includes(`Walk In Cars ${RUN}`), "the admin page shows it");
 
   await admin.expect(200, "POST", `/api/admin/vendors/${ctx.shopId}/decision`, { action: "suspend", reason: "Checking a complaint about this shop." });
   assert.equal((await tablet.call("GET", "/api/vendor/store-screen/products")).status, 401, "the locked screen is signed out");
@@ -672,9 +690,10 @@ await step("seller: KYC documents uploaded and application submitted", async () 
 });
 
 await step("seller: can't sell on the website before the admin approves the account", async () => {
-  const p = (await seller.expect(201, "POST", "/api/vendor/products", { content: { title: `Too early ${RUN}` }, commercial: { sku: "EARLY-1", mrp: 100, price: 100, stock: 1, lowStockAt: 0 }, submit: true })).product;
-  assert.equal(p.status, "draft", "on the shop screen only, not in review");
-  await seller.expect(200, "DELETE", `/api/vendor/products/${p.id}`);
+  const early = await seller.call("POST", "/api/vendor/products", { content: { title: `Too early ${RUN}` }, commercial: { sku: "EARLY-1", mrp: 100, price: 100, stock: 1, lowStockAt: 0 }, submit: true });
+  assert.equal(early.status, 403, "the panel opens with the approval");
+  const home = await seller.call("GET", "/vendor/dashboard");
+  assert.ok(!home.text.includes("Add product"), "nor its pages");
   const store = await cust.call("GET", `/sellers/e2e-store-${RUN}`);
   assert.equal(store.status, 404, "store page not public before approval");
 });
@@ -774,6 +793,10 @@ await step("seller: product created, submitted, approved by admin, live", async 
   await admin.expect(200, "POST", `/api/admin/vendor-products/${p.product.id}/decision`, { action: "approve" });
   const list = await seller.expect(200, "GET", "/api/vendor/products");
   assert.equal(list.products.find((x) => x.id === p.product.id)?.status, "live");
+  // An online seller has no Offline Store: not in its panel, not by address, not through the screen's own calls.
+  assert.ok(!(await seller.call("GET", "/vendor/dashboard")).text.includes("shop screen"));
+  assert.notEqual((await seller.call("GET", `/store/e2e-store-${RUN}`)).status, 200);
+  assert.equal((await seller.call("GET", "/api/vendor/store-screen/products")).status, 403);
   // The same pages that must never show an unapproved shop's products do show this one.
   await sleep(1100);
   assert.deepEqual(await onWebsite(p.product.slug), WEBSITE_PAGES, "an approved seller's live product is on every page checked");

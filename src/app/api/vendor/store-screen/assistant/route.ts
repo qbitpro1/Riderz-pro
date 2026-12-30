@@ -1,6 +1,6 @@
 import { z } from "@/lib/zod";
 import { ApiError, guardMutation, ok, rateLimit, readJson, route } from "@/lib/server/http";
-import { CAN_RUN_SHOP, requireVendor } from "@/lib/server/session";
+import { CAN_RUN_SHOP, requireStore } from "@/lib/server/session";
 import { askStoreAssistant, fullSalesmanFor, type StoreAction } from "@/lib/server/assistant/store";
 import { askStoreLocal } from "@/lib/server/assistant/store-local";
 import { screenCategories, screenProducts, screenStore } from "@/lib/server/store-screen";
@@ -71,7 +71,7 @@ async function addSuggestions<T extends Answer>(
 
 export const POST = route(async (req: Request) => {
   guardMutation(req);
-  const vendor = await requireVendor(CAN_RUN_SHOP, { whileLocked: true });
+  const vendor = await requireStore(CAN_RUN_SHOP, { whileLocked: true });
   const settings = await storeSettings(vendor.id);
   if (!settings.aiEnabled) throw new ApiError(403, "assistant_off", "Salesman AI is switched off for this shop. Turn it on in Offline Store settings.");
   const body = await readJson(req, schema, 64 * 1024);

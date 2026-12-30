@@ -4,8 +4,8 @@ import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { DevLoginHint } from "@/components/ui/DevLoginHint";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Boxes, Eye, EyeOff, Globe, Lock, ShieldCheck, Store } from "lucide-react";
-import { BUSINESS_TYPES, type BusinessType } from "@/lib/vendor/types";
+import { ArrowLeft, Boxes, Eye, EyeOff, Globe, Lock, ShieldCheck, Store, Wallet, Warehouse } from "lucide-react";
+import { BUSINESS_TYPES, DOORS, type BusinessType, type VendorDoor } from "@/lib/vendor/types";
 import { ApiFailure, api } from "@/lib/vendor/client";
 import { passwordSchema, signInSchema, signUpSchema, emailSchema } from "@/lib/vendor/validators";
 import { z } from "@/lib/zod";
@@ -13,26 +13,58 @@ import { CheckField, FieldMessage, Notice, SelectField, TextField, useFocusFirst
 
 type Mode = "signin" | "signup" | "reset";
 
-const PERKS = [
-  { icon: Globe, title: "Sell online across India", body: "Your approved products are listed on the Riderzpro website with your store name, and customers order from anywhere in India." },
-  { icon: Store, title: "Your Offline Store screen", body: "Show your stock on a tablet or TV in your own shop. Customers browse and build their order." },
-  { icon: Boxes, title: "Stock that keeps itself right", body: "Products that run out leave the website and the screen by themselves. Update stock and prices any time." },
-  { icon: Lock, title: "Locked to your store", body: "Only your password closes the Offline Store screen, so customers never reach your dashboard." },
-  { icon: ShieldCheck, title: "Checked sellers online", body: "Sellers on the Riderzpro website pass KYC, and we approve each product before it goes live there." },
-];
+type Perk = { icon: typeof Globe; title: string; body: string };
+/** The two sign-in pages say what they are for, and which is the other one. */
+const DOOR: Record<VendorDoor, { eyebrow: string; title: string; intro: string; perks: Perk[]; label: string; icon: typeof Globe; use: string; create: string; after: string; other: { ask: string; link: string; href: string } }> = {
+  seller: {
+    eyebrow: "Online sellers",
+    title: "Sell on the Riderzpro website.",
+    intro: "Your products on riderzpro.com, for customers across India. Create an account and complete a short KYC; applications are usually reviewed within 1–2 working days.",
+    perks: [
+      { icon: Globe, title: "Customers across India", body: "Your approved products are listed on the website with your store name, and customers order from anywhere in India." },
+      { icon: ShieldCheck, title: "Checked sellers", body: "Every seller passes KYC, and we approve each product before it goes live." },
+      { icon: Boxes, title: "Orders in one place", body: "Accept, pack and ship from your panel. Products that run out leave the website by themselves." },
+      { icon: Wallet, title: "Paid to your bank", body: "Payouts reach your verified bank account after delivery." },
+    ],
+    label: "Online seller account",
+    icon: Globe,
+    use: "To sell your products on the Riderzpro website.",
+    create: "Create online seller account",
+    after: "Next: a short KYC. You can sell once our team approves it.",
+    other: { ask: "Only want to show your stock on a screen in your own shop?", link: "Go to Offline Store login", href: DOORS.store },
+  },
+  store: {
+    eyebrow: "Offline Store",
+    title: "Your shop's stock, on a screen in your shop.",
+    intro: "For shops that want to keep their stock here and show all of it to walk-in customers. Nothing goes on the Riderzpro website, and there is no KYC or approval.",
+    perks: [
+      { icon: Boxes, title: "Upload your stock", body: "Add products one by one or many at once from a sheet, with photos and prices." },
+      { icon: Warehouse, title: "Keep it up to date", body: "Change stock and prices any time. What runs out leaves the screen by itself." },
+      { icon: Store, title: "Show everything you have", body: "Open the screen on a tablet or TV in your shop. Customers browse and make their order." },
+      { icon: Lock, title: "Locked to your shop", body: "Only your password closes the screen, so customers never reach your stock list." },
+    ],
+    label: "Offline Store account",
+    icon: Store,
+    use: "To keep your shop's stock and show it on a screen in your shop.",
+    create: "Create Offline Store account",
+    after: "Your Offline Store opens straight away.",
+    other: { ask: "Want to sell on the Riderzpro website?", link: "Go to online seller sign in", href: DOORS.seller },
+  },
+};
 
 function failureFields(err: unknown): FieldErrors {
   return err instanceof ApiFailure ? err.fields : {};
 }
 const failureMessage = (err: unknown) => (err instanceof ApiFailure ? err.message : "Something went wrong. Please try again.");
 
-/** Back to where sign-in was asked for: a seller page or the seller's own Offline Store screen. */
-const safeNext = (next: string | null) =>
-  next && (next.startsWith("/vendor/") || next.startsWith("/store/")) && !next.startsWith("//") && !next.includes("\\") ? next : null;
+/** Back to where sign-in was asked for: a page of the panel, or the shop's own screen. */
+const safeNext = (next: string | null, door: VendorDoor) =>
+  next && (next.startsWith("/vendor/dashboard") || next.startsWith(door === "store" ? "/store/" : "/vendor/")) && !next.startsWith("//") && !next.includes("\\") ? next : null;
 
-export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "signup"; next: string | null }) {
+export function VendorAuth({ door, initialMode, next }: { door: VendorDoor; initialMode: "signin" | "signup"; next: string | null }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [notice, setNotice] = useState<string | null>(null);
+  const d = DOOR[door];
 
   function go(m: Mode) {
     setMode(m);
@@ -43,13 +75,13 @@ export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "sig
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_minmax(0,28rem)] lg:gap-14">
       <aside className="order-2 lg:order-1 lg:pt-6">
-        <p className="eyebrow mb-3">Sell on Riderzpro</p>
-        <h1 className="display-3 max-w-md">An order screen for your accessories shop.</h1>
+        <p className="eyebrow mb-3">{d.eyebrow}</p>
+        <h1 className="display-3 max-w-md">{d.title}</h1>
         <p className="mt-4 max-w-md text-sm leading-relaxed text-ash">
-          Register, add your products and show them on your shop screen the same day. To sell on the Riderzpro website too, complete a short KYC; applications are usually reviewed within 1–2 working days.
+          {d.intro}
         </p>
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {PERKS.map(({ icon: Icon, title, body }) => (
+          {d.perks.map(({ icon: Icon, title, body }) => (
             <li key={title} className="card p-4">
               <Icon size={18} className="text-accent" aria-hidden="true" />
               <p className="mt-3 text-sm font-semibold text-chalk">{title}</p>
@@ -59,11 +91,20 @@ export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "sig
         </ul>
       </aside>
 
-      <section aria-label="Seller account" className="order-1 lg:order-2">
+      <section aria-label={d.label} className="order-1 lg:order-2">
         <div className="card p-5 sm:p-7">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[2px] bg-accent text-on-accent">
+              <d.icon size={22} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-display text-xl font-extrabold leading-tight tracking-tight text-chalk">{d.label}</p>
+              <p className="mt-0.5 text-sm text-ash">{d.use}</p>
+            </div>
+          </div>
           {mode !== "reset" ? (
             <>
-              <div role="tablist" aria-label="Seller account" className="mb-6 grid grid-cols-2 gap-1 rounded-sm bg-tint/5 p-1">
+              <div role="tablist" aria-label={d.label} className="mb-6 grid grid-cols-2 gap-1 rounded-sm bg-tint/5 p-1">
                 {(["signin", "signup"] as const).map((m) => (
                   <button
                     key={m}
@@ -88,9 +129,9 @@ export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "sig
               )}
               <div id="auth-panel" role="tabpanel" aria-labelledby={`tab-${mode}`}>
                 {mode === "signin" ? (
-                  <SignIn next={safeNext(next)} onForgot={() => go("reset")} />
+                  <SignIn door={door} next={safeNext(next, door)} onForgot={() => go("reset")} />
                 ) : (
-                  <SignUp onSwitch={() => go("signin")} />
+                  <SignUp door={door} onSwitch={() => go("signin")} />
                 )}
               </div>
             </>
@@ -104,6 +145,12 @@ export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "sig
             />
           )}
         </div>
+        <p className="mt-4 rounded-sm border border-tint/10 bg-tint/5 p-4 text-sm text-ash">
+          {d.other.ask}{" "}
+          <Link href={d.other.href} className="font-semibold text-accent underline underline-offset-4">
+            {d.other.link}
+          </Link>
+        </p>
       </section>
     </div>
   );
@@ -111,12 +158,13 @@ export function VendorAuth({ initialMode, next }: { initialMode: "signin" | "sig
 
 /* ---------------------------------------------------------------- sign in */
 
-function SignIn({ next, onForgot }: { next: string | null; onForgot: () => void }) {
+function SignIn({ door, next, onForgot }: { door: VendorDoor; next: string | null; onForgot: () => void }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const focusInvalid = useFocusFirstInvalid(form);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [wrongDoor, setWrongDoor] = useState(false);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
 
@@ -136,12 +184,13 @@ function SignIn({ next, onForgot }: { next: string | null; onForgot: () => void 
     setErrors({});
     setBusy(true);
     try {
-      const res = await api<{ next: string }>("/api/vendor/auth/signin", { body: checked.data });
+      const res = await api<{ next: string }>("/api/vendor/auth/signin", { body: { ...checked.data, door } });
       router.replace(next ?? res.next);
       router.refresh();
     } catch (err) {
       setErrors(failureFields(err));
       setFormError(failureMessage(err));
+      setWrongDoor(err instanceof ApiFailure && err.code === "wrong_door");
       setBusy(false);
     }
   }
@@ -149,7 +198,16 @@ function SignIn({ next, onForgot }: { next: string | null; onForgot: () => void 
   return (
     <form ref={form} onSubmit={submit} noValidate className="space-y-4">
       <DevLoginHint />
-      {formError && <Notice tone="error">{formError}</Notice>}
+      {formError && (
+        <Notice tone="error">
+          {formError}{" "}
+          {wrongDoor && (
+            <Link href={DOOR[door].other.href} className="font-semibold underline">
+              {DOOR[door].other.link}
+            </Link>
+          )}
+        </Notice>
+      )}
       <TextField
         id="identifier"
         label="Email or mobile"
@@ -228,7 +286,7 @@ export function StrengthMeter({ password }: { password: string }) {
   );
 }
 
-function SignUp({ onSwitch }: { onSwitch: () => void }) {
+function SignUp({ door, onSwitch }: { door: VendorDoor; onSwitch: () => void }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const focusInvalid = useFocusFirstInvalid(form);
@@ -242,6 +300,7 @@ function SignUp({ onSwitch }: { onSwitch: () => void }) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const payload = {
+      door,
       storeName: String(fd.get("storeName") ?? ""),
       fullName: String(fd.get("fullName") ?? ""),
       businessType: String(fd.get("businessType") ?? ""),
@@ -348,9 +407,9 @@ function SignUp({ onSwitch }: { onSwitch: () => void }) {
         and confirm I&apos;m authorised to register this business.
       </CheckField>
       <button type="submit" disabled={busy} className="btn btn-primary btn-block">
-        {busy ? "Creating account…" : "Create seller account"}
+        {busy ? "Creating account…" : DOOR[door].create}
       </button>
-      <p className="text-center text-xs text-dim">Your Offline Store opens straight away. To sell on the website too, finish KYC when you&apos;re ready.</p>
+      <p className="text-center text-xs text-dim">{DOOR[door].after}</p>
     </form>
   );
 }

@@ -283,7 +283,7 @@ export function CatalogueImport({ readOnly, offlineOnly, storeName }: Props) {
               </>
             ) : null}
             {offlineOnly ? (
-              ", and shows on your Offline Store screen as soon as it is added, if it has stock."
+              ", and shows on your shop screen as soon as it is added, if it has stock."
             ) : (
               <>
                 , and shows on the website as <strong className="text-chalk">Store: {storeName ?? "your store"}</strong> once it is approved.

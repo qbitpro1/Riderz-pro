@@ -29,15 +29,15 @@ const FAQ: QA[] = [
   },
 ];
 
-/** Before approval: the shop screen works, and nothing about website orders or payouts applies yet. */
+/** An Offline Store: its stock and its shop screen. */
 const OFFLINE_FAQ: QA[] = [
   {
-    q: "What can I do before my KYC is approved?",
-    a: "Your Offline Store is open: add products, show them on your shop screen and sell at your counter. Selling on the Riderzpro website, payment on the screen and payouts open once our team approves your KYC.",
+    q: "What is my Offline Store for?",
+    a: "Your own shop: add your stock, keep it up to date and show all of it on a tablet or TV to customers who walk in. Nothing of it appears on the Riderzpro website.",
   },
   {
-    q: "How long does approval take?",
-    a: "Applications are usually reviewed within 2 working days of submitting your KYC. You will get a notification as soon as a decision is made.",
+    q: "Can I sell on the Riderzpro website too?",
+    a: "Yes, with an online seller account, which is separate: it has its own login and a short KYC. Create it from Sell on Riderzpro with another email and mobile number.",
   },
   {
     q: "How do customers pay on my shop screen?",

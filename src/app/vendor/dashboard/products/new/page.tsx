@@ -2,7 +2,6 @@ import { AddProductForm } from "@/components/admin/products/AddProductForm";
 import { listFamilies } from "@/lib/server/catalog";
 import { CAN_SEE_DASHBOARD, vendorPage } from "@/lib/server/session";
 import { ProductForm } from "@/components/vendor/dashboard/ProductForm";
-import { isOfflineOnly } from "@/lib/vendor/types";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +23,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
       product={null}
       commissionRate={vendor.commissionRate}
       readOnly={vendor.status === "suspended"}
-      offlineOnly={isOfflineOnly(vendor.status)}
+      offlineOnly={vendor.storeOnly}
       initialShopCategory={typeof shopCategory === "string" && shopCategory.length <= 80 ? shopCategory : null}
     />
   );

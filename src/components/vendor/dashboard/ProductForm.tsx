@@ -387,18 +387,16 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
       {!readOnly && status !== "archived" && (
         <p role="note" className="flex items-start gap-2.5 rounded-[2px] border border-tint/10 bg-steel p-3 text-sm text-ash">
           <MonitorSmartphone size={18} aria-hidden className="mt-0.5 shrink-0 text-accent" />
-          {status === "rejected" ? (
+          {!offlineOnly ? (
+            <span>The Riderzpro website shows this product, and later edits to it, after a review by our team.</span>
+          ) : status === "rejected" ? (
             <span>
-              <strong className="text-chalk">Not on your Offline Store screen:</strong> Riderzpro rejected this product, so customers can&apos;t see it or buy it on
-              your shop screen, and Salesman AI won&apos;t offer it. Contact seller support if you think this is a mistake.
+              <strong className="text-chalk">Not on your shop screen:</strong> Riderzpro rejected this product, so customers can&apos;t see it or buy it there. Contact support if you
+              think this is a mistake.
             </span>
           ) : (
             <span>
-              <strong className="text-chalk">On your Offline Store screen:</strong> shows within seconds of saving, as long as stock is more than 0. No review needed for
-              your own shop.{" "}
-              {offlineOnly
-                ? "To sell it on the Riderzpro website too, finish KYC; once you're approved, submit it for review from here."
-                : "The Riderzpro website shows it (and later edits) after Riderzpro review."}
+              <strong className="text-chalk">On your shop screen:</strong> shows within seconds of saving, as long as stock is more than 0. No review needed.
             </span>
           )}
         </p>
@@ -482,7 +480,7 @@ export function ProductForm({ product: initialProduct, commissionRate, readOnly,
               ))}
             </select>
           </Field>
-          <StoreCategoryField value={shopCat} onChange={pickShopCat} disabled={commercialLocked || shopCatSaving} saving={shopCatSaving} />
+          {offlineOnly && <StoreCategoryField value={shopCat} onChange={pickShopCat} disabled={commercialLocked || shopCatSaving} saving={shopCatSaving} />}
           <Field error={errors.summary} name="summary" label="Description" hint="What it is, what it is made of, what is in the box." className="md:col-span-2">
             <textarea {...a("summary")} className={`field min-h-32 py-3 ${invalidCls("summary")}`} value={f.summary} maxLength={1500} onChange={(e) => set("summary", e.target.value)} />
             <p className="mt-1 text-right text-xs text-dim tnum">{f.summary.length}/1500</p>

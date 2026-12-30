@@ -55,7 +55,8 @@ export const passwordSchema = z
 const storeNameSchema = trimmed(3, 60, "Store name");
 
 export const signUpSchema = z.object({
-  /** Names the seller's Offline Store, which opens straight after sign-up. */
+  /** Which sign-up page this is: to sell on the website, or for the Offline Store only. */
+  door: z.enum(["seller", "store"]).default("seller"),
   storeName: storeNameSchema,
   fullName: trimmed(2, 80, "Full name"),
   businessType: z.enum(BUSINESS_TYPES),
@@ -71,6 +72,8 @@ export const signInSchema = z.object({
   /** Email or mobile. */
   identifier: z.string().trim().min(3).max(254),
   password: z.string().min(1).max(128),
+  /** Which sign-in page this is: online seller, or Offline Store. */
+  door: z.enum(["seller", "store"]).default("seller"),
 });
 
 export const otpSchema = z.object({
