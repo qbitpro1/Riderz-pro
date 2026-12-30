@@ -10,6 +10,7 @@ import { releaseStaleCounterOrders } from "./store-sales";
 import { issueMissingSellerBills } from "./seller-bills";
 import { sendDailyShopSummaries } from "./store-summary";
 import { checkReceipts, sendAppNews } from "./app/push";
+import { VISIT_DAYS } from "./site-visits";
 
 /**
  * HOUSEKEEPING
@@ -54,6 +55,8 @@ const STEPS: Step[] = [
   { name: "app notifications", run: () => sendAppNews() },
   { name: "app notification receipts", run: () => checkReceipts() },
   { name: "app events", run: () => sql("DELETE FROM app_events WHERE created_at < now() - interval '30 days'") },
+  { name: "website visits", run: () => sql(`DELETE FROM site_visits WHERE at < now() - make_interval(days => ${VISIT_DAYS})`) },
+  { name: "website errors", run: () => sql("DELETE FROM site_errors WHERE last_at < now() - interval '90 days'") },
   { name: "app crash reports", run: () => sql("DELETE FROM app_crashes WHERE last_at < now() - interval '90 days'") },
   { name: "shop screen daily summaries", run: () => sendDailyShopSummaries() },
 ];

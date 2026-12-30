@@ -5,9 +5,10 @@ import type { ShopItem } from "./types";
 
 /** The product search of the website's shop and the buyer app. How it reads a search: lib/search/engine. */
 
-const docOf = (i: ShopItem): Doc => {
+export const docOf = (i: ShopItem): Doc => {
   const d = DEPARTMENT_BY_SLUG[i.category];
   return {
+    title: i.title,
     main: `${i.title} ${i.code ?? ""} ${i.sub}`,
     shelf: `${i.brandName} ${d?.name ?? ""} ${d?.groups.find((g) => g.slug === i.group)?.name ?? ""}`,
     text: i.keywords,

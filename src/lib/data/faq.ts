@@ -1,3 +1,4 @@
+import { INSTALL_WHERE_CITIES } from "@/lib/store/install";
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
@@ -131,6 +132,12 @@ export const FAQ_GROUPS: FaqGroup[] = [
         a: "Where a product offers installation, you can add it on the product page, at the price shown there." + (STUDIO_SERVICES_LIVE ? " For anything else, ask us." : ""),
         href: "/support/installation#booking",
         hrefLabel: "Installation",
+      },
+      {
+        q: "Where do you install?",
+        a: INSTALL_WHERE_CITIES,
+        href: "/support/installation#where",
+        hrefLabel: "Where we install",
       },
       {
         q: "Can I reschedule a booking?",

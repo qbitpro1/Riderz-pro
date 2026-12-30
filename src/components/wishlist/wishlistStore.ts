@@ -115,6 +115,51 @@ export function replaceWishlist(next: WishlistItem[]) {
 }
 export const watchWishlist = subscribe;
 
+/* ---- a product waiting for its shopper to sign in ---- */
+
+const WISH_KEY = "riderzpro.wishlist.waiting";
+/** Signing in later than this no longer adds it: the shopper has moved on. */
+const WISH_KEPT_MS = 30 * 60_000;
+let wish: WishlistInput | null = null;
+
+/** A signed-out tap on a heart: remembered in this tab, through the sign-in page and back. */
+export function askToSave(item: WishlistInput) {
+  wish = { ...item }; // a new object each tap, so the box opens again for the same product
+  try {
+    window.sessionStorage.setItem(WISH_KEY, JSON.stringify({ item, at: Date.now() }));
+  } catch {
+    /* storage blocked: it lasts until the page is left */
+  }
+  emit();
+}
+
+/** The product tapped on this page, for the "Sign in to save this" box. */
+export const waitingWish = () => wish;
+
+export function cancelWish() {
+  wish = null;
+  try {
+    window.sessionStorage.removeItem(WISH_KEY);
+  } catch {
+    /* nothing was kept */
+  }
+  emit();
+}
+
+/** Signed in: put the waiting product in the wishlist. */
+export function saveWish() {
+  let item = wish;
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(WISH_KEY) ?? "null") as { item: WishlistInput; at: number } | null;
+    if (!item && kept && Date.now() - kept.at < WISH_KEPT_MS) item = kept.item;
+  } catch {
+    /* nothing was kept */
+  }
+  cancelWish();
+  load();
+  if (item && typeof item.slug === "string" && !items.some((i) => i.slug === item.slug)) commit([{ ...item, savedAt: Date.now() }, ...items].slice(0, MAX));
+}
+
 export function useWishlist() {
   const list = useSyncExternalStore(subscribe, getSnapshot, () => EMPTY);
   const dropped = useSyncExternalStore(subscribe, getTrimmed, () => 0);

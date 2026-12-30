@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/vendor/client";
 import type { CustomerSelf } from "@/lib/account/types";
-import { replaceWishlist, watchWishlist, wishlistSnapshot, type WishlistItem } from "@/components/wishlist/wishlistStore";
+import { replaceWishlist, saveWish, watchWishlist, wishlistSnapshot, type WishlistItem } from "@/components/wishlist/wishlistStore";
 import { GARAGE_EVENT, readGarage, writeGarage, type Garage } from "@/lib/client/garage";
 
 /**
@@ -155,6 +155,7 @@ function AccountSync({ customer }: { customer: CustomerSelf }) {
             (await api<{ items: WishlistItem[] }>("/api/account/wishlist", { method: "PUT", body: { items: wishlistSnapshot() } })).items
           : (await api<{ items: WishlistItem[] }>("/api/account/wishlist")).items;
       } catch {
+        if (alive) saveWish();
         return; // leave the local list alone; nothing is lost
       }
       if (!alive) return;
@@ -174,6 +175,7 @@ function AccountSync({ customer }: { customer: CustomerSelf }) {
           api(`/api/account/wishlist?slug=${encodeURIComponent(slug)}`, { method: "DELETE" }).catch(() => {});
         }
       });
+      saveWish(); // the product whose heart brought them to sign in
     })();
 
     return () => {

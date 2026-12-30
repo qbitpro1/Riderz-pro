@@ -1722,6 +1722,13 @@ await step("riderzpro store: installation on, self or not required shows on the 
     assert.ok(on.page.includes("Self installation") && on.page.includes("With installation") && on.page.includes("650"));
     assert.deepEqual([on.app.installChoice, on.app.installation.price], ["offered", 650]);
     assert.equal((await cartCheck(1)).install, 650);
+    // Installation is sold only in the states where it is done; the product itself goes anywhere.
+    const far = { name: "Test Customer", mobile: mobile(houseSeq++), address: "12 MG Road, Indiranagar", city: "Bengaluru", state: "Karnataka", pincode: "560038" };
+    const tooFar = await elsewhere().call("POST", "/api/orders", { customer: far, lines: withIt, paymentMethod: "cod" });
+    assert.deepEqual([tooFar.status, tooFar.json?.error], [400, "no_install_here"], JSON.stringify(tooFar.json));
+    const near = await elsewhere().call("POST", "/api/orders", { customer: { ...far, city: "Jaipur", state: "Rajasthan", pincode: "302001" }, lines: withIt, paymentMethod: "cod" });
+    assert.notEqual(near.json?.error, "no_install_here");
+    assert.ok(on.page.includes("Installation is available only in Delhi, Haryana, Uttar Pradesh, Rajasthan and Uttarakhand"));
     const self = await set({ mode: "self", price: null });
     assert.ok(self.page.includes("you fit it yourself") && !self.page.includes("With installation"));
     assert.equal(self.app.installChoice, "self");
@@ -1733,6 +1740,18 @@ await step("riderzpro store: installation on, self or not required shows on the 
   } finally {
     await set(was);
   }
+});
+
+await step("website visits: people are counted, bots and private addresses are not, and the admin page shows them", async () => {
+  const visit = (ua, body) => fetch(`${BASE}/api/visits`, { method: "POST", headers: { origin: BASE, "content-type": "application/json", "user-agent": ua, "x-real-ip": "203.0.113.77" }, body: JSON.stringify(body) }).then((r) => r.status);
+  const phoneUa = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+  assert.equal(await visit(phoneUa, { path: "/blog/visit-count-e2e", referrer: "https://www.instagram.com/", first: true, ms: 1200 }), 200);
+  assert.equal(await visit(phoneUa, { path: "/account/orders/RZP-VISIT1" }), 200);
+  assert.equal(await visit("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", { path: "/blog/visit-bot-e2e", first: true }), 200);
+  assert.equal((await fetch(`${BASE}/api/visits`, { method: "POST", headers: { origin: "https://elsewhere.example", "content-type": "application/json", "user-agent": phoneUa }, body: "{}" })).status, 403);
+  const page = (await admin.call("GET", "/admin/website")).text;
+  assert.ok(page.includes("/blog/visit-count-e2e") && page.includes("Instagram"));
+  assert.ok(!page.includes("RZP-VISIT1") && !page.includes("visit-bot-e2e"));
 });
 
 await step("riderzpro store: a product from a maker's price list says self installation until it gets an installation price", async () => {
@@ -1853,7 +1872,11 @@ await step("reviews: a Riderzpro product review after the order is completed; ra
   assert.ok(product.text.includes("Customer reviews"), "product page lists its reviews");
   assert.ok(product.text.includes("aggregateRating"), "rating offered to search engines");
   const why = await cust.call("GET", "/why-riderzpro");
-  assert.ok(why.text.includes("Average rating"), "site stats include the real average rating");
+  for (const page of [home.text, why.text]) {
+    for (const words of ["3,000+", "4.87", "Top Sellers"]) assert.ok(page.includes(words), `the owner's figures: ${words}`);
+    // For people to read; search engines get only ratings that come from reviews on the site.
+    for (const [, ld] of page.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) assert.ok(!ld.includes("4.87"));
+  }
 });
 
 /* ---------------------------------------------------- cars and builds (database) */

@@ -20,7 +20,7 @@ const useClaude = () => process.env.WEB_ASSISTANT_ENGINE?.trim() === "claude" &&
 export const GET = route(async () => ok({ enabled: true }));
 
 /**
- * POST { messages, car? } → { reply, products }. The conversation is sent each time (the server
+ * POST { messages, car? } → { reply, products, link? }. The conversation is sent each time (the server
  * keeps nothing); only the last ASSISTANT_MAX_TURNS messages are used.
  */
 export const POST = route(async (req: Request) => {
@@ -44,6 +44,6 @@ export const POST = route(async (req: Request) => {
       console.error("[assistant] Claude unavailable, answering with the free engine:", err instanceof Error ? err.message : err);
     }
   }
-  const { text, products } = await askWebLocal(messages, car, onlinePaymentsEnabled());
-  return ok({ reply: text, products });
+  const { text, products, link } = await askWebLocal(messages, car, onlinePaymentsEnabled());
+  return ok({ reply: text, products, link });
 });

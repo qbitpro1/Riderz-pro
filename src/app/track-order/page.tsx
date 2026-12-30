@@ -44,8 +44,6 @@ export default function TrackOrderPage() {
               Or reach us directly: <a className="text-accent underline underline-offset-4" href={SITE.phoneHref}>{SITE.phone}</a>
               {" · "}
               <a className="text-accent underline underline-offset-4" href={`mailto:${SITE.email}`}>{SITE.email}</a>
-              <br />
-              {SITE.hours}
             </p>
             <p>
               See also{" "}

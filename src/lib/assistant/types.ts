@@ -11,11 +11,14 @@ export const ASSISTANT_MAX_CHARS = 600;
 
 export type AssistantMessage = { role: "user" | "assistant"; content: string; products?: string[] };
 
+/** A page that answers more fully, shown under the reply: a guide. */
+export type AssistantLink = { href: string; label: string };
+
 /** Starters shown before the first question. */
 export const WEB_STARTERS = [
-  "Seat covers for my Creta under ₹8,000",
-  "Best floor mats for a Thar?",
-  "Ambient lighting that fits a Scorpio-N",
+  "Car cover for my Creta",
+  "Activa cover in black",
+  "Which cover is best for rain?",
   "What's your return policy?",
 ];
 

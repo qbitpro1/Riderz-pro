@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-type Search = { next?: string | string[]; error?: string | string[] };
+type Search = { next?: string | string[]; error?: string | string[]; new?: string | string[] };
 
 const GOOGLE_ERRORS: Record<string, string> = {
   google_cancelled: "Google sign-in was cancelled.",
@@ -32,7 +32,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   if (await currentCustomer()) redirect(next);
   return (
     <section className="shell pb-16 pt-28 md:pb-24 md:pt-36">
-      <SignInForm next={next} google={googleEnabled()} codes={{ mobile: otpDeliveryAvailable("mobile"), email: otpDeliveryAvailable("email") }} problem={problem} />
+      <SignInForm next={next} google={googleEnabled()} codes={{ mobile: otpDeliveryAvailable("mobile"), email: otpDeliveryAvailable("email") }} problem={problem} startNew={first(search.new) === "1"} />
     </section>
   );
 }

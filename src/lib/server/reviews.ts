@@ -82,28 +82,30 @@ export type SiteStat = { value: string; label: string };
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
-/** Headline numbers counted from the database; any that are 0 are left out. Empty without a database. */
+/** Orders sold offline before the website, and the customer rating: the owner's figures (30 Dec 2026). */
+const PAST_ORDERS = 3000;
+const CUSTOMER_RATING = "4.87";
+
+/**
+ * Headline numbers for people to read. The first two are the owner's own figures, so they stay out of the
+ * structured data search engines read; products are counted from the database. Empty without a database.
+ */
 export async function siteStats(): Promise<SiteStat[]> {
   try {
-    const r = await sqlOne<{ delivered: number; customers: number; products: number; sellers: number; rating: string | null; reviews: number }>(
+    const r = await sqlOne<{ products: number; sellers: number }>(
       `SELECT
-         (SELECT count(*)::int FROM orders o WHERE o.status = 'completed'
-             OR EXISTS (SELECT 1 FROM vendor_orders vo WHERE vo.order_id = o.id AND vo.status = 'delivered')) AS delivered,
-         (SELECT count(DISTINCT COALESCE(customer_id, customer_phone))::int FROM orders WHERE status <> 'cancelled') AS customers,
          (SELECT count(*)::int FROM catalog_products WHERE status = 'live' AND item IS NOT NULL)
            + (SELECT count(*)::int FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id WHERE p.status = 'live' AND v.status = 'approved') AS products,
-         (SELECT count(*)::int FROM vendors WHERE status = 'approved') AS sellers,
-         (SELECT avg(rating) FROM reviews WHERE status = 'approved') AS rating,
-         (SELECT count(*)::int FROM reviews WHERE status = 'approved') AS reviews`,
+         (SELECT count(*)::int FROM vendors WHERE status = 'approved') AS sellers`,
     );
     if (!r) return [];
-    const out: SiteStat[] = [];
-    if (r.delivered > 0) out.push({ value: fmt(r.delivered), label: r.delivered === 1 ? "Order delivered" : "Orders delivered" });
-    if (r.customers > 0) out.push({ value: fmt(r.customers), label: r.customers === 1 ? "Customer" : "Customers" });
-    if (r.rating !== null && r.reviews > 0) out.push({ value: `${(Math.round(Number(r.rating) * 10) / 10).toFixed(1)} / 5`, label: `Average rating · ${fmt(r.reviews)} review${r.reviews === 1 ? "" : "s"}` });
+    const out: SiteStat[] = [
+      { value: `${fmt(PAST_ORDERS)}+`, label: "Orders" },
+      { value: `${CUSTOMER_RATING} / 5`, label: "Customer rating" },
+    ];
     if (r.products > 0) out.push({ value: fmt(r.products), label: "Products listed" });
-    if (r.sellers > 0 && out.length < 4) out.push({ value: fmt(r.sellers), label: r.sellers === 1 ? "Seller" : "Sellers" });
-    return out.slice(0, 4);
+    if (r.sellers > 0) out.push({ value: "Top Sellers", label: "Checked and approved by us" });
+    return out;
   } catch {
     return [];
   }

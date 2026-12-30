@@ -1,3 +1,4 @@
+import { INSTALL_WHERE_CITIES } from "@/lib/store/install";
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { SITE } from "@/lib/data/site";
 import { cashLimit, paysCash, paysOnline, paysUpi } from "@/lib/payments/ways";
@@ -65,7 +66,7 @@ function companySection(): PolicySection {
     body: [
       `This website is run by ${b.legalName}${b.gstin ? ` (GSTIN ${b.gstin})` : ""}.`,
       ...(b.address ? [`Registered office: ${b.address}.`] : []),
-      `Customer care: ${SITE.phone} or ${SITE.email}, ${SITE.hours}.`,
+      `Customer care: ${SITE.phone} or ${SITE.email}.`,
     ],
   };
 }
@@ -247,6 +248,11 @@ export const SUPPORT_POLICIES: Policy[] = [
         ],
       },
       {
+        id: "where",
+        heading: "Where we install",
+        body: [INSTALL_WHERE_CITIES],
+      },
+      {
         id: "reschedule",
         heading: "Rescheduling",
         body: ["Installation bookings can be rescheduled free of charge up to 24 hours before the slot."],
@@ -328,8 +334,9 @@ export const LEGAL_POLICIES: Policy[] = [
         id: "on-this-site",
         heading: "What this website stores on your device",
         body: [
-          "Your cart, your saved car, your theme choice, your recently viewed products and, when signed out, your wishlist are kept in your browser's local storage on your own device.",
+          "Your cart, your saved car, your theme choice, your recently viewed products and a copy of your wishlist are kept in your browser's local storage on your own device.",
           "When you sign in, a sign-in cookie keeps you signed in (60 days for shoppers). Sellers, delivery riders and our team have their own sign-in cookies. These cookies are needed for the site to work; we set no advertising or tracking cookies.",
+          "We count how many people visit and which pages they open, on our own server and without cookies. The count does not say who you are, cannot be linked to your account and is deleted after 90 days.",
         ],
       },
       {

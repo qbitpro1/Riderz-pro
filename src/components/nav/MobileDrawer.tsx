@@ -200,7 +200,6 @@ export function MobileDrawer({ onClose, liveGroups }: { onClose: () => void; liv
                 {SITE.phone}
               </a>
             </div>
-            <p className="mt-3 text-xs text-dim">{SITE.hours}</p>
           </div>
         </div>
       </div>

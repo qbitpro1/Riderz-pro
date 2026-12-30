@@ -5,7 +5,7 @@ import { productHref } from "@/lib/store/types";
 
 export const metadata: Metadata = {
   title: "Your wishlist",
-  description: "Products you saved on this device.",
+  description: "Products you saved.",
   alternates: { canonical: "/wishlist" },
   robots: { index: false },
 };

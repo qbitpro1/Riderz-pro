@@ -12,6 +12,8 @@ import { SiteChrome } from "@/components/layout/SiteChrome";
 import { SiteTranslate } from "@/components/i18n/SiteTranslate";
 import { CartProvider } from "@/components/cart/CartContext";
 import { AccountProvider } from "@/components/account/AccountContext";
+import { VisitCounter } from "@/components/layout/VisitCounter";
+import { WishlistSignIn } from "@/components/wishlist/WishlistSignIn";
 import { menuGroups } from "@/lib/server/listing";
 import { GstProvider } from "@/components/tax/GstContext";
 import { gstRegistered } from "@/lib/invoice/supplier";
@@ -148,6 +150,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Suspense fallback={null}>
           <PageProgress />
         </Suspense>
+        <VisitCounter />
         <GstProvider registered={gstRegistered()}>
         <AccountProvider>
         <DeliveryProvider rule={delivery}>
@@ -161,6 +164,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Footer liveGroups={groups} />
             <BottomNav />
             <AssistantFab />
+            <Suspense fallback={null}>
+              <WishlistSignIn />
+            </Suspense>
           </SiteChrome>
         </CartProvider>
         </DeliveryProvider>

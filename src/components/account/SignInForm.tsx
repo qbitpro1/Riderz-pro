@@ -33,6 +33,7 @@ export function SignInForm({
   google = false,
   codes,
   problem = null,
+  startNew = false,
 }: {
   next: string;
   /** Show "Continue with Google". */
@@ -40,6 +41,8 @@ export function SignInForm({
   /** Where a code can be sent right now. */
   codes: { mobile: boolean; email: boolean };
   problem?: string | null;
+  /** Came from "Create an account". */
+  startNew?: boolean;
 }) {
   const anyCode = codes.mobile || codes.email;
   const [usePassword, setUsePassword] = useState(!anyCode);
@@ -193,7 +196,7 @@ export function SignInForm({
             <div className="space-y-4">
               {/* Above the long form: below it, a phone shows it only after scrolling. */}
               {google && <GoogleButton next={next} first />}
-              <PasswordSignIn canCreate={!codes.mobile || !codes.email || process.env.NODE_ENV !== "production"} google={google} onSignedIn={finish} />
+              <PasswordSignIn startNew={startNew} canCreate={!codes.mobile || !codes.email || process.env.NODE_ENV !== "production"} google={google} onSignedIn={finish} />
               {anyCode && (
                 <button type="button" className="min-h-9 text-sm font-semibold text-accent" onClick={() => setUsePassword(false)}>
                   Get a code instead

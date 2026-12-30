@@ -33,7 +33,7 @@ import {
 import { approvedReviews, siteStats } from "@/lib/server/reviews";
 import { liveVendorItems } from "@/lib/server/marketplace";
 import { LANDING_MODELS } from "@/lib/data/vehicles";
-import { SITE } from "@/lib/data/site";
+import { InstallAreas } from "@/components/product/InstallAreas";
 import { paysCash } from "@/lib/payments/ways";
 import { GuideLinks } from "@/components/blog/GuideLinks";
 import { rupees } from "@/lib/format";
@@ -418,6 +418,7 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
+            <InstallAreas className="mt-6" />
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/garage" className="btn btn-primary">
                 {STUDIO_SERVICES_LIVE ? "Ask about installation" : "How installation works"}
@@ -504,7 +505,6 @@ export default async function HomePage() {
             <Icon name="spark" size={18} />
             Ask our AI assistant
           </Link>
-          <p className="mt-4 text-xs text-dim">{SITE.hours}</p>
         </div>
       </section>
     </>

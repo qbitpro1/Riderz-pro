@@ -26,7 +26,7 @@ const CHANNELS = [
   },
   {
     title: "Phone",
-    body: `${SITE.phone} · ${SITE.hours}`,
+    body: SITE.phone,
     action: "Call now",
     href: SITE.phoneHref,
     icon: "phone" as const,
@@ -64,7 +64,7 @@ export default function ContactPage() {
       <PageHero
         eyebrow="Contact"
         title="Talk to a human"
-        blurb="No ticket queues, no chatbots. Message us and someone from the team replies during business hours."
+        blurb="No ticket queues, no chatbots. Message us and someone from the team replies."
         media="mechanicEngine"
         size="sm"
       />

@@ -13,7 +13,7 @@ import { EnquiryButton } from "@/components/enquiry/Enquiry";
 import { rupees } from "@/lib/format";
 import { DISPATCH_PROMISE, freeDeliveryLine } from "@/lib/store/shipping";
 import { useDelivery } from "@/components/cart/DeliveryContext";
-import { installMode } from "@/lib/store/install";
+import { INSTALL_WHERE, installMode } from "@/lib/store/install";
 import { cartLineId, productHref, type ProductDetail } from "@/lib/store/types";
 
 /** Stock is only called out when the source's own number is this low. */
@@ -206,6 +206,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
         <p className="mt-5 border border-tint/10 p-3 text-sm">
           <span className="font-semibold">Installation included</span>
           {detail.installation.time && <span className="block text-xs text-dim">Takes about {detail.installation.time}</span>}
+          <span className="block text-xs text-dim">{INSTALL_WHERE}</span>
         </p>
       )}
       {installPrice !== null && installPrice > 0 && detail.installation && (
@@ -226,6 +227,7 @@ export function BuyBox({ detail, picker }: { detail: ProductDetail; picker?: Rea
               </label>
             ))}
           </div>
+          <p className="mt-2 text-xs text-dim">{INSTALL_WHERE}</p>
         </fieldset>
       )}
 

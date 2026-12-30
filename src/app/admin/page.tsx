@@ -27,6 +27,7 @@ import {
   Undo2,
   Wrench,
   Inbox,
+  Activity,
   Smartphone,
   HeartPulse,
   type LucideIcon,
@@ -88,6 +89,7 @@ export default async function AdminHub({ searchParams }: { searchParams: Promise
   ];
   const site: Tile[] = [
     { href: "/admin/products", perm: "catalog", title: "Products", text: "Riderzpro's catalogue: prices, stock, live or hidden.", icon: Boxes },
+    { href: "/admin/website", perm: "reports", title: "Website health & visitors", text: "Is the site running well, how many people visit, and what they open.", icon: Activity },
     { href: "/admin/app-home", perm: "catalog", title: "App home", text: "What the Riderzpro app's home screen shows, and in what order.", icon: Smartphone },
     { href: "/admin/app-health", perm: "reports", title: "App health", text: "How the Riderzpro app is used, and any crashes.", icon: HeartPulse },
     { href: "/admin/builds", perm: "catalog", title: "Builds", text: "Finished customer builds for the showcase.", icon: Wrench },

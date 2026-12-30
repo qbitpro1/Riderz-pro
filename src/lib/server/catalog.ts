@@ -4,6 +4,7 @@ import { z } from "@/lib/zod";
 import { sql, sqlSlow, type Query } from "@/lib/db/client";
 import { productHref } from "@/lib/store/types";
 import { BRANDS, LIVE_BRANDS, itemFits, tierFor, type BrandSlug, type CatalogItem } from "@/lib/catalog";
+import { withBestsellers } from "@/lib/catalog/bestsellers";
 import { forCar, leadSlug, modelTitle, vehicleWord } from "@/lib/catalog/family";
 import type { FamilyMember, ShopItem } from "@/lib/catalog/types";
 import { MEDIA } from "@/lib/media";
@@ -252,7 +253,7 @@ async function load(): Promise<CatalogSnapshot> {
     }
     if (p.item) listed.push(p.item);
   }
-  const items = collapseFamilies(listed, (i) => details.get(i.slug)?.variant);
+  const items = withBestsellers(collapseFamilies(listed, (i) => details.get(i.slug)?.variant));
   const byBrand = Object.fromEntries(BRANDS.map((b) => [b.slug, items.filter((i) => i.brand === b.slug)])) as Record<BrandSlug, CatalogItem[]>;
   return {
     items,

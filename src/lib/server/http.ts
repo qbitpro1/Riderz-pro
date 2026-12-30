@@ -45,6 +45,7 @@ export function fail(err: unknown) {
   }
   const line = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
   console.error("[api]", line);
+  void import("./site-visits").then((m) => m.recordSiteError(line, "api"), () => {});
   // route() answers these itself, so Next never reports them: tell the owner from here.
   if (process.env.ALERT_EMAIL) void import("./error-alerts").then((m) => m.alertServerError(`[api] ${line}`.slice(0, 500)), () => {});
   return NextResponse.json(

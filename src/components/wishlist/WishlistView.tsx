@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useAccount } from "@/components/account/AccountContext";
 import { useCart } from "@/components/cart/CartContext";
 import { CartThumb } from "@/components/cart/CartThumb";
 import { rupees } from "@/lib/format";
@@ -24,9 +25,10 @@ export type LiveProduct = {
 export function WishlistView({ live }: { live: Record<string, LiveProduct> }) {
   const { items, ready, remove, clear, dropped, dismissDropped, limit } = useWishlist();
   const { add } = useCart();
+  const { customer, ready: accountReady } = useAccount();
   const [confirming, setConfirming] = useState(false);
 
-  if (!ready) {
+  if (!ready || !accountReady) {
     return (
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
         {[0, 1, 2].map((i) => (
@@ -41,9 +43,14 @@ export function WishlistView({ live }: { live: Record<string, LiveProduct> }) {
       <div className="card mt-8 p-8 text-center">
         <p className="font-display text-lg font-bold">Nothing saved yet</p>
         <p className="mx-auto mt-2 max-w-md text-sm text-ash">
-          Tap the heart on any product to keep it here. Your list is stored on this device only.
+          {customer ? "Tap the heart on any product to keep it here." : "Sign in to see the products you saved, or to start a wishlist."}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
+          {!customer && (
+            <Link href="/account/sign-in?next=/wishlist" className="btn btn-accent">
+              Sign in or create an account
+            </Link>
+          )}
           <Link href="/shop" className="btn btn-primary">
             Browse the shop
           </Link>
@@ -59,7 +66,15 @@ export function WishlistView({ live }: { live: Record<string, LiveProduct> }) {
     <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ash">
-          Prices below are today&apos;s prices. Your list is stored on this device only.
+          Prices below are today&apos;s prices.{" "}
+          {!customer && (
+            <>
+              <Link href="/account/sign-in?next=/wishlist" className="font-semibold text-accent underline underline-offset-4">
+                Sign in
+              </Link>{" "}
+              to keep these in your account.
+            </>
+          )}
         </p>
         {confirming ? (
           <div className="flex items-center gap-2">

@@ -45,7 +45,7 @@ export type Intent = {
 };
 
 /** Filler in English and Hinglish that says nothing about the product. */
-const FILLER = new Set(
+export const FILLER = new Set(
   (
     "i im i'm want need looking look find get buy give suggest recommend tell about which what is are there do does have has can could would " +
     "you your we our us it its this that these those one ones some any all also just only very really price prices cost costs rate " +
@@ -77,7 +77,7 @@ const PRODUCT_ALIASES: Record<string, string> = {
 };
 
 /** Words that only say which question it is (returns, delivery…), never which product. */
-const TOPIC_WORDS = new Set(
+export const TOPIC_WORDS = new Set(
   (
     "return returns refund refunds exchange replace replacement wapas vapas deliver delivery delivered shipping ship shipped dispatch courier pincode " +
     "install installation installed installing lagwa lagana lagao garage workshop mechanic warranty guarantee guaranty pay paying payment payments cod upi emi " +
@@ -95,7 +95,7 @@ const CARS = ALL_MODELS.map((m) => {
 }).sort((a, b) => b.tokens.length - a.tokens.length || b.compact.length - a.compact.length);
 
 /** The car named in the text, and the token positions it used. */
-function findCar(tokens: string[]): { slug: string; name: string; used: Set<number> } | null {
+export function findCar(tokens: string[]): { slug: string; name: string; used: Set<number> } | null {
   for (const c of CARS) {
     for (let i = 0; i < tokens.length; i++) {
       let used: number[] | null = null;
@@ -116,7 +116,7 @@ function findCar(tokens: string[]): { slug: string; name: string; used: Set<numb
 
 const NUM = String.raw`(\d+(?:\.\d+)?)\s*(?:(k|thousand|hazaar|hazar|lakh|lac|l)\b)?`;
 /** Lower case, "8,000" → "8000", "₹" → " rs ". Budget spans are found in, and removed from, this. */
-const prep = (text: string) => text.toLowerCase().replace(/(\d),(?=\d)/g, "$1").replace(/₹/g, " rs ");
+export const prep = (text: string) => text.toLowerCase().replace(/(\d),(?=\d)/g, "$1").replace(/₹/g, " rs ");
 const toRupees = (n: string, unit?: string) => {
   const v = Number(n);
   if (!unit) return Math.round(v);
@@ -125,7 +125,7 @@ const toRupees = (n: string, unit?: string) => {
 };
 
 /** Budget in rupees from text like "under 8,000", "5k se kam", "between 3000 and 6000". */
-function findBudget(text: string): { min: number | null; max: number | null; spans: string[] } {
+export function findBudget(text: string): { min: number | null; max: number | null; spans: string[] } {
   const t = prep(text);
   const spans: string[] = [];
   let min: number | null = null;
@@ -162,7 +162,7 @@ function findBudget(text: string): { min: number | null; max: number | null; spa
 
 const has = (t: string, re: RegExp) => re.test(t);
 
-function findTopic(t: string): Topic | null {
+export function findTopic(t: string): Topic | null {
   if (has(t, /\b(return|returns|refund|exchange|replace|replacement|wapas|vapas)\b/)) return "returns";
   if (has(t, /\b(track|tracking|order status|where is my order|(?<!to )my order|mera order|order kab|kab aayega|kab ayega)\b/)) return "order_status";
   if (has(t, /\b(deliver|delivery|shipping|ship|dispatch|courier|how long|kab tak|pincode)\b/)) return "delivery";
@@ -178,7 +178,7 @@ function findTopic(t: string): Topic | null {
   return null;
 }
 
-function findSort(t: string): Sort {
+export function findSort(t: string): Sort {
   if (has(t, /\b(cheap|cheaper|cheapest|lowest|low price|affordable|budget|sasta|saste|sasti|kam price|kam daam)\b/)) return "price_asc";
   if (has(t, /\b(discount|discounts|offer|offers|deal|deals|sale|value|value for money|biggest saving|most off)\b/)) return "discount";
   if (has(t, /\b(premium|expensive|costly|top end|high end|luxury|mehenga|mehnga)\b/)) return "price_desc";

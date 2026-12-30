@@ -6,13 +6,13 @@ import { api, ApiFailure } from "@/lib/vendor/client";
 import { CardImage, CatalogCard } from "@/components/catalog/CatalogCard";
 import { useGarage } from "@/lib/client/garage";
 import { useHydrated } from "@/lib/client/hooks";
-import { ASSISTANT_MAX_CHARS, WEB_STARTERS, type AssistantMessage } from "@/lib/assistant/types";
+import { ASSISTANT_MAX_CHARS, WEB_STARTERS, type AssistantLink, type AssistantMessage } from "@/lib/assistant/types";
 import type { ShopItem } from "@/lib/catalog/types";
 import { rupees } from "@/lib/format";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 import { Icon } from "@/components/ui/Icon";
 
-type Turn = AssistantMessage & { items?: ShopItem[] };
+type Turn = AssistantMessage & { items?: ShopItem[]; link?: AssistantLink | null };
 const KEY = "riderzpro.assistant.v1";
 
 function load(): Turn[] {
@@ -46,6 +46,7 @@ function Chat({ initialQuestion, compact }: { initialQuestion?: string; compact:
   const garage = useGarage();
   const car = garage ? { slug: garage.modelSlug, label: garage.label } : null;
   const end = useRef<HTMLDivElement>(null);
+  const lastQuestion = useRef<HTMLDivElement>(null);
   const asked = useRef(false);
   const inputId = useId();
 
@@ -66,7 +67,9 @@ function Chat({ initialQuestion, compact }: { initialQuestion?: string; compact:
     } catch {
       /* private mode: the chat just isn't kept */
     }
-    end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    // An answer with products is longer than a phone: start at the question, so its words are read first.
+    if (turns.at(-1)?.role === "assistant") lastQuestion.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    else end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [turns, busy]);
 
   async function ask(q: string) {
@@ -78,10 +81,10 @@ function Chat({ initialQuestion, compact }: { initialQuestion?: string; compact:
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ reply: string; products: ShopItem[] }>("/api/assistant", {
+      const r = await api<{ reply: string; products: ShopItem[]; link?: AssistantLink | null }>("/api/assistant", {
         body: { messages: next.slice(-12).map(({ role, content, products }) => ({ role, content, products })), car: car?.slug },
       });
-      setTurns((t) => [...t, { role: "assistant", content: r.reply || "Here's what I found.", products: r.products.map((p) => p.id), items: r.products }]);
+      setTurns((t) => [...t, { role: "assistant", content: r.reply || "Here's what I found.", products: r.products.map((p) => p.id), items: r.products, link: r.link }]);
     } catch (err) {
       setError(err instanceof ApiFailure ? err.message : "Couldn't reach the assistant. Please try again.");
       setTurns((t) => t.slice(0, -1));
@@ -157,7 +160,7 @@ function Chat({ initialQuestion, compact }: { initialQuestion?: string; compact:
         )}
         {turns.map((t, i) =>
           t.role === "user" ? (
-            <div key={i} className="ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-md bg-cl-ink px-4 py-2.5 text-[14px] leading-relaxed text-cl-on-ink">
+            <div key={i} ref={i >= turns.length - 2 ? lastQuestion : undefined} className="ml-auto w-fit scroll-mt-24 max-w-[85%] rounded-[20px] rounded-br-md bg-cl-ink px-4 py-2.5 text-[14px] leading-relaxed text-cl-on-ink">
               {t.content}
             </div>
           ) : (
@@ -168,6 +171,12 @@ function Chat({ initialQuestion, compact }: { initialQuestion?: string; compact:
                 </span>
                 <div className="fs-well max-w-[88%] whitespace-pre-line rounded-[20px] rounded-bl-md px-4 py-3 text-[14px] leading-relaxed text-cl-ink">
                   {t.content}
+                  {t.link && (
+                    <Link href={t.link.href} className="mt-2 flex min-h-11 items-center gap-2 font-semibold underline decoration-accent decoration-2 underline-offset-4">
+                      {t.link.label}
+                      <Icon name="arrow" size={13} className="shrink-0" />
+                    </Link>
+                  )}
                 </div>
               </div>
               {t.items && t.items.length > 0 && compact && (
@@ -219,7 +228,7 @@ function Chat({ initialQuestion, compact }: { initialQuestion?: string; compact:
         className={
           compact
             ? "flex items-center gap-2 border-t border-cl-ink/[0.07] p-3"
-            : "sticky bottom-16 flex items-center gap-2 bg-void/85 py-3 backdrop-blur md:bottom-0"
+            : "sticky bottom-16 z-20 flex items-center gap-2 bg-void/85 py-3 backdrop-blur md:bottom-0"
         }
       >
         <label htmlFor={inputId} className="sr-only">Ask the assistant</label>

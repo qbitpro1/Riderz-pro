@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
 import { BookingForm } from "@/components/garage/BookingForm";
+import { InstallAreas } from "@/components/product/InstallAreas";
 import { SectionHead } from "@/components/ui/Section";
 import { Icon } from "@/components/ui/Icon";
-import { SITE } from "@/lib/data/site";
 import { pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -45,12 +45,12 @@ export default async function GaragePage() {
                 </li>
               ))}
             </ol>
+            <InstallAreas className="mt-8" />
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/shop?install=1" className="btn btn-accent btn-sm">
                 Products with installation
                 <Icon name="arrow" size={14} />
               </Link>
-              <p className="text-sm text-dim">{SITE.hours}</p>
             </div>
           </div>
 

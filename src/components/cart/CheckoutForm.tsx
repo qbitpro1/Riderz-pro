@@ -5,6 +5,7 @@ import { useLatest } from "@/lib/client/hooks";
 import Link from "next/link";
 import { api, ApiFailure } from "@/lib/vendor/client";
 import { INDIAN_STATES } from "@/lib/vendor/formats";
+import { installsIn, noInstallIn } from "@/lib/store/install";
 import { NO_CONNECTION, orderChecks } from "@/lib/client/checks";
 import type { CartLine } from "@/lib/store/types";
 import { Icon } from "@/components/ui/Icon";
@@ -73,7 +74,7 @@ export function CheckoutForm({
   /** The server's total differed from the page's: fetch today's prices again. */
   onPriceChanged?: () => void;
 }) {
-  const { clear } = useCart();
+  const { clear, reprice } = useCart();
   const { customer, ready: accountReady } = useAccount();
   const uid = useId();
   const [values, setValues] = useState<Values>(EMPTY);
@@ -316,7 +317,9 @@ export function CheckoutForm({
 
   const payBusy = phase === "creating" || phase === "open" || phase === "verifying";
   // An order waiting for its payment holds its own pieces; the cart check knows (attempt.ts) and doesn't mark them.
-  const blocked = unavailable > 0;
+  /** Installation chosen, for a state where Riderzpro doesn't install yet. */
+  const noInstall = Boolean(values.state) && !installsIn(values.state) && lines.some((l) => l.install);
+  const blocked = unavailable > 0 || noInstall;
 
   const checking = useRef(false);
   async function submit(e: React.FormEvent) {
@@ -543,7 +546,15 @@ export function CheckoutForm({
           Payment received by Razorpay. Confirming your order…
         </p>
       )}
-      {blocked && (
+      {noInstall && (
+        <div role="status" className="card border-gold/30 p-3 text-xs leading-relaxed text-chalk">
+          <p>{noInstallIn(values.state)}</p>
+          <button type="button" className="btn btn-outline btn-sm mt-2 min-h-10" onClick={() => reprice(lines.map((l) => ({ id: l.id, price: l.price, install: null })))}>
+            Order without installation
+          </button>
+        </div>
+      )}
+      {unavailable > 0 && (
         <p role="status" className="text-xs text-danger">
           Remove the {unavailable === 1 ? "item" : `${unavailable} items`} marked in your cart to pay.
         </p>

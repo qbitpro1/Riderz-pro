@@ -15,6 +15,8 @@ import { ALL_MODELS } from "@/lib/data/vehicles";
 export type Doc = {
   /** Title, type and model number: what the thing is. */
   main: string;
+  /** The name alone, for telling "speakers" from "speaker wire" (isOfKind). */
+  title?: string;
   /** Brand and department: where it belongs. */
   shelf: string;
   /** Everything else that may be searched. */
@@ -136,8 +138,8 @@ const SAME: Record<string, string[]> = {
   dampening: ["damping", "dampening", "deadening"],
   "sound proofing": ["sound deadening", "sound absorbing", "dampening", "damping"],
   soundproofing: ["sound deadening", "sound absorbing", "dampening", "damping"],
-  perfume: ["air purifier", "odour", "perfume"],
-  freshener: ["air purifier", "odour", "freshener"],
+  perfume: ["air purifier", "odour eliminator", "odour", "perfume"],
+  freshener: ["air purifier", "odour eliminator", "odour", "freshener"],
   "air freshener": ["air purifier", "odour", "freshener"],
   "mobile holder": ["mobile holder", "phone holder", "phone mount", "vent mount"],
   "mobile stand": ["mobile holder", "phone holder", "phone mount", "vent mount"],
@@ -398,4 +400,52 @@ export function search<T extends object>(items: T[], q: string, toDoc: (item: T)
 
   const order = (h: { item: T; score: number }[]) => h.sort((a, b) => b.score - a.score).map((x) => x.item);
   return { items: order(hits), car, corrected: hits.length > 0 ? corrected : null, close: hits.length > 0 ? [] : order(near).slice(0, 8) };
+}
+
+/* ------------------------------------------- for Ask AI, which reads whole sentences */
+
+export type ShopWords = {
+  /** The text with its typing mistakes put right, by the words this shop uses. `also`: words that are right as they are. */
+  fix: (text: string, also: (word: string) => boolean) => string;
+  /** Does this word name a kind of product ("mat", "speaker"), not a quality or a use? */
+  kind: (word: string) => boolean;
+  /** Do these words hold a product's name of several words ("sun shade", "back rest")? */
+  phrase: (words: string[]) => boolean;
+};
+
+export function shopWords<T extends object>(items: T[], toDoc: (item: T) => Doc, more: string[] = []): ShopWords {
+  const list = items.map((i) => prepare(i, toDoc));
+  const vocab = vocabulary(list);
+  for (const w of more.flatMap(stems)) if (w.length > 3 && !/\d/.test(w)) vocab.set(w, (vocab.get(w) ?? 0) + 3);
+  const seen = new Set([...vocab.keys(), ...list.flatMap((p) => p.text.spaced.split(" ")), ...more.flatMap(stems)]);
+  const kinds = new Set([...list.flatMap((p) => p.type.split(" ")), ...[...PHRASES.keys()].filter((k) => !k.includes(" "))]);
+  const known = (w: string) => seen.has(stem(w)) || seen.has(w);
+  const fix = (text: string, also: (word: string) => boolean) => {
+    const right = (w: string) => w.length < 4 || /\d/.test(w) || known(w) || also(w) || also(stem(w));
+    return clean(text)
+      .split(" ")
+      .map((w) => {
+        if (right(w)) return w;
+        // "carcover": two words written as one.
+        for (let i = 3; i <= w.length - 3; i++) {
+          const [a, b] = [w.slice(0, i), w.slice(i)];
+          if ((known(a) || also(a)) && known(b) && (a.length > 3 || a === "car")) return `${a} ${b}`;
+        }
+        return nearest(w, vocab) ?? w;
+      })
+      .join(" ");
+  };
+  return { fix, kind: (w) => kinds.has(stem(w)), phrase: (ws) => needsOf(ws).some((n) => n.typed.includes(" ")) };
+}
+
+/**
+ * Is the product itself what these words name, rather than something for it? The last word must close its type or
+ * its title: "speakers" are "Coaxial speakers", not "Speaker wire".
+ */
+export function isOfKind<T extends object>(item: T, toDoc: (item: T) => Doc, words: string[]): boolean {
+  const p = prepare(item, toDoc);
+  const needs = needsOf(words);
+  if (needs.length === 0 || !needs.every((n) => level(p, n) >= 2)) return false;
+  const title = stems((p.doc.title ?? p.doc.main).split(/[,(—]/)[0]!.replace(/\s*-\s*(?:front|rear|painted)\b.*/i, "")).join(" ");
+  return needs.at(-1)!.ways.some((w) => !w.loose && [p.type, title].some((t) => ` ${t}`.endsWith(` ${w.words.join(" ")}`)));
 }

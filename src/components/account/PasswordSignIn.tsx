@@ -11,8 +11,8 @@ import { SITE } from "@/lib/data/site";
  * Sign in, or open an account, with a mobile number or email and a password. Shown when no code can
  * be sent (no email or SMS provider), and as "Use a password instead" when codes work.
  */
-export function PasswordSignIn({ canCreate, google = false, onSignedIn }: { /** Accounts can be opened with a password here. */ canCreate: boolean; /** "Continue with Google" stands above. */ google?: boolean; onSignedIn: () => Promise<void> }) {
-  const [create, setCreate] = useState(false);
+export function PasswordSignIn({ canCreate, startNew = false, google = false, onSignedIn }: { /** Open on "Create account". */ startNew?: boolean; /** Accounts can be opened with a password here. */ canCreate: boolean; /** "Continue with Google" stands above. */ google?: boolean; onSignedIn: () => Promise<void> }) {
+  const [create, setCreate] = useState(canCreate && startNew);
   const [name, setName] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");

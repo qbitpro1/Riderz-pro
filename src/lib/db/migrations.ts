@@ -1663,4 +1663,32 @@ CREATE UNIQUE INDEX seller_bills_number ON seller_bills (number) WHERE seq IS NO
 CREATE INDEX seller_bills_vendor ON seller_bills (vendor_id, issued_at);
 `,
   },
+  {
+    // Admin → Website (src/lib/server/site-visits.ts).
+    //   site_visits   one row per page opened, kept 90 days. `visitor` is a hash that changes every day, made of
+    //                 nothing that can be read back: no name, number, address or cookie.
+    //   site_errors   what went wrong on the server, one row per fault with a count
+    id: "044_site_visits",
+    sql: `
+CREATE TABLE site_visits (
+  id bigserial PRIMARY KEY,
+  at timestamptz NOT NULL DEFAULT now(),
+  visitor text NOT NULL,
+  path text NOT NULL,
+  source text,
+  device text NOT NULL CHECK (device IN ('phone','tablet','computer')),
+  load_ms integer CHECK (load_ms BETWEEN 0 AND 120000)
+);
+CREATE INDEX site_visits_at ON site_visits (at);
+CREATE TABLE site_errors (
+  fingerprint text PRIMARY KEY,
+  message text NOT NULL,
+  place text NOT NULL,
+  count integer NOT NULL DEFAULT 1,
+  first_at timestamptz NOT NULL DEFAULT now(),
+  last_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX site_errors_last ON site_errors (last_at);
+`,
+  },
 ];

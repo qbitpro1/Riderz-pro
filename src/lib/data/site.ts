@@ -9,7 +9,6 @@ export const SITE = {
   phoneHref: "tel:+919811886661",
   email: "admin@riderzpro.com",
   // No social media accounts yet: add their links here (and in the footer) when they exist.
-  hours: "Mon – Sat · 9:30 AM – 8:00 PM · Sunday by appointment",
   /**
    * The name the website and emails use for the business. The registered company name, its GSTIN and its
    * registered office are server settings (INVOICE_*, src/lib/invoice/supplier.ts), never written here.

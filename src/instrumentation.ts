@@ -30,8 +30,10 @@ export async function onRequestError(err: unknown, request: { path: string; meth
   const e = err as { message?: string; digest?: string };
   const line = `${request.method} ${request.path} (${context.routeType}) ${e?.digest ?? ""} ${e?.message ?? String(err)}`.slice(0, 500);
   console.error(`[error] ${line}`);
-  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.ALERT_EMAIL) {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
     // Strip query strings: they can carry codes or tokens.
+    const { recordSiteError } = await import("./lib/server/site-visits");
+    void recordSiteError(e?.message ?? String(err), `${request.method} ${request.path.split("?")[0]}`);
     const { alertServerError } = await import("./lib/server/error-alerts");
     alertServerError(line.replace(/\?\S*/, ""));
   }
