@@ -204,12 +204,10 @@ export const DESIGN_FEATURES = [
 
 /**
  * Things neither document states. Rendered as "Not specified by manufacturer"
- * rather than filled in — material, airbag compatibility and colour options are
+ * rather than filled in — airbag compatibility and warranty are
  * exactly the fields a customer would be misled by.
  */
 export const NOT_IN_SOURCE = [
-  "Material composition",
-  "Colour options per design",
   "Stitching specification",
   "Airbag compatibility",
   "Warranty period and terms",

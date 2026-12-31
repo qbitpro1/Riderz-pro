@@ -38,7 +38,7 @@ export const seatMaterials: Article = {
         "Do my front seats have side airbags, and is the cover made for that? Read [seat covers and side airbags](/blog/seat-covers-side-airbags) before you order.",
       ],
     },
-    { products: { shelf: "interior/seat-covers", title: "Seat covers in the shop", slugs: ["custom-fit-seat-covers-leatherette", "autoform-x-clusive", "autoform-e-2"] } },
+    { products: { shelf: "interior/seat-covers", title: "Seat covers in the shop", slugs: ["custom-fit-seat-covers-leatherette", "autoform-u-blade", "autoform-d-3"] } },
     { from: { shelf: "interior/seat-covers", text: "Seat covers in our shop start at {price} now. We sell our own leatherette covers and designs by [Autoform](/autoform); the price of an Autoform set depends on the series and on two or three rows." } },
     { h2: "How to look after leatherette" },
     {

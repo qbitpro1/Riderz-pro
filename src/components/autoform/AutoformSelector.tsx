@@ -7,17 +7,15 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { rupees } from "@/lib/format";
 import { BRANDS } from "@/lib/data/vehicles";
-import { storeSlug } from "@/lib/store/slugs";
-import { productHref } from "@/lib/store/types";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
 
 export type DesignCard = {
   code: string;
-  slug: string;
+  href: string;
   tagline: string;
   series: string;
   seriesGroup: "ECO" | "PREMIUM";
-  image: string;
+  image: string | null;
   price: { two: { mrp: number; selling: number }; three: { mrp: number; selling: number } };
 };
 
@@ -190,15 +188,15 @@ export function AutoformSelector({ designs }: { designs: DesignCard[] }) {
         {shown.map((d) => {
           const p = rows === 2 ? d.price.two : d.price.three;
           return (
-            <li key={d.slug}>
+            <li key={d.href}>
               <article className="card card-hover flex h-full flex-col">
-                <Link href={productHref(storeSlug.autoformDesign(d))} className="relative block aspect-[4/3] overflow-hidden bg-[#f3f4f5]">
-                  <Image src={d.image} alt={`Autoform ${d.code} seat cover design`} fill sizes="(min-width:1024px) 25vw, 46vw" className="object-cover" />
+                <Link href={d.href} className="relative block aspect-square overflow-hidden bg-[#f3f4f5]">
+                  {d.image && <Image src={d.image} alt={`Autoform ${d.code} seat cover design`} fill sizes="(min-width:1024px) 25vw, 46vw" className="object-cover" />}
                 </Link>
                 <div className="flex flex-1 flex-col p-3.5">
                   <p className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-accent">{d.series}</p>
                   <h3 className="mt-1 font-display text-base font-extrabold uppercase tracking-[-0.01em]">
-                    <Link href={productHref(storeSlug.autoformDesign(d))} className="transition-colors hover:text-accent">
+                    <Link href={d.href} className="transition-colors hover:text-accent">
                       {d.code}
                     </Link>
                   </h3>

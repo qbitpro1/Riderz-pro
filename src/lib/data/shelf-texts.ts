@@ -45,7 +45,7 @@ const TEXTS: Record<string, ShelfText> = {
   },
   "/shop/interior/seat-covers": {
     title: "Car Seat Covers: Autoform Designs & Custom-Fit Leatherette",
-    description: "Leatherette car seat covers cut to your car: 20 Autoform designs in the Eco and Signature series and our own custom-fit covers, for two-row and three-row cars.",
+    description: "Leatherette car seat covers cut to your car: Autoform designs in the Eco and Signature series and our own custom-fit covers, for two-row and three-row cars.",
     heading: "Choosing seat covers",
     points: [
       { h: "Made to order for your car", p: "Custom sets are cut after you order. We check your model, year and number of rows with you first. Made-to-order sets can't be returned unless they are faulty or don't fit as specified." },

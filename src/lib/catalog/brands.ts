@@ -99,14 +99,14 @@ export const BRANDS: Brand[] = [
     position: "Authorised reseller",
     tagline: "Seat covers cut to your car.",
     blurb:
-      "Autoform's Eco, Sports, Signature, Emporio and OE-Riviera seat cover series, plus the carpet, 7D and boot mat range.",
+      "Autoform's Eco and Signature seat cover designs, 7D and universal floor mats, cushions and car care.",
     storeHref: "/autoform",
     storeLabel: "Autoform brand store",
     image: "cockpitScreen",
     categories: ["interior"],
     state: "live",
     provenance:
-      "Built from our Autoform price list and the product catalogue supplied by the manufacturer. Nothing is inferred between the two.",
+      "Names, MRPs and photos follow Autoform's official website.",
   },
   {
     slug: "blaupunkt",
