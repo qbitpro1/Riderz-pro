@@ -1,3 +1,4 @@
+import { LIVE_BRANDS } from "@/lib/catalog/brands";
 import { INSTALL_WHERE } from "@/lib/store/install";
 import { STUDIO_SERVICES_LIVE } from "@/lib/data/studio";
 import { gstRegistered } from "@/lib/invoice/supplier";
@@ -36,6 +37,12 @@ export const FAQ_GROUPS: FaqGroup[] = [
         a: `Add products to your cart, fill in your delivery details, then ${PAY}. ${online ? "An online order is confirmed as soon as the payment goes through. " : ""}${upi ? "A UPI order is confirmed once we have checked your payment. " : ""}Signed in, you see every order and its progress in My orders.`,
         href: "/support/payments#how-to-pay",
         hrefLabel: "How to pay",
+      },
+      {
+        q: "Which brands do you sell?",
+        a: `${LIVE_BRANDS.map((b) => b.name).join(", ").replace(/, ([^,]*)$/, " and $1")}, and products from approved sellers. For example, Accufit floor mats, boot mats and mud flaps are listed by car model, with the price on each page.`,
+        href: "/brands",
+        hrefLabel: "All brands",
       },
       {
         q: "Can I cancel an order?",

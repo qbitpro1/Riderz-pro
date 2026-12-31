@@ -1757,4 +1757,14 @@ ALTER TABLE customer_invoices ALTER COLUMN order_id DROP NOT NULL;
 ALTER TABLE seller_bills ALTER COLUMN vendor_order_id DROP NOT NULL;
 `,
   },
+  {
+    // Accufit has its own entry in the brand registry (src/lib/catalog/brands.ts): its products move from the
+    // key for a typed brand to that one. Their ids stay, so carts and wishlists keep them.
+    id: "049_accufit_brand",
+    sql: `
+UPDATE catalog_products SET brand = 'accufit', detail = detail || '{"brand":"accufit"}'::jsonb,
+       item = CASE WHEN item IS NULL THEN NULL ELSE item || '{"brand":"accufit"}'::jsonb END
+ WHERE brand = 'mp-accufit';
+`,
+  },
 ];

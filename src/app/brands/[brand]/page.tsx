@@ -16,6 +16,7 @@ import {
 } from "@/lib/catalog";
 import { CATEGORIES } from "@/lib/data/products";
 import { listingOf } from "@/lib/catalog/listing";
+import { rupees } from "@/lib/format";
 import { listingItems } from "@/lib/server/listing";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 import { EnquiryButton } from "@/components/enquiry/Enquiry";
@@ -48,6 +49,8 @@ export default async function BrandPage({
 
   const list = `brand:${b.slug}`;
   const items = (await listingItems(list)) ?? [];
+  // A short range is also told in words; a long one is only the list below.
+  const lines = items.length <= 24 ? items : [];
   const query = await searchParams;
   // The brand is the page, not a filter the visitor can clear.
   const filters = { ...filtersFromQuery(query), brands: [b.slug] };
@@ -86,6 +89,26 @@ export default async function BrandPage({
           )}
         </div>
       </section>
+
+      {lines.length > 0 && (
+        <section className="section pb-0" aria-labelledby="range-title">
+          <div className="shell max-w-4xl">
+            <h2 id="range-title" className="display-3">{b.name.toUpperCase()} PRODUCTS AT RIDERZPRO</h2>
+            <p className="mt-3 text-sm leading-relaxed text-ash">Riderzpro sells {b.name} online, delivered across India:</p>
+            <ul className="mt-3 space-y-2 text-sm">
+              {lines.map((i) => (
+                <li key={i.id}>
+                  <Link href={i.href} className="font-semibold underline underline-offset-4 hover:text-accent">{i.title}</Link>
+                  <span className="text-ash">
+                    {i.family && i.family.cars > 1 ? `, for ${i.family.cars} car versions` : ""}
+                    {i.price !== null ? `, ${i.priceFrom ? "from " : ""}${rupees(i.price)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       <section className="section" id="catalogue">
         <div className="shell">

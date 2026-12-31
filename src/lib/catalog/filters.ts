@@ -307,7 +307,8 @@ export function filtersFromQuery(query: CatalogQuery): CatalogFilters {
   const sort = typeof query.sort === "string" ? query.sort : "";
 
   return {
-    brands: list(query.brand).filter((b) => brandSlugs.has(b) || /^mp-[a-z0-9-]{1,60}$/.test(b)) as BrandKey[],
+    // A brand that got a page of its own keeps its old links: mp-accufit → accufit.
+    brands: list(query.brand).map((b) => (b.startsWith("mp-") && brandSlugs.has(b.slice(3)) ? b.slice(3) : b)).filter((b) => brandSlugs.has(b) || /^mp-[a-z0-9-]{1,60}$/.test(b)) as BrandKey[],
     categories: list(query.category).filter((c) => categorySlugs.has(c)) as CategorySlug[],
     groups: list(query.group),
     subs: list(query.sub),

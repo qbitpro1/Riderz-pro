@@ -13,7 +13,7 @@
 import type { MediaKey } from "@/lib/media";
 import type { CategorySlug } from "@/lib/data/products";
 
-export type BrandSlug = "riderzpro" | "recoil" | "autoform" | "blaupunkt" | "qubo";
+export type BrandSlug = "riderzpro" | "recoil" | "autoform" | "blaupunkt" | "qubo" | "accufit";
 
 /**
  * How we're allowed to describe our relationship with the brand. These are
@@ -61,6 +61,21 @@ export const BRANDS: Brand[] = [
     categories: ["interior", "exterior", "multimedia", "covers-guards", "utilities", "off-roading", "lighting", "accessories"],
     state: "live",
     provenance: "Sold by Riderzpro. Each product page shows its warranty.",
+  },
+  {
+    slug: "accufit",
+    name: "Accufit",
+    // The owner, 31 December 2026: Riderzpro is a partner and retailer of Accufit.
+    position: "Authorised reseller",
+    tagline: "Floor mats, mud flaps and boot mats made for your car.",
+    blurb:
+      "All season TPE floor mats, XCM extra coverage mats, boot mats and OE type mud flaps by Accufit, each made for one car model: Maruti Suzuki, Hyundai, Tata, Mahindra, Toyota, Kia, Honda and more.",
+    storeHref: null,
+    storeLabel: null,
+    image: "washBay",
+    categories: ["interior", "exterior", "covers-guards"],
+    state: "live",
+    provenance: "Sold by Riderzpro, a retailer of Accufit. Part numbers, cars and MRP are from Accufit's own price list.",
   },
   {
     slug: "recoil",

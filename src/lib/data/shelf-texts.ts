@@ -57,7 +57,7 @@ const TEXTS: Record<string, ShelfText> = {
   },
   "/shop/interior/floor-mats": {
     title: "Car Floor Mats: 7D, TPE, Carpet & Spike Mats Online",
-    description: "Car floor mats for daily use and monsoon: padded 7D mats, TPE trays with a raised edge, carpet, spike and universal mats, by Riderzpro and Autoform.",
+    description: "Car floor mats for daily use and monsoon: padded 7D mats, TPE trays with a raised edge, carpet, spike and universal mats, by Riderzpro, Accufit and Autoform.",
     heading: "Choosing floor mats",
     points: [
       { h: "Tray or padded 7D", p: "A TPE tray with a raised edge holds water and can be hosed clean. A padded 7D mat covers more of the floor and feels softer, and is wiped with a damp cloth." },

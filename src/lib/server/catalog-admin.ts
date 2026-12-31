@@ -127,8 +127,10 @@ function records(slug: string, input: ListingInput, brand: Brand, photoIds: stri
   return { item, detail };
 }
 
-/** What was added here: Riderzpro's own range and the makers without a price list of their own in the shop. */
-const ADDED_HERE = "(brand = 'riderzpro' OR brand LIKE 'mp-%')";
+/** Brands whose products come from their own price list (src/lib/catalog/adapters.ts), not from here. */
+const FROM_A_LIST = ["recoil", "autoform", "blaupunkt"];
+/** What was added here: Riderzpro's own range and every other maker's. */
+const ADDED_HERE = `brand NOT IN (${FROM_A_LIST.map((b) => `'${b}'`).join(", ")})`;
 
 /** The product added here with this SKU, whatever its brand, if there is one. */
 async function findBySku(sku: string): Promise<{ slug: string; item_id: string | null; detail: ProductDetail } | null> {
@@ -153,7 +155,7 @@ export async function existingSkus(skus: string[]): Promise<Map<string, string>>
 function brandOf(typed: string | null, was: ProductDetail | null): Brand {
   if (!typed) return was ? { key: was.brand, name: was.brandName } : normalizeBrand(HOUSE_BRAND_NAME);
   const brand = normalizeBrand(typed);
-  if (brand.key !== "riderzpro" && !brand.key.startsWith("mp-")) {
+  if (FROM_A_LIST.includes(brand.key)) {
     throw new ApiError(400, "invalid", `${brand.name}'s products are kept on their own list, so they can't be added here.`, { "listing.brand": "Choose another brand" });
   }
   return brand;

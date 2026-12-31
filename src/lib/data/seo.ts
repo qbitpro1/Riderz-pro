@@ -244,7 +244,7 @@ const ALL_SEO_LANDINGS: SeoLanding[] = [
       },
       {
         heading: "Several brands, one cart",
-        body: "The Riderzpro house range sits next to RECOIL and Blaupunkt car audio and Autoform seat covers. Filter across all of them by brand, department, price and fitment, and check out once.",
+        body: "The Riderzpro house range sits next to RECOIL and Blaupunkt car audio, Autoform seat covers, Qubo dash cams and Accufit floor mats and mud flaps. Filter across all of them by brand, department, price and fitment, and check out once.",
       },
       {
         heading: "Installation where it is offered",
