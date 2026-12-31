@@ -90,7 +90,7 @@ export type CatalogItem = {
    * and each car's own member product (by vehicle model slug), so a card shown for a chosen car
    * opens and prices that car's product (`forCar` in ./family.ts).
    */
-  family?: { cars: number; colours: number; colour: string | null; byCar?: Record<string, FamilyMember> };
+  family?: { cars: number; colours: number; colour: string | null; /** Products behind this card, each with its own page. */ members?: number; byCar?: Record<string, FamilyMember> };
 };
 
 /** One member of a listing family, as a family card needs it for one car. */

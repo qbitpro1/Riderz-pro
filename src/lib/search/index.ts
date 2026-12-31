@@ -8,7 +8,8 @@ import { LANDING_MODELS, findModelBySlug } from "@/lib/data/vehicles";
 import { BRANDS, type CatalogItem } from "@/lib/catalog";
 import type { ShopItem } from "@/lib/catalog/types";
 import { suggestionsFor } from "@/lib/catalog/car-search";
-import { catalogSnapshot } from "@/lib/server/catalog";
+import { products } from "@/lib/catalog/family";
+import { catalogSnapshot, countWhere } from "@/lib/server/catalog";
 import { liveVendorItems } from "@/lib/server/marketplace";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { rupees } from "@/lib/format";
@@ -48,7 +49,8 @@ function productEntry(i: CatalogItem): SearchEntry {
 
 /** The whole search index, built from the database (products) and the site's own pages. */
 export async function buildSearchIndex(): Promise<SearchIndex> {
-  const [{ items: CATALOG, byBrand: CATALOG_BY_BRAND, families: FAMILIES }, BUILDS, SELLER_ITEMS] = await Promise.all([catalogSnapshot(), liveBuilds(), liveVendorItems()]);
+  const [snap, BUILDS, SELLER_ITEMS] = await Promise.all([catalogSnapshot(), liveBuilds(), liveVendorItems()]);
+  const { items: CATALOG, families: FAMILIES } = snap;
   // A listing family (e.g. one car cover in 54 cars and 4 colours) has one shop card per colour; search
   // also gets one entry per car, so "swift car cover" opens the Swift cover. One colour per car is
   // enough: the product page switches colour.
@@ -66,7 +68,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
         title: d.variant?.colour ? d.title.replace(new RegExp(`\\s*[—-]\\s*${d.variant.colour.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "") : d.title,
         meta: `${price} · ${d.variant?.familyName ?? d.brandName}`,
         href: productHref(d.slug),
-        keywords: norm(`${d.title} ${car} ${d.variant?.familyName ?? ""} ${d.code ?? ""} ${d.groupName} cover covers`),
+        keywords: norm(`${d.title} ${car} ${d.variant?.familyName ?? ""} ${d.code ?? ""} ${d.groupName} ${/\bcovers?\b/i.test(d.variant?.familyName ?? "") ? "cover covers" : ""}`),
         buyable: d.availability !== "coming-soon" && d.price !== null,
         ...(d.code ? { code: d.code } : {}),
       });
@@ -83,12 +85,12 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
   // "autoform", "blaupunkt" — always has a destination, whether or not that
   // brand has products listed yet.
   ...BRANDS.map((b) => {
-    const count = CATALOG_BY_BRAND[b.slug]?.length ?? 0;
+    const count = snap.each.filter((i) => i.brand === b.slug).length;
     return {
       id: `brand-${b.slug}`,
       kind: "Brand" as const,
       title: `${b.name} — all products`,
-      meta: count > 0 ? `${b.position} · ${count} products` : "Catalogue not published yet",
+      meta: count > 0 ? `${b.position} · ${products(count)}` : "Catalogue not published yet",
       href: `/brands/${b.slug}`,
       keywords: norm(`${b.name} ${b.position} ${b.tagline} ${b.categories.join(" ")} brand shop by brand`),
     };
@@ -128,13 +130,13 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     href: departmentHref(d.slug),
     keywords: norm(`${d.name} ${shelf(d)} accessories shop department`),
   })),
-  ...COLLECTIONS.map((c) => ({ c, count: CATALOG.filter(c.match).length }))
+  ...COLLECTIONS.map((c) => ({ c, count: countWhere(snap, c.match) }))
     .filter((x) => x.count > 0)
     .map(({ c, count }) => ({
       id: `collection-${c.slug}`,
       kind: "Category" as const,
       title: `${c.name} — collection`,
-      meta: `${c.tagline} · ${count} product${count === 1 ? "" : "s"}`,
+      meta: `${c.tagline} · ${products(count)}`,
       href: `/collections/${c.slug}`,
       keywords: norm(`${c.name} ${c.tagline} ${c.blurb} collection offers deals`),
     })),
@@ -188,7 +190,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     slug: b.slug,
     name: b.name,
     href: `/brands/${b.slug}`,
-    count: CATALOG_BY_BRAND[b.slug]?.length ?? 0,
+    count: snap.each.filter((i) => i.brand === b.slug).length,
   }));
 
   return { entries: SEARCH_INDEX.filter((e) => !studioHidden(e.href)), brands: SEARCH_BRANDS, suggestions: suggestionsFor([...CATALOG, ...SELLER_ITEMS]) };

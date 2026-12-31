@@ -208,6 +208,9 @@ export const TIER_LABELS: Record<PriceTier, string> = {
   premium: "₹25,000 +",
 };
 
+/** A card counts for all the products behind it, or for one when a car is chosen. */
+const weight = (i: ShopItem, f: CatalogFilters): number => (f.fits ? 1 : (i.family?.members ?? 1));
+
 function count<T extends string>(
   items: ShopItem[],
   f: CatalogFilters,
@@ -221,7 +224,7 @@ function count<T extends string>(
     if (!matches(i, f, dimension)) continue;
     const v = pick(i);
     if (v === null) continue;
-    counts.set(v, (counts.get(v) ?? 0) + 1);
+    counts.set(v, (counts.get(v) ?? 0) + weight(i, f));
   }
   const out = [...counts.entries()].map(([value, n]) => ({ value, label: label(value), count: n }));
   if (order) return out.sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value));
@@ -278,8 +281,8 @@ export function facetsFor(all: ShopItem[], f: CatalogFilters): CatalogFacets {
       ["in-stock", "made-to-order", "coming-soon", "out-of-stock"],
     ),
     sizes: count<SpeakerSize>(items, f, "sizes", itemSpeakerSize, (v) => SPEAKER_SIZE_LABELS[v], [...SPEAKER_SIZES]),
-    installation: items.filter((i) => i.installation && matches(i, f, "installation")).length,
-    oe: items.filter((i) => i.oe && matches(i, f, "oe")).length,
+    installation: items.reduce((n, i) => n + (i.installation && matches(i, f, "installation") ? weight(i, f) : 0), 0),
+    oe: items.reduce((n, i) => n + (i.oe && matches(i, f, "oe") ? weight(i, f) : 0), 0),
     fits: f.fits ? items.filter((i) => itemFits(i, f.fits!) && matches(i, f, "fits")).length : 0,
   };
 }

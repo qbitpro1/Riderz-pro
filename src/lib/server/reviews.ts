@@ -6,7 +6,9 @@ import { sql, sqlOne } from "@/lib/db/client";
 import { ApiError, rateLimit } from "./http";
 import { newId } from "./security";
 import { audit } from "./vendors";
-import { invalidateCatalog } from "./catalog";
+import { productCount } from "@/lib/catalog/family";
+import { catalogSnapshot, invalidateCatalog } from "./catalog";
+import { liveVendorItems } from "./marketplace";
 import type { PublicReview } from "@/lib/reviews/types";
 
 /**
@@ -93,18 +95,19 @@ const CUSTOMER_RATING = "4.87";
  */
 export async function siteStats(): Promise<SiteStat[]> {
   try {
-    const r = await sqlOne<{ products: number; sellers: number }>(
-      `SELECT
-         (SELECT count(*)::int FROM catalog_products WHERE status = 'live' AND item IS NOT NULL)
-           + (SELECT count(*)::int FROM vendor_products p JOIN vendors v ON v.id = p.vendor_id WHERE p.status = 'live' AND v.status = 'approved') AS products,
-         (SELECT count(*)::int FROM vendors WHERE status = 'approved') AS sellers`,
-    );
+    // The same count as on the shop and brand pages.
+    const [snap, others, r] = await Promise.all([
+      catalogSnapshot(),
+      liveVendorItems(),
+      sqlOne<{ sellers: number }>("SELECT count(*)::int AS sellers FROM vendors WHERE status = 'approved'"),
+    ]);
+    const listed = snap.totals.products + productCount(others);
     if (!r) return [];
     const out: SiteStat[] = [
       { value: `${fmt(PAST_ORDERS)}+`, label: "Orders" },
       { value: `${CUSTOMER_RATING} / 5`, label: "Customer rating" },
     ];
-    if (r.products > 0) out.push({ value: fmt(r.products), label: "Products listed" });
+    if (listed > 0) out.push({ value: fmt(listed), label: "Products listed" });
     if (r.sellers > 0) out.push({ value: "Top Sellers", label: "Checked and approved by us" });
     return out;
   } catch {

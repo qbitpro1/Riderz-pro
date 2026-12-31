@@ -1,4 +1,4 @@
-import { forCar } from "./family";
+import { forCar, productCount } from "./family";
 import { brandLabel, facetsFor, filterCatalog, searchIn, type BrandKey, type CatalogFacets, type CatalogFilters } from "./filters";
 import type { ShopItem } from "./types";
 
@@ -17,10 +17,11 @@ export const PAGE = 24;
 export type PriceBounds = { min: number; max: number } | null;
 
 export type ListingView = {
-  /** Products that match the filters. */
+  /** Cards that match the filters. */
   count: number;
-  /** Products in the listing, filtered or not. */
-  total: number;
+  /** Products behind those cards, and in the whole listing: the numbers shoppers read. */
+  products: number;
+  allProducts: number;
   /** The first of the matching products (all of them, once the browser has the whole list). */
   items: ShopItem[];
   facets: CatalogFacets;
@@ -53,7 +54,8 @@ export function viewOf(items: ShopItem[], filters: CatalogFilters): ListingView 
   const found = q ? searchIn(items, q) : null;
   return {
     count: matching.length,
-    total: items.length,
+    products: productCount(matching, Boolean(filters.fits ?? found?.car)),
+    allProducts: productCount(items, Boolean(filters.fits ?? found?.car)),
     items: matching,
     facets: facetsFor(items, filters),
     priceBounds: priceBounds(items),
@@ -69,8 +71,8 @@ export function viewOf(items: ShopItem[], filters: CatalogFilters): ListingView 
 function forCard(item: ShopItem): ShopItem {
   const card = { ...item, keywords: "" };
   if (item.family) {
-    const { cars, colours, colour } = item.family;
-    card.family = { cars, colours, colour };
+    const { cars, colours, colour, members } = item.family;
+    card.family = { cars, colours, colour, members };
   }
   return card;
 }

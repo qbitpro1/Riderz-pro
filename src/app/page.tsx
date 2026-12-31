@@ -17,7 +17,8 @@ import { BrandStrip } from "@/components/catalog/BrandStrip";
 import { FitmentPicker } from "@/components/fitment/FitmentPicker";
 import { ReviewCard } from "@/components/community/Cards";
 import { sortItems } from "@/lib/catalog";
-import { getCatalog } from "@/lib/server/catalog";
+import { products } from "@/lib/catalog/family";
+import { catalogSnapshot, countWhere } from "@/lib/server/catalog";
 import { CoverSpotlight } from "@/components/home/CoverSpotlight";
 import { coverLooks } from "@/lib/data/cover-looks";
 import { coversOnSale, homeSlides } from "@/lib/data/home-slides";
@@ -80,7 +81,8 @@ const WHY = [
 
 export default async function HomePage() {
   /* ---- everything below is computed from the catalogue in the database; nothing is typed in ---- */
-  const [CATALOG, REVIEWS, STATS, SELLER_ITEMS, delivery, coupons] = await Promise.all([getCatalog(), approvedReviews(6), siteStats(), liveVendorItems(), shownDelivery(), publicCoupons().catch(() => [])]);
+  const [snap, REVIEWS, STATS, SELLER_ITEMS, delivery, coupons] = await Promise.all([catalogSnapshot(), approvedReviews(6), siteStats(), liveVendorItems(), shownDelivery(), publicCoupons().catch(() => [])]);
+  const CATALOG = snap.items;
   // Newest admin-approved products from approved sellers (liveVendorItems is newest first); none, no row.
   const fromSellers = SELLER_ITEMS.slice(0, 12);
   const lowest = new Map<DepartmentSlug, number>();
@@ -91,7 +93,7 @@ export default async function HomePage() {
       if (cur === undefined || i.price < cur) lowest.set(i.category, i.price);
     }
     const k = `${i.category}/${i.group}`;
-    groupCount.set(k, (groupCount.get(k) ?? 0) + 1);
+    groupCount.set(k, (groupCount.get(k) ?? 0) + (i.family?.members ?? 1));
   }
 
   // Busiest groups, at most two per department so the row isn't one aisle.
@@ -131,7 +133,7 @@ export default async function HomePage() {
   const fitted = CATALOG.some((i) => i.installation && i.buyable);
   const oe = DEPARTMENTS.filter((d) => [...CATALOG, ...SELLER_ITEMS].some((i) => i.oe && i.category === d.slug));
 
-  const collections = COLLECTIONS.map((c) => ({ c, count: CATALOG.filter(c.match).length })).filter((x) => x.count > 0);
+  const collections = COLLECTIONS.map((c) => ({ c, count: countWhere(snap, c.match) })).filter((x) => x.count > 0);
   // Full rows only: 3 across when the count divides by 3 but not 4 (6 collections → 2 rows), else 4.
   const threeUp = collections.length % 3 === 0 && collections.length % 4 !== 0;
 
@@ -295,7 +297,7 @@ export default async function HomePage() {
                 <Link href={groupPageHref(d.slug, g.slug)} className="card card-hover flex h-full min-h-[88px] flex-col justify-between p-4">
                   <span className="text-[10px] uppercase tracking-[0.14em] text-dim">{d.name}</span>
                   <span className="mt-2 block font-display text-base font-bold leading-snug">{g.name}</span>
-                  <span className="mt-2 text-xs text-accent tnum">{n} products</span>
+                  <span className="mt-2 text-xs text-accent tnum">{products(n)}</span>
                 </Link>
               </li>
             ))}
@@ -353,7 +355,7 @@ export default async function HomePage() {
                     <div className="relative p-4">
                       <p className="font-display text-xl font-extrabold leading-tight">{c.name}</p>
                       <p className="mt-1 text-xs text-ash">{c.tagline}</p>
-                      <p className="mt-2 text-xs text-accent tnum">{count} product{count === 1 ? "" : "s"}</p>
+                      <p className="mt-2 text-xs text-accent tnum">{products(count)}</p>
                     </div>
                   </Link>
                 </Reveal>

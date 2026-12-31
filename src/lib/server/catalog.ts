@@ -55,6 +55,8 @@ export type CatalogSnapshot = {
   /** Live products that are listed in the shop, in catalogue order. */
   items: CatalogItem[];
   byBrand: Record<BrandSlug, CatalogItem[]>;
+  /** Every product by itself, where `items` has one card for a product made for many cars. For counting. */
+  each: CatalogItem[];
   /** Product pages: every live product, listed or not (a held-back RECOIL row keeps a page). */
   details: Map<string, ProductDetail>;
   totals: { products: number; brands: number; categories: number; subcategories: number };
@@ -258,8 +260,9 @@ async function load(): Promise<CatalogSnapshot> {
   return {
     items,
     byBrand,
+    each: listed,
     details,
-    totals: { products: items.length, brands: LIVE_BRANDS.length, categories: CATEGORIES.length, subcategories: new Set(items.map((i) => i.sub)).size },
+    totals: { products: listed.length, brands: LIVE_BRANDS.length, categories: CATEGORIES.length, subcategories: new Set(items.map((i) => i.sub)).size },
     families,
     updated: new Map(rows.map((r) => [r.slug, new Date(r.updated_at)])),
   };
@@ -322,7 +325,7 @@ export function collapseFamilies<T extends ShopItem>(items: T[], variantOf: (ite
       fitment: [...new Set(members.flatMap((m) => m.fitment))],
       keywords: [...new Set(members.map((m) => m.keywords))].join(" "),
       badges: live.length > 0 ? i.badges.filter((b) => b !== "Out of stock") : i.badges,
-      family: { cars: cars.size, colours: coloursOf.get(v.family)?.size ?? 1, colour: v.colour, byCar },
+      family: { cars: cars.size, colours: coloursOf.get(v.family)?.size ?? 1, colour: v.colour, members: members.length, byCar },
     });
   }
   return out;
@@ -359,9 +362,12 @@ async function checkCatalog(): Promise<CatalogSnapshot> {
 
 export const getCatalog = async () => (await catalogSnapshot()).items;
 export const catalogFor = async (brand: BrandSlug) => (await catalogSnapshot()).byBrand[brand] ?? [];
+/** How many products a rule picks. A rule on what a card is (bestseller) finds cards only, so the larger number is it. */
+export const countWhere = (snap: Pick<CatalogSnapshot, "items" | "each">, match: (i: CatalogItem) => boolean): number =>
+  Math.max(snap.each.filter(match).length, snap.items.filter(match).length);
 export const catalogTotals = async () => (await catalogSnapshot()).totals;
 /** Products that fit a car; a listing family's card opens and prices that car's own product. */
-export const itemsForModel = async (modelSlug: string) => (await getCatalog()).filter((i) => itemFits(i, modelSlug)).map((i) => forCar(i, modelSlug));
+export const itemsForModel = async (modelSlug: string) => (await getCatalog()).filter((i) => itemFits(i, modelSlug)).map((i) => forCar(i, modelSlug)).map((i) => (i.family ? { ...i, family: { ...i.family, members: 1 } } : i)); // here a card is this car's own product
 export const getProductDetail = async (slug: string) => (await catalogSnapshot()).details.get(slug);
 export const productDetails = async () => [...(await catalogSnapshot()).details.values()];
 /** The listing families in the catalogue, for the Add product form's suggestions. */

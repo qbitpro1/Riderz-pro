@@ -6,6 +6,8 @@ import { Icon } from "@/components/ui/Icon";
 import { Reveal } from "@/components/ui/Reveal";
 import { BrandStrip } from "@/components/catalog/BrandStrip";
 import { BRAND_STORES, BRANDS } from "@/lib/catalog";
+import { productCount } from "@/lib/catalog/family";
+import { liveVendorItems } from "@/lib/server/marketplace";
 import { catalogSnapshot } from "@/lib/server/catalog";
 import { CATEGORIES } from "@/lib/data/products";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
@@ -18,7 +20,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default async function BrandsPage() {
-  const { byBrand: CATALOG_BY_BRAND, totals: CATALOG_TOTALS } = await catalogSnapshot();
+  const [{ each, totals: CATALOG_TOTALS }, sellers] = await Promise.all([catalogSnapshot(), liveVendorItems()]);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(breadcrumbLd([{ name: "Home", path: "/" }, { name: "Brands", path: "/brands" }])) }} />
@@ -36,7 +38,7 @@ export default async function BrandsPage() {
       >
         <dl className="mt-8 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 border-t border-tint/12 pt-6 md:grid-cols-4">
           <Stat value={String(BRANDS.length)} label="Brands stocked" />
-          <Stat value={String(CATALOG_TOTALS.products)} label="Products listed" />
+          <Stat value={(CATALOG_TOTALS.products + productCount(sellers)).toLocaleString("en-IN")} label="Products listed" />
           <Stat value={String(CATALOG_TOTALS.subcategories)} label="Product types" />
           <Stat value={String(BRAND_STORES.length)} label="Standalone stores" />
         </dl>
@@ -76,7 +78,7 @@ export default async function BrandsPage() {
                       </Link>
                       <Link href={`/brands/${b.slug}`} className="btn btn-outline btn-sm">
                         Filter in the shop
-                        <span className="text-dim tnum">({CATALOG_BY_BRAND[b.slug].length})</span>
+                        <span className="text-dim tnum">({each.filter((i) => i.brand === b.slug).length})</span>
                       </Link>
                     </div>
                   </div>

@@ -1,3 +1,4 @@
+import { productCount, products } from "@/lib/catalog/family";
 import { gstRegistered } from "@/lib/invoice/supplier";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -102,7 +103,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <SectionHead
             eyebrow="Everything in stock"
             title="The full catalogue"
-            blurb={`${CATALOG_TOTALS.products} products across ${CATALOG_TOTALS.brands} brands. Filter by brand, category, type, price band or fitment. ${gstRegistered() ? "Prices include GST. " : ""}Where installation can be added, its price is on the product page.`}
+            blurb={`${products(productCount(items ?? []))} across ${CATALOG_TOTALS.brands} brands. Filter by brand, category, type, price band or fitment. ${gstRegistered() ? "Prices include GST. " : ""}Where installation can be added, its price is on the product page.`}
           />
           <CatalogBrowser listing={listingOf("shop", items ?? [], filters)} initial={filters} />
         </div>

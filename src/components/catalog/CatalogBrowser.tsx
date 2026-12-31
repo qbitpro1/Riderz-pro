@@ -28,6 +28,7 @@ import {
 } from "@/lib/catalog/filters";
 import { readSearch } from "@/lib/search/engine";
 import { SPEAKER_SIZE_LABELS } from "@/lib/catalog/speaker-size";
+import { products } from "@/lib/catalog/family";
 import { PAGE, viewOf, type Listing } from "@/lib/catalog/listing";
 import type { ShopItem } from "@/lib/catalog/types";
 import { fetchedList, fetchWholeList, readPlace, writePlace } from "./wholeList";
@@ -241,7 +242,7 @@ export function CatalogBrowser({
   const applied = (
     <ActiveChips inPanel filters={filters} locked={locked} onToggle={toggle} onPatch={patch} brandOf={labelOf} onClear={clearAll} onEmpty={() => countRef.current?.focus()} />
   );
-  const shownCount = view.count;
+  const shownCount = view.products;
 
   // Next to what the shopper just used: the filters above, or "Show more" below.
   const problem = failed && needsAll && (
@@ -341,7 +342,7 @@ export function CatalogBrowser({
 
         <div className="mt-3 flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-2">
           <p ref={countRef} tabIndex={-1} className="text-[14px] text-cl-muted tnum outline-none" aria-live="polite">
-            <strong className="font-bold text-cl-ink">{shownCount}</strong> of {view.total} product{view.total === 1 ? "" : "s"}
+            <strong className="font-bold text-cl-ink">{shownCount.toLocaleString("en-IN")}</strong> of {products(view.allProducts)}
           </p>
           <Link href="/assistant" className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-cl-ink underline underline-offset-4 lg:hidden">
             <Icon name="spark" size={14} />
@@ -406,7 +407,7 @@ export function CatalogBrowser({
               {(hasMore || waiting) && (
                 <div ref={more} className="mt-8 text-center">
                   <button type="button" disabled={waiting} onClick={() => setVisible((v) => v + PAGE)} className="cl-btn cl-btn-outline px-6">
-                    {waiting ? "Loading…" : "Show more"} · <span className="tnum">{Math.min(visible, results.length)} of {view.count}</span>
+                    {waiting ? "Loading…" : "Show more"}
                   </button>
                 </div>
               )}

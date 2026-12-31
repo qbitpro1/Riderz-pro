@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { PageHero, Breadcrumbs } from "@/components/layout/PageHero";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { filtersFromQuery, sortItems, type CatalogQuery } from "@/lib/catalog";
-import { getCatalog } from "@/lib/server/catalog";
+import { products } from "@/lib/catalog/family";
+import { catalogSnapshot, countWhere } from "@/lib/server/catalog";
 import { listingOf } from "@/lib/catalog/listing";
 import { listingItems } from "@/lib/server/listing";
 import { COLLECTIONS, COLLECTION_BY_SLUG } from "@/lib/data/collections";
@@ -32,7 +33,8 @@ export default async function CollectionPage({
   const { slug } = await params;
   const c = COLLECTION_BY_SLUG[slug];
   if (!c) notFound();
-  const catalog = await getCatalog();
+  const snap = await catalogSnapshot();
+  const catalog = snap.items;
   const LIVE = COLLECTIONS.filter((x) => catalog.some(x.match));
   const list = `collection:${c.slug}`;
   const items = (await listingItems(list)) ?? [];
@@ -50,7 +52,7 @@ export default async function CollectionPage({
       <PageHero
         eyebrow="Collection"
         title={c.name.toUpperCase()}
-        blurb={`${c.blurb} ${items.length} product${items.length === 1 ? "" : "s"}.`}
+        blurb={`${c.blurb} ${products(countWhere(snap, c.match))}.`}
         media={c.image}
         size="sm"
       />

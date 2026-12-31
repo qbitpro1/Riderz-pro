@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { BRAND_BY_SLUG, type BrandSlug } from "@/lib/catalog";
-import { catalogFor } from "@/lib/server/catalog";
+import { catalogSnapshot } from "@/lib/server/catalog";
 
 /**
  * The link back out of a standalone brand store into the shared shop. The store
@@ -10,7 +10,7 @@ import { catalogFor } from "@/lib/server/catalog";
  */
 export async function BrandShopBar({ brand }: { brand: BrandSlug }) {
   const b = BRAND_BY_SLUG[brand];
-  const count = (await catalogFor(brand)).length;
+  const count = (await catalogSnapshot()).each.filter((i) => i.brand === brand).length;
 
   return (
     <section className="border-b border-tint/8 bg-void">

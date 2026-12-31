@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero, Breadcrumbs } from "@/components/layout/PageHero";
 import { Photo } from "@/components/ui/Photo";
-import { getCatalog } from "@/lib/server/catalog";
+import { products } from "@/lib/catalog/family";
+import { catalogSnapshot, countWhere } from "@/lib/server/catalog";
 import { COLLECTIONS } from "@/lib/data/collections";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 
@@ -13,8 +14,8 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default async function CollectionsPage() {
-  const catalog = await getCatalog();
-  const collections = COLLECTIONS.map((c) => ({ c, count: catalog.filter(c.match).length })).filter((x) => x.count > 0);
+  const snap = await catalogSnapshot();
+  const collections = COLLECTIONS.map((c) => ({ c, count: countWhere(snap, c.match) })).filter((x) => x.count > 0);
 
   return (
     <>
@@ -44,7 +45,7 @@ export default async function CollectionsPage() {
                     <p className="font-display text-xl font-extrabold leading-tight">{c.name}</p>
                     <p className="mt-1 text-xs text-ash">{c.tagline}</p>
                     <p className="mt-2 text-xs text-accent tnum">
-                      {count} product{count === 1 ? "" : "s"}
+                      {products(count)}
                     </p>
                   </div>
                 </Link>

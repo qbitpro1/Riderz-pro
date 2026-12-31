@@ -97,7 +97,8 @@ export async function listProducts(params: URLSearchParams): Promise<ProductList
 
   let facets: ProductList["facets"] = null;
   if (start === 0) {
-    const f = facetsFor(pool, filters);
+    // The app lists and counts cards, so a card is one here whatever is behind it.
+    const f = facetsFor(pool.map((i) => (i.family ? { ...i, family: { ...i.family, members: 1 } } : i)), filters);
     facets = { categories: f.categories, groups: f.groups, brands: f.brands, availability: f.availability };
   }
   return {

@@ -18,7 +18,7 @@ describe("the first page of a listing", () => {
       const whole = viewOf(items, f);
       expect(first.items.map((i) => i.id)).toEqual(whole.items.slice(0, PAGE).map((i) => i.id));
       expect(first.items.length).toBeLessThanOrEqual(PAGE);
-      expect([first.count, first.total, first.facets, first.priceBounds]).toEqual([whole.count, whole.total, whole.facets, whole.priceBounds]);
+      expect([first.count, first.products, first.allProducts, first.facets, first.priceBounds]).toEqual([whole.count, whole.products, whole.allProducts, whole.facets, whole.priceBounds]);
       expect(whole.items).toEqual(filterCatalog(items, f));
       expect(whole.facets).toEqual(facetsFor(items, f));
     }
@@ -32,6 +32,15 @@ describe("the first page of a listing", () => {
     expect(card!.family).toEqual({ cars: 1, colours: 1, colour: "Black" });
     // With a car in the address the card already is that car's product.
     expect(listingOf("shop", [cover], { ...EMPTY_FILTERS, fits: "thar" }).items[0]).toMatchObject({ slug: "cover-thar", price: 50 });
+  });
+
+  it("counts the products behind a card, and one for a chosen car", () => {
+    const flaps = item(1, { brand: "accufit", fitment: ["thar", "creta"], family: { cars: 184, colours: 1, colour: null, members: 184 } });
+    const list = [flaps, item(2)];
+    const all = listingOf("shop", list, EMPTY_FILTERS);
+    expect([all.count, all.products, all.allProducts]).toEqual([2, 185, 185]);
+    expect(all.facets.brands.find((b) => b.value === "accufit")?.count).toBe(184);
+    expect(listingOf("shop", list, { ...EMPTY_FILTERS, fits: "thar" }).products).toBe(2);
   });
 
   it("names a chosen brand even when it is a seller's own", () => {

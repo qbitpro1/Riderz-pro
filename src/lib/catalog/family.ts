@@ -29,6 +29,16 @@ export function forCar<T extends { slug: string; href: string; price: number | n
   };
 }
 
+/**
+ * How many products these cards stand for: mud flaps made for 184 cars are one card and 184 products. Every number of
+ * products on the site is counted this way. For one car (`oneCar`) each card opens that car's own product, so it counts once.
+ */
+export const productCount = (cards: { family?: { members?: number } }[], oneCar = false): number =>
+  oneCar ? cards.length : cards.reduce((n, c) => n + (c.family?.members ?? 1), 0);
+
+/** "1 product", "1,046 products". */
+export const products = (n: number): string => `${n.toLocaleString("en-IN")} ${n === 1 ? "product" : "products"}`;
+
 type Member = { slug: string; indexable: boolean; variant?: { car: string | null; colour?: string | null } | null };
 
 /** The other colours of a listing family for the same car or bike, itself included, in catalogue order. */

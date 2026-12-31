@@ -3,6 +3,7 @@ import { Photo } from "@/components/ui/Photo";
 import { Icon } from "@/components/ui/Icon";
 import { Reveal } from "@/components/ui/Reveal";
 import { BRANDS } from "@/lib/catalog";
+import { products } from "@/lib/catalog/family";
 import { catalogSnapshot } from "@/lib/server/catalog";
 
 /**
@@ -11,17 +12,13 @@ import { catalogSnapshot } from "@/lib/server/catalog";
  * neither route is hidden behind the other.
  */
 export async function BrandStrip({ exclude = [] as string[] }) {
-  const { byBrand: CATALOG_BY_BRAND, details } = await catalogSnapshot();
-  // One product made for 86 cars is one card in the shop and 86 pages.
-  const choices = new Map<string, number>();
-  for (const d of details.values()) choices.set(d.brand, (choices.get(d.brand) ?? 0) + 1);
+  const { each } = await catalogSnapshot();
   const brands = BRANDS.filter((b) => !exclude.includes(b.slug));
 
   return (
     <ul className={`grid gap-3 sm:grid-cols-2 ${brands.length % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-5"}`}>
       {brands.map((b, i) => {
-        const count = CATALOG_BY_BRAND[b.slug]?.length ?? 0;
-        const all = choices.get(b.slug) ?? 0;
+        const count = each.filter((i) => i.brand === b.slug).length;
         return (
           <li key={b.slug}>
             <Reveal delay={i * 55} className="h-full">
@@ -41,7 +38,7 @@ export async function BrandStrip({ exclude = [] as string[] }) {
                   <p className="text-xs leading-relaxed text-ash">{b.tagline}</p>
                   <div className="mt-auto pt-4">
                     <p className="text-[11px] text-dim tnum">
-                      {b.state === "importing" ? "Catalogue import in progress" : `${count} products${all > count ? `, ${all} car and colour choices` : ""}`}
+                      {b.state === "importing" ? "Catalogue import in progress" : products(count)}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-x-4">
                       <Link
