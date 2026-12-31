@@ -23,6 +23,8 @@ export const MAX_PHOTOS = 8;
 /** A product ready to be saved (Add product form and import alike). */
 export type ListingInput = {
   sku: string;
+  /** The maker, e.g. "Accufit". Null: Riderzpro's own, or the brand a product with this SKU has already. */
+  brand: string | null;
   title: string;
   department: DepartmentSlug;
   group: string;
@@ -65,8 +67,9 @@ export function slugify(s: string): string {
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 90);
+    .replace(/^-+/, "")
+    .slice(0, 90)
+    .replace(/-+$/, "");
 }
 
 /** Template text left in a cell ("Enter weight", "Verify", "Describe actual material") is not data. */
@@ -87,7 +90,7 @@ function money(v: string): number | null | "bad" {
 const COLUMNS = {
   sku: ["carcoverlistingsku", "sku", "sellersku", "itemsku", "productsku", "listingsku", "skucode", "productid"],
   title: ["producttitle", "title", "itemname", "productname", "name", "listingtitle"],
-  brandName: ["brandname", "yourbrand", "sellerbrand"],
+  brandName: ["brandname", "yourbrand", "sellerbrand", "productbrand"],
   productType: ["producttype", "itemtype", "type", "productcategory"],
   make: ["carmake", "make", "vehiclemake", "vehiclebrand", "carbrand", "bikemake", "bikebrand", "manufacturer"],
   model: ["carmodel", "vehiclemodel", "model", "compatiblemodel", "bikemodel", "compatiblevehicle", "setname"],
@@ -191,10 +194,12 @@ export function mapRow(row: Record<string, string>, headers: Header[], line: num
   const warnings: string[] = [];
   const get = (k: keyof typeof COLUMNS) => cell(row, headers, COLUMNS[k]);
 
-  // "Brand" alone means the car's make in a vehicle list, and our own brand in a listing template.
+  // "Brand" alone means the car's make in a vehicle list, and the product's brand in a listing template.
   const hasMakeColumn = headers.some((h) => (COLUMNS.make as readonly string[]).includes(h.key));
   const plainBrand = cell(row, headers, ["brand"]);
   const rawMake = get("make") || (hasMakeColumn ? "" : plainBrand);
+  const brand = (get("brandName") || (hasMakeColumn ? plainBrand : "")).replace(/^your brand$/i, "").replace(/\s+/g, " ").slice(0, 60) || null;
+  const maker = brand ?? HOUSE_BRAND_NAME;
   const rawModel = get("model");
   const car = rawModel ? carLabel(rawMake, rawModel) : null;
   const colour = get("colour");
@@ -204,9 +209,9 @@ export function mapRow(row: Record<string, string>, headers: Header[], line: num
   if (!productType) productType = isBike ? "Bike Body Cover" : "Car Body Cover";
 
   let title = get("title").replace(/\\?\[\s*(car|bike|vehicle)\s*model\s*\\?\]/gi, car?.label ?? "").replace(/\s+/g, " ").trim();
-  if (!title) title = `${HOUSE_BRAND_NAME} ${productType}${car ? ` for ${car.label}` : ""}${colour ? ` — ${colour}` : ""}`;
+  if (!title) title = `${maker} ${productType}${car ? ` for ${car.label}` : ""}${colour ? ` — ${colour}` : ""}`;
   else {
-    if (/^your brand\b/i.test(title)) title = title.replace(/^your brand/i, HOUSE_BRAND_NAME);
+    if (/^your brand\b/i.test(title)) title = title.replace(/^your brand/i, maker);
     // Colours of one car would otherwise share a title.
     if (colour && !norm(title).includes(norm(colour))) title = `${title} — ${colour}`;
   }
@@ -257,8 +262,8 @@ export function mapRow(row: Record<string, string>, headers: Header[], line: num
   if (car && !vehicle) warnings.push(`"${car.label}" is not in the site's car list, so it won't show on a car page.`);
 
   const familyKey = get("family");
-  const familyName = get("familyName") || (familyKey && !/^[A-Z0-9_-]+$/.test(familyKey) ? familyKey : `${HOUSE_BRAND_NAME} ${productType}`);
-  const variant = car || colour || familyKey ? { family: slugify(familyKey || `${HOUSE_BRAND_NAME} ${productType}`), familyName, car: car?.label ?? null, colour: colour || null } : null;
+  const familyName = get("familyName") || (familyKey && !/^[A-Z0-9_-]+$/.test(familyKey) ? familyKey : `${maker} ${productType}`);
+  const variant = car || colour || familyKey ? { family: slugify(familyKey || `${maker} ${productType}`), familyName, car: car?.label ?? null, colour: colour || null } : null;
 
   return {
     line,
@@ -269,6 +274,7 @@ export function mapRow(row: Record<string, string>, headers: Header[], line: num
     warnings,
     input: {
       sku,
+      brand,
       title: title.slice(0, 200),
       department: typeof shelf === "string" ? "covers-guards" : shelf.department,
       group: typeof shelf === "string" ? "exterior" : shelf.group,
@@ -316,7 +322,9 @@ const IMAGE_FILE = /\.(jpe?g|png|webp)$/i;
  *   1. a folder or file named after the row's SKU;
  *   2. otherwise a folder named after the car ("Hyundai Creta" or "Creta"), inside the row's colour
  *      folder when the folders are split by colour ("Black Cover/Hyundai Creta/1.png");
- *   3. then photos lying directly in the row's colour folder, shared by every car of that colour.
+ *   3. then photos lying directly in the row's colour folder, shared by every car of that colour;
+ *   4. if there are none of these, photos in a folder named after the listing ("Accufit 7D Mats", or its Parent SKU),
+ *      shared by every car it is made for.
  * Within each, files sort by name (img 1, img 2, img 10).
  */
 export function photosFor<T extends PhotoPath>(row: ImportRow, files: T[], colours: string[]): T[] {
@@ -347,7 +355,10 @@ export function photosFor<T extends PhotoPath>(row: ImportRow, files: T[], colou
   const isCarDir = (d: string) => carNames.includes(d);
   const forCar = images.filter((f) => inMyColour(f) && dirs(f).some(isCarDir));
   const shared = mine ? images.filter((f) => colourOf(f) === mine && norm(f.path.split("/").at(-2) ?? "").includes(mine)) : [];
-  return [...forCar.sort(byName), ...shared.sort(byName)].slice(0, MAX_PHOTOS);
+  const own = [...forCar.sort(byName), ...shared.sort(byName)];
+  if (own.length) return own.slice(0, MAX_PHOTOS);
+  const listing = [row.input.variant?.family, row.input.variant?.familyName].map((x) => norm(x ?? "")).filter(Boolean);
+  return images.filter((f) => inMyColour(f) && listing.includes(norm(f.path.split("/").at(-2) ?? ""))).sort(byName).slice(0, MAX_PHOTOS);
 }
 
 /** A Google Drive share link ("…/file/d/ID/view") as a direct download link; other URLs unchanged. */

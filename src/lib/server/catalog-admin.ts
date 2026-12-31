@@ -4,6 +4,8 @@ import { z } from "@/lib/zod";
 import { sql } from "@/lib/db/client";
 import { tierFor, type CatalogItem } from "@/lib/catalog";
 import { DEPARTMENTS, DEPARTMENT_BY_SLUG, type DepartmentSlug } from "@/lib/data/taxonomy";
+import { normalizeBrand } from "@/lib/catalog/brand-normalize";
+import type { BrandSlug } from "@/lib/catalog/brands";
 import { directImageUrl, slugify, HOUSE_BRAND_NAME, MAX_PHOTOS, type ListingInput } from "@/lib/catalog/listing-import";
 import { productHref, type ProductDetail } from "@/lib/store/types";
 import { invalidateCatalog } from "./catalog";
@@ -17,6 +19,7 @@ import { audit } from "./vendors";
  * Admin → Products → Add product, and Bulk import (a listing sheet plus a photos folder). Both save
  * through `saveListing`, keyed by SKU: a SKU already in the catalogue is updated (title, text, price,
  * MRP, stock, family; photos only when new ones come), a new SKU is added and is live at once.
+ * A product of another maker that Riderzpro sells (Accufit) carries that brand: name, shop filter and Google listing.
  */
 
 const text = (max: number) => z.string().trim().max(max);
@@ -25,6 +28,7 @@ const money = z.number().int().min(0).max(10_000_000).nullable();
 export const listingSchema = z
   .object({
     sku: z.string().trim().min(1, "Enter a SKU").max(64).regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/, "Letters, digits, - . _ / only"),
+    brand: text(60).nullable().default(null).transform((v) => v || null),
     title: text(200).min(3, "Enter the product name"),
     department: z.enum(DEPARTMENTS.map((d) => d.slug) as [DepartmentSlug, ...DepartmentSlug[]], { message: "Choose a department" }),
     group: text(60).min(1),
@@ -55,14 +59,16 @@ export const photoIdsSchema = z.array(z.string().regex(/^fil_[A-Za-z0-9_-]{10,40
 
 const photoUrl = (id: string) => `/api/files/${id}`;
 
-function records(slug: string, input: ListingInput, photoIds: string[]): { item: CatalogItem; detail: ProductDetail } {
+type Brand = ReturnType<typeof normalizeBrand>;
+
+function records(slug: string, input: ListingInput, brand: Brand, photoIds: string[]): { item: CatalogItem; detail: ProductDetail } {
   const dept = DEPARTMENT_BY_SLUG[input.department as DepartmentSlug];
   const group = dept.groups.find((g) => g.slug === input.group) ?? dept.groups[0];
   const images = photoIds.map((id) => ({ kind: "remote" as const, src: photoUrl(id), alt: input.title, fit: "contain" as const, tone: "light" as const }));
   const detail: ProductDetail = {
     slug,
-    brand: "riderzpro",
-    brandName: HOUSE_BRAND_NAME,
+    brand: brand.key as BrandSlug, // other makers: "mp-…", as for sellers' brands
+    brandName: brand.name,
     title: input.title,
     code: input.sku,
     department: dept.slug,
@@ -91,9 +97,9 @@ function records(slug: string, input: ListingInput, photoIds: string[]): { item:
     variant: input.variant,
   };
   const item: CatalogItem = {
-    id: `riderzpro:${slug}`,
-    brand: "riderzpro",
-    brandName: HOUSE_BRAND_NAME,
+    id: `${brand.key}:${slug}`,
+    brand: brand.key as BrandSlug,
+    brandName: brand.name,
     slug,
     href: productHref(slug),
     hasOptions: false,
@@ -116,15 +122,18 @@ function records(slug: string, input: ListingInput, photoIds: string[]): { item:
     installation: false,
     bestseller: false,
     badges: [],
-    keywords: [input.title, input.sku, input.sub, dept.name, input.keywords, input.variant?.car, input.variant?.colour].filter(Boolean).join(" ").toLowerCase(),
+    keywords: [input.title, input.sku, input.sub, brand.name, dept.name, input.keywords, input.variant?.car, input.variant?.colour].filter(Boolean).join(" ").toLowerCase(),
   };
   return { item, detail };
 }
 
-/** The catalogue row for a SKU of Riderzpro's own range, if there is one. */
-export async function findBySku(sku: string): Promise<{ slug: string; detail: ProductDetail } | null> {
-  const rows = await sql<{ slug: string; detail: ProductDetail }>(
-    "SELECT slug, detail FROM catalog_products WHERE brand = 'riderzpro' AND lower(detail->>'code') = lower($1) LIMIT 1",
+/** What was added here: Riderzpro's own range and the makers without a price list of their own in the shop. */
+const ADDED_HERE = "(brand = 'riderzpro' OR brand LIKE 'mp-%')";
+
+/** The product added here with this SKU, whatever its brand, if there is one. */
+async function findBySku(sku: string): Promise<{ slug: string; item_id: string | null; detail: ProductDetail } | null> {
+  const rows = await sql<{ slug: string; item_id: string | null; detail: ProductDetail }>(
+    `SELECT slug, item_id, detail FROM catalog_products WHERE ${ADDED_HERE} AND lower(detail->>'code') = lower($1) ORDER BY sort LIMIT 1`,
     [sku],
   );
   return rows[0] ?? null;
@@ -134,21 +143,31 @@ export async function findBySku(sku: string): Promise<{ slug: string; detail: Pr
 export async function existingSkus(skus: string[]): Promise<Map<string, string>> {
   if (skus.length === 0) return new Map();
   const rows = await sql<{ code: string; slug: string }>(
-    "SELECT lower(detail->>'code') AS code, slug FROM catalog_products WHERE brand = 'riderzpro' AND lower(detail->>'code') = ANY($1::text[])",
+    `SELECT lower(detail->>'code') AS code, slug FROM catalog_products WHERE ${ADDED_HERE} AND lower(detail->>'code') = ANY($1::text[])`,
     [skus.map((s) => s.toLowerCase())],
   );
   return new Map(rows.map((r) => [r.code, r.slug]));
 }
 
-async function freeSlug(title: string): Promise<string> {
-  const base = slugify(/^riderzpro\b/i.test(title) ? title : `${HOUSE_BRAND_NAME} ${title}`) || "riderzpro-product";
+/** The brand as typed. One with its own price list in the shop (Blaupunkt…) is refused: its products come from there. */
+function brandOf(typed: string | null, was: ProductDetail | null): Brand {
+  if (!typed) return was ? { key: was.brand, name: was.brandName } : normalizeBrand(HOUSE_BRAND_NAME);
+  const brand = normalizeBrand(typed);
+  if (brand.key !== "riderzpro" && !brand.key.startsWith("mp-")) {
+    throw new ApiError(400, "invalid", `${brand.name}'s products are kept on their own list, so they can't be added here.`, { "listing.brand": "Choose another brand" });
+  }
+  return brand;
+}
+
+async function freeSlug(title: string, brandName: string): Promise<string> {
+  const base = slugify(title.toLowerCase().startsWith(brandName.toLowerCase()) ? title : `${brandName} ${title}`) || "product";
   const taken = new Set((await sql<{ slug: string }>("SELECT slug FROM catalog_products WHERE slug = $1 OR slug LIKE $1 || '-%'", [base])).map((r) => r.slug));
   if (!taken.has(base)) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
 }
 
 /**
- * Adds or updates one product of Riderzpro's own range by SKU. `photoIds` replace the photos when
+ * Adds or updates one product by SKU. `photoIds` replace the photos when
  * given (an update with none keeps the photos it has). Returns the product's slug.
  */
 export async function saveListing(
@@ -158,8 +177,10 @@ export async function saveListing(
   ip: string,
 ): Promise<{ slug: string; created: boolean }> {
   const found = await findBySku(input.sku);
+  const brand = brandOf(input.brand, found?.detail ?? null);
   if (found) {
-    const { item, detail } = records(found.slug, input, photoIds ?? []);
+    const { item, detail } = records(found.slug, input, brand, photoIds ?? []);
+    if (found.item_id) item.id = found.item_id; // it stays the same product, also under another brand
     // Not in the listing sheet, so what the seller set stays.
     detail.installation = found.detail.installation;
     detail.installMode = found.detail.installMode;
@@ -171,19 +192,19 @@ export async function saveListing(
       item.image = !first ? { kind: "none" } : first.kind === "media" ? { kind: "media", key: first.key, alt: first.alt } : { ...first };
     }
     await sql(
-      `UPDATE catalog_products SET item = $2, detail = $3, price = $4, mrp = $5, stock = $6, status = 'live', updated_at = now(), updated_by = $7 WHERE slug = $1`,
-      [found.slug, JSON.stringify(item), JSON.stringify(detail), input.price, input.mrp, input.stock, actor],
+      `UPDATE catalog_products SET item = $2, detail = $3, price = $4, mrp = $5, stock = $6, brand = $8, status = 'live', updated_at = now(), updated_by = $7 WHERE slug = $1`,
+      [found.slug, JSON.stringify(item), JSON.stringify(detail), input.price, input.mrp, input.stock, actor, brand.key],
     );
     await audit({ type: "admin", id: actor }, "catalog.listing_update", { ip, detail: { slug: found.slug, sku: input.sku } });
     invalidateCatalog();
     return { slug: found.slug, created: false };
   }
-  const slug = await freeSlug(input.title);
-  const { item, detail } = records(slug, input, photoIds ?? []);
+  const slug = await freeSlug(input.title, brand.name);
+  const { item, detail } = records(slug, input, brand, photoIds ?? []);
   await sql(
     `INSERT INTO catalog_products (slug, item_id, brand, status, item, detail, price, mrp, stock, sort, updated_by, vendor_id)
-     VALUES ($1, $2, 'riderzpro', 'live', $3, $4, $5, $6, $7, (SELECT COALESCE(max(sort), 0) + 1 FROM catalog_products), $8, (SELECT id FROM vendors WHERE house))`,
-    [slug, item.id, JSON.stringify(item), JSON.stringify(detail), input.price, input.mrp, input.stock, actor],
+     VALUES ($1, $2, $9, 'live', $3, $4, $5, $6, $7, (SELECT COALESCE(max(sort), 0) + 1 FROM catalog_products), $8, (SELECT id FROM vendors WHERE house))`,
+    [slug, item.id, JSON.stringify(item), JSON.stringify(detail), input.price, input.mrp, input.stock, actor, brand.key],
   );
   await audit({ type: "admin", id: actor }, "catalog.listing_create", { ip, detail: { slug, sku: input.sku } });
   invalidateCatalog();

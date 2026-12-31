@@ -12,13 +12,13 @@ type Picked = { path: string; file: File };
 type Outcome = { state: "waiting" | "working" | "done" | "failed" | "skipped"; message?: string; slug?: string; created?: boolean };
 
 const TEMPLATE_HEADERS = [
-  "SKU", "Product Title", "Product Type", "Car Make", "Car Model", "Colour", "Selling Price (INR)", "MRP (INR)", "Stock Quantity",
+  "SKU", "Brand Name", "Product Title", "Product Type", "Car Make", "Car Model", "Colour", "Selling Price (INR)", "MRP (INR)", "Stock Quantity",
   "Bullet Point 1", "Bullet Point 2", "Bullet Point 3", "Bullet Point 4", "Bullet Point 5", "Product Description",
   "Material", "Fit Type", "Antenna Status", "Warranty", "Search Keywords", "Parent SKU", "Main Image URL", "Image URL 2", "Image URL 3",
 ];
 const TEMPLATE_ROWS = [
-  ["RP-CC-CRETA-BLK", "", "Car Body Cover", "Hyundai", "Creta", "Black", "981", "1860", "25", "Water-resistant fabric", "UV protection", "Double-stitched seams", "Elastic hem for a snug fit", "With antenna pocket", "", "Polyester", "Custom fit", "With Antenna", "", "car cover, body cover", "", "", "", ""],
-  ["RP-CC-SWIFT-JNG", "", "Car Body Cover", "Maruti Suzuki", "Swift", "Jungle Camo", "873", "1860", "", "", "", "", "", "", "", "", "", "", "", "", "", "https://drive.google.com/file/d/…/view", "", ""],
+  ["RP-CC-CRETA-BLK", "Riderzpro", "", "Car Body Cover", "Hyundai", "Creta", "Black", "981", "1860", "25", "Water-resistant fabric", "UV protection", "Double-stitched seams", "Elastic hem for a snug fit", "With antenna pocket", "", "Polyester", "Custom fit", "With Antenna", "", "car cover, body cover", "", "", "", ""],
+  ["RP-CC-SWIFT-JNG", "Riderzpro", "", "Car Body Cover", "Maruti Suzuki", "Swift", "Jungle Camo", "873", "1860", "", "", "", "", "", "", "", "", "", "", "", "", "", "https://drive.google.com/file/d/…/view", "", ""],
 ];
 
 function csv(rows: string[][]): string {
@@ -134,7 +134,7 @@ export function BulkImport({ apiBase = "/api/admin" }: { apiBase?: string }) {
           <p className="eyebrow">1 · Listing sheet</p>
           <p className="mt-2 text-sm text-ash">
             Your Amazon/Flipkart sheet as .xlsx or .csv (Google Sheets: File → Download). One row per SKU: car make, car model, colour,
-            price, MRP, stock, bullet points, description. Column names are matched loosely.
+            price, MRP, stock, bullet points, description. A Brand Name column is for other makers&apos; products; without one they are Riderzpro&apos;s. Column names are matched loosely.
           </p>
           <label className={`btn btn-primary btn-sm mt-4 ${busy ? "opacity-60" : ""}`}>
             {busy ? "Reading…" : rows ? "Choose another sheet" : "Choose sheet"}
@@ -148,7 +148,7 @@ export function BulkImport({ apiBase = "/api/admin" }: { apiBase?: string }) {
           <p className="mt-2 text-sm text-ash">
             The photos folder from Google Drive (download it, then unzip). Photos are matched to rows by a folder named after the SKU or the
             car (&quot;Hyundai Creta&quot;), inside its colour folder (&quot;Black Cover/Hyundai Creta/1.png&quot;). Photos lying directly in a
-            colour folder go on every car of that colour. Or put photo links in the sheet (Image URL columns).
+            colour folder go on every car of that colour. The same photos for every car: a folder named after the listing or its Parent SKU. Or put photo links in the sheet (Image URL columns).
           </p>
           <label className="btn btn-outline btn-sm mt-4">
             Choose folder
@@ -202,6 +202,7 @@ export function BulkImport({ apiBase = "/api/admin" }: { apiBase?: string }) {
                       <td className="px-2 py-2 align-top">
                         <span className="font-display font-bold tracking-[0.04em]">{r.input.sku}</span>
                         <span className="block max-w-[22rem] truncate text-ash">{r.input.title}</span>
+                        {r.input.brand && <span className="block text-dim">Brand: {r.input.brand}</span>}
                       </td>
                       <td className="px-2 py-2 align-top">{r.input.variant?.car ?? "—"}{r.input.fitment.length === 0 && r.input.variant?.car ? <span className="block text-[10px] text-gold">not in car list</span> : null}</td>
                       <td className="px-2 py-2 align-top">{r.input.variant?.colour ?? "—"}</td>

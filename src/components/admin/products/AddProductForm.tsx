@@ -15,7 +15,7 @@ type Family = { family: string; familyName: string; members: number };
 const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[₹,\s]/g, "")));
 
 /**
- * Add one product to Riderzpro's own range: details, price and stock, the cars it fits, photos and,
+ * Add one product that Riderzpro sells, its own or another maker's: details, price and stock, the cars it fits, photos and,
  * for a product sold in many cars or colours, its listing family (the car and colour pickers on the
  * product page). After a save the family, department and photos stay filled in, so the next car of
  * the same cover is quick to add.
@@ -24,6 +24,7 @@ export function AddProductForm({ families, apiBase = "/api/admin" }: { families:
   const gst = useGst();
   const [sku, setSku] = useState("");
   const [title, setTitle] = useState("");
+  const [brand, setBrand] = useState(HOUSE_BRAND_NAME);
   const [department, setDepartment] = useState<DepartmentSlug>("covers-guards");
   const [group, setGroup] = useState("exterior");
   const [sub, setSub] = useState("Car covers");
@@ -67,6 +68,7 @@ export function AddProductForm({ families, apiBase = "/api/admin" }: { families:
 
   const listing = (): ListingInput => ({
     sku: sku.trim().toUpperCase(),
+    brand: brand.trim() || HOUSE_BRAND_NAME,
     title: title.trim(),
     department,
     group: grp.slug,
@@ -126,11 +128,28 @@ export function AddProductForm({ families, apiBase = "/api/admin" }: { families:
 
       <fieldset className="card space-y-4 p-5">
         <legend className="eyebrow px-1">Product</legend>
-        <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_1fr_2fr]">
           <div>
             <label className="label" htmlFor="ap-sku">SKU</label>
             <input id="ap-sku" className="field w-full" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="RP-CC-CRETA-BLK" required />
             {fe("sku")}
+          </div>
+          <div>
+            <label className="label" htmlFor="ap-brand">Brand</label>
+            <input
+              id="ap-brand"
+              className="field w-full"
+              value={brand}
+              maxLength={60}
+              onChange={(e) => {
+                const next = e.target.value;
+                // The family's name follows the brand, unless it was changed by hand.
+                setFamilyName((f) => (f === `${brand} Car Body Cover` ? `${next} Car Body Cover` : f));
+                setBrand(next);
+              }}
+              placeholder={HOUSE_BRAND_NAME}
+            />
+            {fe("brand")}
           </div>
           <div>
             <label className="label" htmlFor="ap-title">Product name</label>

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { vehicleWord } from "@/lib/catalog/family";
-import { rupees } from "@/lib/format";
+import { CarGrid } from "./CarGrid";
 import { productHref, type ProductDetail } from "@/lib/store/types";
+
+/** "Hyundai Creta (2020)" → "Hyundai": the shopper's own make comes first in the list. */
+const makeOf = (car: string) => car.split(" ")[0]!.toLowerCase();
 
 /**
  * The car-model and colour pickers of a listing family (see `ProductVariant`), the way a marketplace
@@ -57,31 +60,17 @@ export function VariantPicker({ detail, members }: { detail: ProductDetail; memb
           <legend className="label">
             {vehicleWord(me.familyName) === "bike" ? "Bike model" : "Car model"} <span className="ml-2 normal-case tracking-normal text-ash">{me.car}</span>
           </legend>
-          <ul className="mt-2 grid max-h-[26rem] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
-            {cars.map(({ car, member }) => {
-              const on = member.slug === detail.slug;
-              const out = member.availability === "out-of-stock";
-              return (
-                <li key={member.slug}>
-                  <Link
-                    href={productHref(member.slug)}
-                    scroll={false}
-                    aria-current={on ? "true" : undefined}
-                    className={`flex h-full flex-col border p-2.5 text-left transition-colors ${
-                      on ? "border-accent bg-accent/10" : "border-tint/15 hover:border-tint/40"
-                    }`}
-                  >
-                    <span className="line-clamp-2 text-sm font-semibold leading-snug">{car}</span>
-                    <span className="mt-1.5 text-sm font-bold tnum">{member.price !== null ? rupees(member.price) : "Price on request"}</span>
-                    {member.mrp !== null && member.price !== null && member.mrp > member.price && (
-                      <span className="text-xs text-dim line-through tnum">{rupees(member.mrp)}</span>
-                    )}
-                    {out && <span className="mt-0.5 text-[11px] text-danger">Out of stock</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <CarGrid
+            bike={vehicleWord(me.familyName) === "bike"}
+            cars={[...cars.filter((c) => makeOf(c.car) === makeOf(me.car ?? "")), ...cars.filter((c) => makeOf(c.car) !== makeOf(me.car ?? ""))].map(({ car, member }) => ({
+              car,
+              href: productHref(member.slug),
+              on: member.slug === detail.slug,
+              out: member.availability === "out-of-stock",
+              price: member.price,
+              mrp: member.mrp,
+            }))}
+          />
         </fieldset>
       )}
     </div>

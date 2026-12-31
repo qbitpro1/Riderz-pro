@@ -73,7 +73,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const department = DEPARTMENT_BY_SLUG[detail.department];
 
   const schema = productLd(detail, members);
-  const shelf = SHELVES.find((s) => s.department === detail.department && s.group === detail.group && (!s.subs || (detail.variant && s.slug === `${vehicleWord(detail.variant.familyName)}-covers`)));
+  const shelf = SHELVES.find((s) => s.department === detail.department && s.group === detail.group && (!s.subs || (detail.variant && /\bcovers?\b/i.test(detail.variant.familyName) && s.slug === `${vehicleWord(detail.variant.familyName)}-covers`)));
   const trail = [
     { name: "Home", path: "/" },
     { name: "Shop", path: "/shop" },

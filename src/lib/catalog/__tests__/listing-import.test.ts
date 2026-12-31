@@ -118,3 +118,29 @@ describe("directImageUrl", () => {
     expect(directImageUrl("https://example.com/a.jpg")).toBe("https://example.com/a.jpg");
   });
 });
+
+describe("another maker's products, one set of photos for every car", () => {
+  const headers = ["SKU", "Brand Name", "Product Type", "Car Make", "Car Model", "Selling Price (INR)", "MRP (INR)", "Parent SKU", "Listing Name", "Department", "Sub Category"];
+  const line = (sku: string, make: string, model: string, price: string) => row([sku, "Accufit", "7D Mats", make, model, price, "9,000", "ACC-7D", "Accufit 7D Mats", "Interior", "Floor Mats"], headers);
+  const [creta, swift] = mapSheet([line("ACC-7D-CRETA", "Hyundai", "Creta", "4999"), line("ACC-7D-SWIFT", "Maruti Suzuki", "Swift", "4499")], headers);
+
+  it("keeps the brand, and gives each car its price in one listing", () => {
+    expect([creta.errors, swift.errors]).toEqual([[], []]);
+    expect([creta.input.brand, creta.input.title]).toEqual(["Accufit", "Accufit 7D Mats for Hyundai Creta"]);
+    expect([creta.input.price, swift.input.price]).toEqual([4999, 4499]);
+    expect(creta.input.variant).toEqual({ family: "acc-7d", familyName: "Accufit 7D Mats", car: "Hyundai Creta", colour: null });
+    expect(swift.input.variant?.family).toBe("acc-7d");
+    expect(creta.input.group).toBe("floor-mats");
+  });
+
+  it("uses the listing's folder for every car, unless a car has photos of its own", () => {
+    const files = ["Photos/Accufit 7D Mats/2.jpg", "Photos/Accufit 7D Mats/1.jpg", "Photos/Other Mats/1.jpg", "Photos/ACC-7D-SWIFT/1.jpg"].map((path) => ({ path }));
+    expect(photosFor(creta, files, []).map((f) => f.path)).toEqual(["Photos/Accufit 7D Mats/1.jpg", "Photos/Accufit 7D Mats/2.jpg"]);
+    expect(photosFor(swift, files, []).map((f) => f.path)).toEqual(["Photos/ACC-7D-SWIFT/1.jpg"]);
+  });
+
+  it("takes the template's \"Your Brand\" and an empty cell as no brand", () => {
+    const [a, b] = mapSheet([{ ...line("A", "Hyundai", "Creta", "1"), "Brand Name": "Your Brand" }, { ...line("B", "Hyundai", "Creta", "1"), "Brand Name": "" }], headers);
+    expect([a.input.brand, b.input.brand]).toEqual([null, null]);
+  });
+});

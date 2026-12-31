@@ -1712,6 +1712,39 @@ await step("riderzpro store: only Riderzpro can use it; it can't be frozen; anot
   assert.equal((await admin.call("POST", `/api/admin/vendors/${me.id}/decision`, { action: "suspend", reason: "Trying to freeze the house" })).status, 409);
 });
 
+await step("riderzpro store: a sheet of another maker's products: its brand, one page with a price per car, updated by SKU", async () => {
+  const brand = `Accu${RUN}`;
+  const sheet = (rows) => {
+    const f = new FormData();
+    f.set("file", new Blob([["SKU,Brand Name,Product Type,Car Make,Car Model,Selling Price (INR),MRP (INR),Stock,Parent SKU,Listing Name,Department,Sub Category", ...rows].join("\n")], { type: "text/csv" }), "accu.csv");
+    return { form: f };
+  };
+  const at = (sku, make, model, price, b = brand) => `${sku}-${RUN},${b},7D Mats,${make},${model},${price},9000,10,ACC7D${RUN},${brand} 7D Mats,Interior,Floor Mats`;
+  const parse = async (rows) => (await house.expect(200, "POST", "/api/vendor/house/products/import/parse", undefined, sheet(rows))).rows;
+  const save = (r, status = 200) => house.expect(status, "POST", "/api/vendor/house/products/import/row", { listing: r.input, photos: [], imageUrls: [] });
+  const rows = await parse([at("CRETA", "Hyundai", "Creta", 4999), at("SWIFT", "Maruti Suzuki", "Swift", 4499)]);
+  assert.deepEqual(rows.map((r) => [r.errors.length, r.existing]), [[0, null], [0, null]]);
+  const [creta, swift] = [await save(rows[0]), await save(rows[1])];
+  assert.ok(creta.created && creta.slug.startsWith(`accu${RUN}-7d-mats-for-hyundai-creta`), creta.slug);
+  await sleep(1100);
+  const see = async (slug) => shown((await cust.call("GET", `/products/${slug}`)).text);
+  const page = await see(creta.slug);
+  assert.ok(page.includes(brand) && page.includes("4,999") && page.includes("Swift"), "its brand, its price, and the way to the other car");
+  assert.ok((await see(swift.slug)).includes("4,499"));
+  const listed = (await (await fetch(`${BASE}/api/catalog/list?list=shop`)).json()).items.filter((i) => i.brandName === brand);
+  assert.equal(listed.length, 1, "one card in the shop");
+  assert.equal(listed[0].brand, `mp-accu${RUN}`);
+  // The same SKU again, without a brand: the price changes, the brand and the address stay.
+  const [again] = await parse([at("CRETA", "Hyundai", "Creta", 4799, "")]);
+  assert.equal(again.existing, creta.slug);
+  assert.deepEqual(await save(again).then((r) => [r.slug, r.created]), [creta.slug, false]);
+  await sleep(1100);
+  const now = await see(creta.slug);
+  assert.ok(now.includes("4,799") && now.includes(brand));
+  await save({ input: { ...again.input, sku: `BLAU-${RUN}`, brand: "Blaupunkt" } }, 400);
+  for (const s of [creta.slug, swift.slug]) await house.expect(200, "PATCH", `/api/vendor/house/products/${s}`, { status: "hidden" });
+});
+
 await step("riderzpro store: price, details, photos and stock change on the website and the app at once", async () => {
   const before = (await house.expect(200, "GET", housePath())).product;
   const { file } = await house.expect(201, "POST", "/api/vendor/house/uploads", undefined, { form: upload("catalog_photo", PNG, "a.png", "image/png") });
@@ -1742,8 +1775,8 @@ await step("riderzpro store: price, details, photos and stock change on the webs
 
 await step("riderzpro store: every product sells unless it is marked Coming soon; one without a price sells once it has one", async () => {
   const { products } = await house.expect(200, "GET", "/api/vendor/house/products");
-  assert.ok(products.every((p) => p.sale === "on"), "nothing follows the old covers rule");
-  const mats = products.find((p) => /floor mat/i.test(p.title) && p.price);
+  assert.ok(products.every((p) => p.sale === "on" || p.sale === "off"), "nothing follows the old covers rule");
+  const mats = products.find((p) => /floor mat/i.test(p.title) && p.price && p.sale === "on");
   assert.equal((await cartCheck(1, mats.slug)).state, "ok", "not only covers");
   assert.equal((await house.call("PATCH", housePath(), { sale: "rule" })).status, 400);
   try {
