@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CatalogCard } from "@/components/catalog/CatalogCard";
 import { Breadcrumbs } from "@/components/layout/PageHero";
 import { BuyBox } from "@/components/product/BuyBox";
-import { leadSlug, sameCar, vehicleWord } from "@/lib/catalog/family";
+import { bySize, leadSlug, sameCar, vehicleWord } from "@/lib/catalog/family";
 import { FitsYourCar } from "@/components/product/FitsYourCar";
 import { ProductDetails } from "@/components/product/ProductDetails";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -109,7 +109,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </p>
               )}
               <div className="mt-6">
-                <FitsYourCar fitment={detail.fitment} title={detail.title} code={detail.code} madeFor={detail.variant?.car ? { name: detail.variant.car, vehicle: vehicleWord(detail.variant.familyName) } : null} />
+                <FitsYourCar fitment={detail.fitment} title={detail.title} code={detail.code} madeFor={detail.variant?.car && !bySize(detail.variant.familyName) ? { name: detail.variant.car, vehicle: vehicleWord(detail.variant.familyName) } : null} />
               </div>
             </div>
           </div>

@@ -63,7 +63,7 @@ const SERVICES = withoutHiddenStudio([
 const WHY = [
   {
     title: "One cart for every brand",
-    body: "Riderzpro's own range next to Accufit, RECOIL, Autoform, Blaupunkt and Qubo, and products from approved sellers.",
+    body: "Riderzpro's own range next to Accufit, Motherson, RECOIL, Autoform, Blaupunkt and Qubo, and products from approved sellers.",
   },
   {
     title: "Refund if it doesn't fit",

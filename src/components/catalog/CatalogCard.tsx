@@ -4,7 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { Stars } from "@/components/ui/Section";
 import { rupees } from "@/lib/format";
-import { vehicleWord } from "@/lib/catalog/family";
+import { bySize, vehicleWord } from "@/lib/catalog/family";
 import { storeHref } from "@/lib/vendor/types";
 import type { ShopItem } from "@/lib/catalog/types";
 import { CatalogQuickAction } from "./CatalogQuickAction";
@@ -174,8 +174,9 @@ export function CardImage({ item, sizes }: { item: ShopItem; sizes: string }) {
   );
 }
 
-/** "Fits 54 car models · 4 colours" on a listing family's card; bike covers count bike models. */
+/** "Fits 54 car models · 4 colours" on a listing family's card; bike covers count bike models, bulbs and wipers their sizes. */
 export function familyLine(f: { cars: number; colours: number }, sub: string): string {
+  if (bySize(sub)) return [f.cars > 1 ? `${f.cars} sizes` : null, f.colours > 1 ? `${f.colours} light colours` : null].filter(Boolean).join(" · ");
   const parts = [f.cars > 1 ? `Fits ${f.cars} ${vehicleWord(sub)} models` : null, f.colours > 1 ? `${f.colours} colours` : null].filter(Boolean);
   return parts.join(" · ");
 }

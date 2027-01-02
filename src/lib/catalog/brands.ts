@@ -13,7 +13,7 @@
 import type { MediaKey } from "@/lib/media";
 import type { CategorySlug } from "@/lib/data/products";
 
-export type BrandSlug = "riderzpro" | "recoil" | "autoform" | "blaupunkt" | "qubo" | "accufit";
+export type BrandSlug = "riderzpro" | "recoil" | "autoform" | "blaupunkt" | "qubo" | "accufit" | "motherson";
 
 /**
  * How we're allowed to describe our relationship with the brand. These are
@@ -76,6 +76,21 @@ export const BRANDS: Brand[] = [
     categories: ["interior", "exterior", "covers-guards"],
     state: "live",
     provenance: "Sold by Riderzpro, a retailer of Accufit. Part numbers, cars and MRP are from Accufit's own price list.",
+  },
+  {
+    slug: "motherson",
+    name: "Motherson",
+    // The owner, 31 December 2026: Riderzpro is an authorised Motherson seller.
+    position: "Authorised reseller",
+    tagline: "Door visors, roof rails, LED bulbs, wipers and more.",
+    blurb:
+      "Chrome line door visors and roof rails by car model, LED headlight bulbs and wiper blades by size, fog lamps, bike mirrors, door edge guards, dash cams, coolant and car fragrances by Motherson.",
+    storeHref: null,
+    storeLabel: null,
+    image: "cityNightRain",
+    categories: ["exterior", "lighting", "covers-guards", "utilities", "multimedia", "accessories"],
+    state: "live",
+    provenance: "Sold by Riderzpro, an authorised Motherson seller. Part numbers and MRP follow Motherson's official website.",
   },
   {
     slug: "recoil",

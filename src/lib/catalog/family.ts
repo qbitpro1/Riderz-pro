@@ -4,6 +4,12 @@ import { tierFor, type FamilyMember } from "./types";
 export const vehicleWord = (text: string): "bike" | "car" => (/\b(bike|scooter|scooty|two[\s-]*wheeler|motorcycle)s?\b/i.test(text) ? "bike" : "car");
 
 /**
+ * True for listings whose models are sizes, not cars: bulbs (the fitting, "H4/H19") and wiper blades (the length).
+ * The size is kept in `variant.car`, so these pick, group and price the same way a car's own product does.
+ */
+export const bySize = (text: string): boolean => /\b(bulb|wiper)s?\b/i.test(text);
+
+/**
  * A listing family's shop card (one per family and colour, src/lib/server/catalog.ts) links to its
  * first member. Where the shopper has chosen a car (its accessories page, or the shop with "Fits my
  * car"), the card should open and price that car's own product instead: this swaps them in.
@@ -56,5 +62,5 @@ export function leadSlug(members: Member[], of: Member): string {
   return (open.find((m) => m.variant?.colour === "Silver") ?? open[0])?.slug ?? of.slug;
 }
 
-/** A family's product for one car without its colour: "Riderzpro Car Body Cover for Hyundai Creta". */
-export const modelTitle = (v: { familyName: string; car: string | null }): string => (v.car ? `${v.familyName} for ${v.car}` : v.familyName);
+/** A family's product for one car (or size) without its colour: "Riderzpro Car Body Cover for Hyundai Creta". */
+export const modelTitle = (v: { familyName: string; car: string | null }): string => (v.car ? `${v.familyName}${bySize(v.familyName) ? ", " : " for "}${v.car}` : v.familyName);

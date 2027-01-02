@@ -13,9 +13,9 @@ import { CATEGORIES } from "@/lib/data/products";
 import { breadcrumbLd, itemListLd, ldJson, pageMeta } from "@/lib/data/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Car Accessories by Brand: Accufit, RECOIL, Autoform, Blaupunkt",
+  title: "Car Accessories by Brand: Accufit, Motherson, RECOIL, Autoform",
   description:
-    "Every brand Riderzpro stocks in one place. Accufit floor mats and mud flaps, RECOIL and Blaupunkt car audio, Autoform seat covers, Qubo dash cams and the Riderzpro range.",
+    "Every brand Riderzpro stocks in one place. Accufit floor mats and mud flaps, Motherson door visors and LED bulbs, RECOIL and Blaupunkt car audio, Autoform seat covers, Qubo dash cams and the Riderzpro range.",
   path: "/brands",
 });
 

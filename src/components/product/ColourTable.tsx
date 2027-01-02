@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { rupees } from "@/lib/format";
-import { modelTitle } from "@/lib/catalog/family";
+import { bySize, modelTitle } from "@/lib/catalog/family";
 import { productHref, type ProductDetail } from "@/lib/store/types";
 
 /** Every colour of a cover for one car, side by side, with what differs between them (straps or elastic, price, stock). */
@@ -10,7 +10,7 @@ export function ColourTable({ members, current }: { members: ProductDetail[]; cu
   const shared = new Set(members[0].highlights.filter((h) => members.every((m) => m.highlights.includes(h))));
   return (
     <section aria-labelledby="colours">
-      <h2 id="colours" className="font-display text-lg font-bold">{modelTitle(members[0].variant!)}: compare {members.length} colours</h2>
+      <h2 id="colours" className="font-display text-lg font-bold">{modelTitle(members[0].variant!)}: compare {members.length} {bySize(members[0].variant!.familyName) ? "light colours" : "colours"}</h2>
       <ul className="mt-3 divide-y divide-tint/10 border-y border-tint/10">
         {members.map((m) => {
           const img = m.images.find((i) => i.kind === "remote");

@@ -4,7 +4,7 @@ import type { AppImage, Category, Note, ProductCard, ProductDetail, ProductList,
 import { policyFacts } from "@/components/marketplace/storeFacts";
 import { facetsFor, filterCatalog, filtersFromQuery, itemFits, SORTS, type CatalogQuery } from "@/lib/catalog/filters";
 import { searchItems } from "@/lib/catalog/car-search";
-import { forCar } from "@/lib/catalog/family";
+import { bySize, forCar } from "@/lib/catalog/family";
 import type { ShopItem } from "@/lib/catalog/types";
 import { SITE } from "@/lib/data/site";
 import { DEPARTMENTS, DEPARTMENT_BY_SLUG } from "@/lib/data/taxonomy";
@@ -196,7 +196,8 @@ export async function houseProduct(slug: string, car: string | null): Promise<Pr
         : members.map((m) => {
             const ok = canBuy(m);
             const p = ok ? m.price : null;
-            return { slug: m.slug, seller: null, colour: m.variant?.colour ?? null, size: null, car: m.variant?.car ?? null, price: p, mrp: real(m.mrp, p), buyable: ok, current: m.slug === slug };
+            const sized = bySize(m.variant?.familyName ?? "");
+            return { slug: m.slug, seller: null, colour: m.variant?.colour ?? null, size: sized ? (m.variant?.car ?? null) : null, car: sized ? null : (m.variant?.car ?? null), price: p, mrp: real(m.mrp, p), buyable: ok, current: m.slug === slug };
           }),
     summary: d.summary,
     highlights: d.highlights,

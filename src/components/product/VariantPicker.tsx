@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { vehicleWord } from "@/lib/catalog/family";
+import { bySize, vehicleWord } from "@/lib/catalog/family";
 import { CarGrid } from "./CarGrid";
 import { productHref, type ProductDetail } from "@/lib/store/types";
 
@@ -16,6 +16,7 @@ export function VariantPicker({ detail, members }: { detail: ProductDetail; memb
   const me = detail.variant;
   if (!me || members.length < 2) return null;
 
+  const sizes = bySize(me.familyName);
   const colours = [...new Set(members.map((m) => m.variant?.colour).filter((c): c is string => !!c))];
   const sameColour = members.filter((m) => (m.variant?.colour ?? null) === me.colour);
   const cars: { car: string; member: ProductDetail }[] = [];
@@ -33,7 +34,7 @@ export function VariantPicker({ detail, members }: { detail: ProductDetail; memb
       {colours.length > 1 && (
         <fieldset>
           <legend className="label">
-            Colour <span className="ml-2 normal-case tracking-normal text-ash">{me.colour}</span>
+            {sizes ? "Light colour" : "Colour"} <span className="ml-2 normal-case tracking-normal text-ash">{me.colour}</span>
           </legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {colours.map((c) => {
@@ -58,11 +59,11 @@ export function VariantPicker({ detail, members }: { detail: ProductDetail; memb
       {cars.length > 1 && (
         <fieldset>
           <legend className="label">
-            {vehicleWord(me.familyName) === "bike" ? "Bike model" : "Car model"} <span className="ml-2 normal-case tracking-normal text-ash">{me.car}</span>
+            {sizes ? "Size" : vehicleWord(me.familyName) === "bike" ? "Bike model" : "Car model"} <span className="ml-2 normal-case tracking-normal text-ash">{me.car}</span>
           </legend>
           <CarGrid
             bike={vehicleWord(me.familyName) === "bike"}
-            cars={[...cars.filter((c) => makeOf(c.car) === makeOf(me.car ?? "")), ...cars.filter((c) => makeOf(c.car) !== makeOf(me.car ?? ""))].map(({ car, member }) => ({
+            cars={(sizes ? cars : [...cars.filter((c) => makeOf(c.car) === makeOf(me.car ?? "")), ...cars.filter((c) => makeOf(c.car) !== makeOf(me.car ?? ""))]).map(({ car, member }) => ({
               car,
               href: productHref(member.slug),
               on: member.slug === detail.slug,

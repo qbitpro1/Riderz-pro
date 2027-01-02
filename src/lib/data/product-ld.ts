@@ -1,7 +1,7 @@
 import { absUrl } from "./seo";
 import { SITE } from "./site";
 import { MEDIA } from "@/lib/media";
-import { leadSlug, modelTitle, sameCar } from "@/lib/catalog/family";
+import { bySize, leadSlug, modelTitle, sameCar } from "@/lib/catalog/family";
 import { slugify } from "@/lib/catalog/listing-import";
 import { productHref, type ProductDetail, type ProductImage } from "@/lib/store/types";
 
@@ -133,7 +133,7 @@ export function modelMeta(d: ProductDetail, members: ProductDetail[]): { title: 
   const name = modelTitle(d.variant).replace(/^Riderzpro\s+/i, "");
   const traits = d.highlights.map((h) => h.split(":")[0]).filter((h) => !/two covers in one/i.test(h)).slice(0, 2);
   return {
-    title: `${name}: ${colours.length} Colours`,
-    description: `${name} in ${list(colours.map((m) => m.variant!.colour!.toLowerCase()))}.${traits.length ? ` ${traits.join(". ")}.` : ""} See prices and stock for your model.`,
+    title: bySize(d.variant.familyName) ? `${name}: ${list(colours.map((m) => m.variant!.colour!))}` : `${name}: ${colours.length} Colours`,
+    description: `${name} in ${list(colours.map((m) => (bySize(d.variant!.familyName) ? m.variant!.colour! : m.variant!.colour!.toLowerCase())))}.${traits.length ? ` ${traits.join(". ")}.` : ""} See prices and stock for your ${bySize(d.variant.familyName) ? "size" : "model"}.`,
   };
 }

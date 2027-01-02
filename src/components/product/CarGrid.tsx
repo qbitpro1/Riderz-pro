@@ -7,7 +7,7 @@ import { rupees } from "@/lib/format";
 
 export type CarChoice = { car: string; href: string; on: boolean; out: boolean; price: number | null; mrp: number | null };
 
-/** More cars than this and the list gets a search box. */
+/** More cars than this and the list gets a search box and scrolls inside its own frame. */
 const SEARCH_FROM = 18;
 /** The cars of a listing family, each a link to its own page with its own price. */
 export function CarGrid({ cars, bike }: { cars: CarChoice[]; bike: boolean }) {
@@ -27,7 +27,7 @@ export function CarGrid({ cars, bike }: { cars: CarChoice[]; bike: boolean }) {
       {shown.length === 0 ? (
         <p className="mt-3 text-sm text-ash">We don&apos;t have this for &quot;{q}&quot; yet.</p>
       ) : (
-        <ul className="mt-2 grid max-h-[26rem] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+        <ul className={`mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 ${cars.length > SEARCH_FROM ? "max-h-[26rem] overflow-y-auto pr-1" : ""}`}>
           {shown.map((c) => (
             <li key={c.href}>
               <Link

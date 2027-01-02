@@ -16,7 +16,7 @@ export async function BrandStrip({ exclude = [] as string[] }) {
   const brands = BRANDS.filter((b) => !exclude.includes(b.slug));
 
   return (
-    <ul className={`grid gap-3 sm:grid-cols-2 ${brands.length % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-5"}`}>
+    <ul className={`grid gap-3 sm:grid-cols-2 ${brands.length % 3 === 0 ? "lg:grid-cols-3" : brands.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
       {brands.map((b, i) => {
         const count = each.filter((i) => i.brand === b.slug).length;
         return (

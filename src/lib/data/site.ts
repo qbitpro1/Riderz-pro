@@ -3,7 +3,7 @@ export const SITE = {
   tagline: "CAR & BIKE ACCESSORIES",
   support: "Your Car. Your Build. Your Ride.",
   description:
-    "Riderzpro sells car and bike accessories online in India: car covers, bike covers, seat covers, floor mats, car audio, lighting and off-roading parts, from its own range, brands such as Accufit, RECOIL, Autoform, Blaupunkt and Qubo, and approved sellers.",
+    "Riderzpro sells car and bike accessories online in India: car covers, bike covers, seat covers, floor mats, car audio, lighting and off-roading parts, from its own range, brands such as Accufit, Motherson, RECOIL, Autoform, Blaupunkt and Qubo, and approved sellers.",
   url: "https://riderzpro.com",
   phone: "+91 98118 86661",
   phoneHref: "tel:+919811886661",

@@ -1767,4 +1767,13 @@ UPDATE catalog_products SET brand = 'accufit', detail = detail || '{"brand":"acc
  WHERE brand = 'mp-accufit';
 `,
   },
+  {
+    // The same for Motherson.
+    id: "050_motherson_brand",
+    sql: `
+UPDATE catalog_products SET brand = 'motherson', detail = detail || '{"brand":"motherson"}'::jsonb,
+       item = CASE WHEN item IS NULL THEN NULL ELSE item || '{"brand":"motherson"}'::jsonb END
+ WHERE brand = 'mp-motherson';
+`,
+  },
 ];
